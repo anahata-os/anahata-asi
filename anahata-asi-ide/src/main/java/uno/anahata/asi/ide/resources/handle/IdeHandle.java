@@ -230,7 +230,7 @@ public abstract class IdeHandle extends ResourceHandle implements Rebindable {
                 }
             }
         }
-        List<HistoryEntry> history = getHistory(5);
+        List<HistoryEntry> history = getHistory(10);
         if (history != null && !history.isEmpty()) {
             String md = HistoryEntry.toMarkdownTable(getName(), history);
             if (md != null && !md.isBlank()) {
