@@ -13,6 +13,7 @@ import lombok.Setter;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.agi.context.ContextProvider;
+import uno.anahata.asi.agi.context.PromptZonePreference;
 import uno.anahata.asi.agi.message.RagMessage;
 import uno.anahata.asi.agi.tool.spi.java.JavaMethodToolResponse;
 import uno.anahata.asi.agi.tool.schema.SchemaProvider;
@@ -133,13 +134,25 @@ public class CoreContextProvider implements ContextProvider {
                     + "```json\n" + schema + "\n```\n";
         }
 
-        String rag = "**The RAG message**:\n"
-                + "1. The last message on every turn (which always starts with `--- RAG Message ---` is Augmented Workspace Context. Gets dynamically generated and the user doesnt see it in the UI. It contains:\n"
-                + " a) all resources either you or the user have loaded (the user can also 'add files to context' manually)"
-                + " b) all other 'effecitvely providing' context providers (some toolkits are also Context Providers and can also add details about their state to the rag message).\n"
-                + "2. By default, all files (resources) added to context have a LIVE refresh policy, this means that if the file changes after you loaded it, it will be reloaded from disk on every turn (you will always get the latest version of that file and the lastModified timestamp of each resource on disk on every turn). In other words, once a file gets added to your context (loaded) with LIVE refresh policy, there is no need to load it again"
-                + "3. The RAG message gets generated dynamically after all tool execution finished and right before the api call (that is why it always has the latest content and lastModified timestamp for each resource)\n"
-                + "4. Always use the 'lastModified' timestamp that you see in the RAG message for any tools that modify files (e.g. updateTextFile, replaceInTextFile) dont try to guess ir or take it from any other part in the history or any other tool call, always use the lastModifed timestamps from the RAG message. They are just for optimistic locking so the one in the RAG message is your source of truth.\n";
+        String rag = "**Anahata Prompt Architecture & Augmented Context**:\n"
+                + "1. **4-Zone Prompt Topology (Prefix-Caching Optimized)**:\n"
+                + "   - **Zone 0 (System Instructions)**: Top-level immutable directives, guidelines, and project instruction files (such as anahata.md).\n"
+                + "   - **Zone 1 (Prompt Prefix / Before History)**: Pre-loaded stable workspace context contributed by active ContextProviders and managed Resources with a WORKSPACE_CONTEXT role. It precedes conversation history to maximize KV cache hits across turns.\n"
+                + "   - **Zone 2 (Conversation History)**: The chronological sequence of user and model dialogue turns.\n"
+                + "   - **Zone 3 (Prompt Suffix / After History)**: Ephemeral, just-in-time environment telemetry, live process states, and execution metrics evaluated immediately prior to model invocation.\n\n"
+                + "2. **Anahata AGI Lifecycle & Turn Orchestration (AgiStatus)**:\n"
+                + "   An Anahata AGI session transitions through distinct operational phases:\n"
+                + "   - `IDLE`: The model has finished processing and the session is waiting for user input.\n"
+                + "   - `AUTO_EXECUTING_TOOLS` / `TOOL_PROMPT`: When tool calls are generated, they are executed in batch (automatically if permitted, or prompted for human review).\n"
+                + "   - `AWAKENING_KUNDALINI`: Triggered when the user submits a message or tools complete execution. During this phase, ALL active ContextProviders and managed resources are freshly executed and reloaded JIT from disk. The Volatility Engine computes content hashes and places stable context into Zone 1 (Prompt Prefix as message 0) and volatile telemetry into Zone 3 (Prompt Suffix).\n"
+                + "   - `API_CALL_IN_PROGRESS`: The prepared multi-zone prompt is transmitted to the AI provider endpoint via streaming HTTP connection.\n"
+                + "   - `WAITING_WITH_BACKOFF`: Transient API errors (429/503) trigger automatic key rotation and exponential backoff.\n\n"
+                + "3. **Temporal Execution vs. Prompt Placement**:\n"
+                + "   CRITICAL: Regardless of whether a ContextProvider or Resource is positioned in Zone 1 (Prompt Prefix) or Zone 3 (Prompt Suffix), its content was generated fresh in the AWAKENING_KUNDALINI phase, AFTER all tool executions finished. Zone 1 is placed before history strictly as a KV cache layout optimization. Always treat the content in Zone 1 and Zone 3 as the latest, authoritative ground truth.\n\n"
+                + "4. **Synthetic Framework Messages vs. Human User Dialogue**:\n"
+                + "   Messages labeled `--- **ANAHATA ASI FRAMEWORK: ...** ---` (at prompt prefix or suffix) are generated automatically by the Anahata runtime. They are NOT conversational input from the human user. Never greet, acknowledge, or reply to framework messages; always direct your response to the user's actual prompt.\n\n"
+                + "5. **Context Provider Hierarchy & Governance**:\n"
+                + "   Context providers form a hierarchical tree. Every provider has a canonical fully qualified ID (`getFullyQualifiedId()`, e.g. `ToolManager.NbProjects`, `ResourceManager.b9af223a...`). A provider is `effectivelyProviding` only if it and all of its ancestor providers are enabled. The model or user can toggle providers via `Session.setContextProviderProviding` or toolkits via `Session.setToolkitEnabled`.\n";
 
         return Arrays.asList(fun, reasoning, ui, tool, rag);
     }
@@ -196,6 +209,19 @@ public class CoreContextProvider implements ContextProvider {
         }
 
         ragMessage.addTextPart(sb.toString());
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Live system and environment telemetry (clock, heap memory, free RAM) is
+     * intrinsically volatile and must always be placed in the prompt suffix
+     * (Zone 3) to protect the prompt prefix cache.
+     * </p>
+     */
+    @Override
+    public PromptZonePreference getPromptZonePreference() {
+        return PromptZonePreference.AFTER_HISTORY;
     }
 
 }
