@@ -101,6 +101,8 @@
         <jtokkit.version>1.1.0</jtokkit.version>
         <sentencepiece4j.version>1.0.2</sentencepiece4j.version>
         <java-diff-utils.version>4.17</java-diff-utils.version>
+        <pdfbox.version>2.0.24</pdfbox.version>
+        <google-genai.version>2.6.0</google-genai.version>
 
         
         <!-- 
@@ -265,6 +267,17 @@
                 <artifactId>tika-core</artifactId>
                 <version>3.2.3</version>
             </dependency>
+            <!-- PDF Document Processing (Apache PDFBox) -->
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>pdfbox</artifactId>
+                <version>${pdfbox.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>fontbox</artifactId>
+                <version>${pdfbox.version}</version>
+            </dependency>
             
             <dependency>
                 <groupId>io.github.java-diff-utils</groupId>
@@ -286,7 +299,7 @@
             <dependency>
                 <groupId>com.google.genai</groupId>
                 <artifactId>google-genai</artifactId>
-                <version>1.69.0</version>
+                <version>${google-genai.version}</version>
             </dependency>
             <!-- Testing -->
             <dependency>
