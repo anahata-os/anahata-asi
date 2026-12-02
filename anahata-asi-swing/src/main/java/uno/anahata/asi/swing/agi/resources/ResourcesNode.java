@@ -1,12 +1,15 @@
 /* Licensed under the Anahata Software License (ASL) v 108. See the LICENSE file for details. Força Barça! */
 package uno.anahata.asi.swing.agi.resources;
 
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.Icon;
+import uno.anahata.asi.agi.resource.DirectoryTreeContextProvider;
 import uno.anahata.asi.agi.resource.Resource;
 import uno.anahata.asi.agi.resource.ResourceManager;
 import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.agi.context.AbstractContextNode;
+import uno.anahata.asi.swing.agi.context.ContextProviderNode;
 import uno.anahata.asi.swing.icons.PrismIcon;
 
 /**
@@ -37,7 +40,7 @@ public class ResourcesNode extends AbstractContextNode<ResourceManager> {
      */
     @Override
     public String getName() {
-        return "Resources (V2)";
+        return "Resource Manager";
     }
 
     /**
@@ -67,7 +70,10 @@ public class ResourcesNode extends AbstractContextNode<ResourceManager> {
      */
     @Override
     protected List<?> fetchChildObjects() {
-        return userObject.getResourcesList();
+        List<Object> children = new ArrayList<>();
+        children.addAll(userObject.getResourcesList());
+        children.addAll(userObject.getDirectoryTrees());
+        return children;
     }
 
     /**
@@ -77,6 +83,8 @@ public class ResourcesNode extends AbstractContextNode<ResourceManager> {
     protected AbstractContextNode<?> createChildNode(Object obj) {
         if (obj instanceof Resource res) {
             return new ResourceNode(agiPanel, res);
+        } else if (obj instanceof DirectoryTreeContextProvider dt) {
+            return new ContextProviderNode(agiPanel, dt);
         }
         return null;
     }
@@ -101,14 +109,15 @@ public class ResourcesNode extends AbstractContextNode<ResourceManager> {
      * {@inheritDoc}
      * <p>
      * Implementation details: Reflects the total count of active resources
-     * managed by this container.</p>
+     * and directory trees managed by this container.</p>
      */
     @Override
     protected void updateStatus() {
         if (!userObject.isProviding()) {
             this.status = "Disabled";
         } else {
-            this.status = "Active (" + userObject.getResourcesList().size() + ")";
+            int total = userObject.getResourcesList().size() + userObject.getDirectoryTrees().size();
+            this.status = "Active (" + total + ")";
         }
     }
 }

@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.resource.Resource;
+import uno.anahata.asi.agi.resource.ResourceRole;
 import uno.anahata.asi.agi.resource.view.TextView;
 import uno.anahata.asi.agi.resource.view.TextViewport;
 import uno.anahata.asi.agi.resource.view.TextViewportSettings;
@@ -84,7 +85,8 @@ public class ResourceNode extends AbstractContextNode<Resource> {
         } else if (!userObject.getHandle().exists()) {
             this.status = "OFFLINE";
         } else {
-            this.status = userObject.getRefreshPolicy().name().toLowerCase();
+            String roleTag = userObject.getRole() == ResourceRole.SYSTEM_INSTRUCTION ? "System" : "Workspace";
+            this.status = userObject.getRefreshPolicy().name().toLowerCase() + " (" + roleTag + ")";
         }
     }
 

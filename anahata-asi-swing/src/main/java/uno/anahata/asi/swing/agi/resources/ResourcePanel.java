@@ -21,11 +21,13 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.exception.ExceptionUtils;
-import uno.anahata.asi.agi.context.ContextPosition;
+import uno.anahata.asi.agi.context.PromptZonePreference;
 import uno.anahata.asi.agi.message.RagMessage;
 import uno.anahata.asi.agi.resource.RefreshPolicy;
 import uno.anahata.asi.agi.resource.Resource;
+import uno.anahata.asi.agi.resource.ResourceRole;
 import uno.anahata.asi.swing.agi.AgiPanel;
+import uno.anahata.asi.swing.agi.context.ContextProviderDetailsPanel;
 import uno.anahata.asi.swing.agi.message.RagMessagePanel;
 import uno.anahata.asi.swing.agi.render.MediaViewerComponent;
 import uno.anahata.asi.swing.agi.resources.handle.AbstractHandlePanel;
@@ -63,6 +65,11 @@ public class ResourcePanel extends ScrollablePanel {
     private Resource currentResource;
 
     /**
+     * Reusable context provider details panel embedded in resource identity tab.
+     */
+    private final ContextProviderDetailsPanel detailsPanel;
+
+    /**
      * Label displaying the resource name in the global header.
      */
     private final JLabel nameLabel;
@@ -81,9 +88,13 @@ public class ResourcePanel extends ScrollablePanel {
      */
     private final JCheckBox providingBox;
     /**
-     * Combo box for selecting the target context position (SYSTEM vs RAG).
+     * Combo box for selecting the target resource role (SYSTEM_INSTRUCTION vs WORKSPACE_CONTEXT).
      */
-    private final JComboBox<ContextPosition> positionCombo;
+    private final JComboBox<ResourceRole> roleCombo;
+    /**
+     * Combo box for selecting the prompt zone preference for workspace context.
+     */
+    private final JComboBox<PromptZonePreference> zoneCombo;
     /**
      * Combo box for selecting the refresh policy for synchronization.
      */
@@ -159,51 +170,53 @@ public class ResourcePanel extends ScrollablePanel {
         // 2. METADATA TABS (Identity, Handle, View)
         metadataTabs = new AdjustingTabPane(50);
 
-        // Identity Tab - Pure JGoodies Implementation
-        JPanel identityTab = new JPanel();
-        identityTab.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        // Identity Tab - Embedded ContextProviderDetailsPanel + Resource Specifics
+        JPanel identityTab = new JPanel(new BorderLayout());
+        identityTab.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+
+        detailsPanel = new ContextProviderDetailsPanel(agiPanel);
+        identityTab.add(detailsPanel, BorderLayout.NORTH);
+
+        JPanel resSpecificPanel = new JPanel();
+        resSpecificPanel.setBorder(BorderFactory.createEmptyBorder(6, 4, 6, 4));
 
         FormLayout idLayout = new FormLayout(
                 "pref, 6dlu, pref, 0:grow", // Cols: Label, Gap, Component, Pusher
-                "p, 3dlu, p, 3dlu, p, 3dlu, p" // Rows: UUID, Position, Policy, Providing
+                "p, 3dlu, p, 3dlu, p" // Rows: Role, Policy, UUID
         );
-        identityTab.setLayout(idLayout);
+        resSpecificPanel.setLayout(idLayout);
         CellConstraints cc = new CellConstraints();
 
-        // ROW 0: UUID
-        identityTab.add(new JLabel("UUID:"), cc.xy(1, 1));
-        idField = createReadOnlyField();
-        identityTab.add(idField, cc.xy(3, 1));
-
-        // ROW 1: Position
-        identityTab.add(new JLabel("Position:"), cc.xy(1, 3));
-        positionCombo = new JComboBox<>(ContextPosition.values());
-        positionCombo.addActionListener(e -> {
+        // ROW 1: Role
+        resSpecificPanel.add(new JLabel("Role:"), cc.xy(1, 1));
+        roleCombo = new JComboBox<>(ResourceRole.values());
+        roleCombo.addActionListener(e -> {
             if (!syncing && currentResource != null) {
-                currentResource.setContextPosition((ContextPosition) positionCombo.getSelectedItem());
+                currentResource.setRole((ResourceRole) roleCombo.getSelectedItem());
+                updateZoneComboState();
             }
         });
-        identityTab.add(positionCombo, cc.xy(3, 3));
+        resSpecificPanel.add(roleCombo, cc.xy(3, 1));
 
         // ROW 2: Refresh Policy
-        identityTab.add(new JLabel("Refresh Policy:"), cc.xy(1, 5));
+        resSpecificPanel.add(new JLabel("Refresh Policy:"), cc.xy(1, 3));
         policyCombo = new JComboBox<>(RefreshPolicy.values());
         policyCombo.addActionListener(e -> {
             if (!syncing && currentResource != null) {
                 currentResource.setRefreshPolicy((RefreshPolicy) policyCombo.getSelectedItem());
             }
         });
-        identityTab.add(policyCombo, cc.xy(3, 5));
+        resSpecificPanel.add(policyCombo, cc.xy(3, 3));
 
-        // ROW 3: Providing Context
+        // ROW 3: UUID
+        resSpecificPanel.add(new JLabel("UUID:"), cc.xy(1, 5));
+        idField = createReadOnlyField();
+        resSpecificPanel.add(idField, cc.xy(3, 5));
+
+        zoneCombo = new JComboBox<>(PromptZonePreference.values());
         providingBox = new JCheckBox("Providing Context");
-        providingBox.setOpaque(false);
-        providingBox.addActionListener(e -> {
-            if (!syncing && currentResource != null) {
-                currentResource.setProviding(providingBox.isSelected());
-            }
-        });
-        identityTab.add(providingBox, cc.xyw(1, 7, 3));
+
+        identityTab.add(resSpecificPanel, BorderLayout.CENTER);
 
         metadataTabs.addTab("Identity", createHScrollPane(identityTab));
 
@@ -332,7 +345,8 @@ public class ResourcePanel extends ScrollablePanel {
                     }, null, false).start();
                 } else if ("lastLoadTimestamp".equals(prop)
                         || "providing".equals(prop)
-                        || "contextPosition".equals(prop)
+                        || "role".equals(prop)
+                        || "promptZonePreference".equals(prop)
                         || "refreshPolicy".equals(prop)) {
                     syncUiWithResource();
                 }
@@ -396,10 +410,13 @@ public class ResourcePanel extends ScrollablePanel {
 
         this.syncing = true;
         try {
+            detailsPanel.setContextProvider(currentResource);
             nameLabel.setText(currentResource.getName());
             idField.setText(currentResource.getId());
             providingBox.setSelected(currentResource.isProviding());
-            positionCombo.setSelectedItem(currentResource.getContextPosition());
+            roleCombo.setSelectedItem(currentResource.getRole());
+            zoneCombo.setSelectedItem(currentResource.getPromptZonePreference());
+            updateZoneComboState();
             policyCombo.setSelectedItem(currentResource.getRefreshPolicy());
 
             if (handleSectorContainer.getComponentCount() > 0 && handleSectorContainer.getComponent(0) instanceof AbstractHandlePanel php) {
@@ -416,6 +433,19 @@ public class ResourcePanel extends ScrollablePanel {
 
         revalidate();
         repaint();
+    }
+
+    /**
+     * Updates the enabled state and tooltip of the prompt zone combo box based on the active role.
+     */
+    private void updateZoneComboState() {
+        boolean isSystem = roleCombo.getSelectedItem() == ResourceRole.SYSTEM_INSTRUCTION;
+        zoneCombo.setEnabled(!isSystem);
+        if (isSystem) {
+            zoneCombo.setToolTipText("Prompt Zone is not applicable when Resource Role is SYSTEM_INSTRUCTION (Zone 0)");
+        } else {
+            zoneCombo.setToolTipText(null);
+        }
     }
 
     /**
@@ -466,7 +496,7 @@ public class ResourcePanel extends ScrollablePanel {
             RagMessage rawMsg = new RagMessage(agiPanel.getAgi());
             try {
                 rawMsg.addTextPart(resourceSnapshot.getHeader());
-                if (resourceSnapshot.getContextPosition() == ContextPosition.SYSTEM_INSTRUCTIONS) {
+                if (resourceSnapshot.getRole() == ResourceRole.SYSTEM_INSTRUCTION) {
                     resourceSnapshot.getSystemInstructions().forEach(rawMsg::addTextPart);
                 } else {
                     resourceSnapshot.populateMessage(rawMsg);
