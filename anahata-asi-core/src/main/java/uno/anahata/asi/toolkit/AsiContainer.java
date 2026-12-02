@@ -286,12 +286,13 @@ public class AsiContainer extends AnahataToolkit {
         List<Resource> resources = agi.getResourceManager().getResourcesList();
         if (!resources.isEmpty()) {
             sb.append("\n#### Managed Resources\n\n");
-            sb.append("| Name | UUID | Position | Policy | Mime |\n");
-            sb.append("|---|---|---|---|---|\n");
+            sb.append("| Name | UUID | Role | Prompt Zone | Policy | Mime |\n");
+            sb.append("|---|---|---|---|---|---|\n");
             for (Resource r : resources) {
                 sb.append("| ").append(r.getName())
                         .append(" | ").append(r.getId())
-                        .append(" | ").append(r.getContextPosition())
+                        .append(" | ").append(r.getRole())
+                        .append(" | ").append(r.getPromptZonePreference())
                         .append(" | ").append(r.getRefreshPolicy())
                         .append(" | ").append(r.getMimeType())
                         .append(" |\n");
