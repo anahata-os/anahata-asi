@@ -17,6 +17,7 @@ import uno.anahata.asi.agi.tool.AgiToolException;
 import uno.anahata.asi.agi.tool.AnahataToolkit;
 import uno.anahata.asi.agi.resource.Resource;
 import uno.anahata.asi.agi.resource.ResourceManager;
+import uno.anahata.asi.agi.resource.DirectoryTreeContextProvider;
 import uno.anahata.asi.agi.tool.ToolPermission;
 import uno.anahata.asi.toolkit.resources.text.FullTextFileCreate;
 import uno.anahata.asi.toolkit.resources.text.FullTextResourceUpdate;
@@ -52,11 +53,11 @@ public class Resources extends AnahataToolkit {
     public List<String> getSystemInstructions() throws Exception {
         return Collections.singletonList(
                 "**Resources Toolkit**:\n"
-                + "In The Anahata ASI platform, resources can be local or remote, and they have a ContextPosition attribute that can take the following values:\n"
-                + "\tSYSTEM_INSTRUCTIONS: They are loaded directly into the system instructions (only the user or the platform can do this).\n"
-                + "\tPROMPT_AUGMENTATION: Their are included on the RAG message.\n"
-                + "Regardless of the position, resources are always preceeded by a beautiful header containing all the metadata about the resource and they can "
-                + "be updated regarless of the position for as long as they are 'writable'. You don't need to re-load a resource positioned as SYSTEM_INSTRUCTIONS "
+                + "In the Anahata ASI platform, resources can be local or remote, and they have a ResourceRole attribute that can take the following values:\n"
+                + "\tSYSTEM_INSTRUCTION: They are loaded directly into the system instructions (e.g. anahata.md project guidelines).\n"
+                + "\tWORKSPACE_CONTEXT: They are included in the prompt as workspace context, with prompt positioning governed by PromptZonePreference (AUTO, BEFORE_HISTORY, or AFTER_HISTORY).\n"
+                + "Regardless of the role or zone, resources are always preceded by a metadata header containing all attributes (uuid, lastModified, uri, mime, writable) and they can "
+                + "be updated regardless of the role for as long as they are 'writable'. You don't need to reload a resource with SYSTEM_INSTRUCTION role "
                 + "to make updates to it. All you need is the uuid and the lastModified timestamp.\n\n "
                 + "*\nVery important rules for working with resources:*\n"
                 + "1. **Context Integrity**: You can only modify resources currently in context and only the ones that are 'providing' and only if you have that part of the resource visible in the viewport. Always use the `lastModified` timestamp from the resource header in the RAG message. This applies to all tools that modify resources **Do not rely on your internal memory of the previous successful edit**\n"
@@ -287,6 +288,68 @@ public class Resources extends AnahataToolkit {
                 error("Resource not found: " + id);
             }
         }
+    }
+
+    /**
+     * Loads a live directory tree into the context as a context provider.
+     *
+     * @param directoryPath The absolute path of the directory to load.
+     * @param maxDepth The maximum depth of directory recursion. Defaults to 6 if null or <= 0.
+     * @param globFilter An optional file glob filter (e.g. '*.pdf' or '*.{java,xml}').
+     * @return Confirmation message with the loaded tree ID.
+     * @throws Exception if the path is not an existing directory.
+     */
+    @AgiTool("Loads a live directory tree into the context as a context provider. Traverses the directory up to maxDepth and renders files, symlinks, and sizes. Updates automatically on every turn.")
+    public String loadDirectoryTree(
+            @AgiToolParam("The absolute path of the directory to load.") String directoryPath,
+            @AgiToolParam(value = "The maximum depth of directory recursion. Defaults to 6.", required = false) Integer maxDepth,
+            @AgiToolParam(value = "An optional file glob filter (e.g. '*.pdf' or '*.{java,xml}').", required = false) String globFilter) throws Exception {
+        Path path = Paths.get(directoryPath);
+        if (!Files.isDirectory(path)) {
+            throw new AgiToolException("Specified path is not an existing directory: " + directoryPath);
+        }
+        DirectoryTreeContextProvider tree = getAgi().getResourceManager().registerDirectoryTree(path, maxDepth != null ? maxDepth : 6, globFilter);
+        log("Registered directory tree: " + tree.getName() + " for path: " + tree.getRootPath());
+        return "Directory tree loaded into context: " + tree.getName() + " (ID: " + tree.getFullyQualifiedId() + ", Max Depth: " + tree.getMaxDepth() + ")";
+    }
+
+    /**
+     * Updates an existing directory tree's max depth or glob filter without unloading it.
+     *
+     * @param directoryPath The absolute path of the registered directory tree to update.
+     * @param maxDepth The new maximum depth of directory recursion, or null to leave unchanged.
+     * @param globFilter The new file glob filter, or null to leave unchanged.
+     * @return Confirmation message with updated settings.
+     * @throws Exception if no directory tree is registered for the path.
+     */
+    @AgiTool("Updates an existing directory tree's max depth or glob filter without unloading it.")
+    public String updateDirectoryTree(
+            @AgiToolParam("The absolute path of the registered directory tree to update.") String directoryPath,
+            @AgiToolParam(value = "The new maximum depth of directory recursion, or null to leave unchanged.", required = false) Integer maxDepth,
+            @AgiToolParam(value = "The new file glob filter, or null to leave unchanged.", required = false) String globFilter) throws Exception {
+        Path path = Paths.get(directoryPath);
+        DirectoryTreeContextProvider tree = getAgi().getResourceManager().updateDirectoryTree(path, maxDepth, globFilter);
+        log("Updated directory tree: " + tree.getName() + " [maxDepth=" + tree.getMaxDepth() + ", globFilter=" + tree.getGlobFilter() + "]");
+        return "Directory tree updated: " + tree.getName() + " (Max Depth: " + tree.getMaxDepth() + ", Glob Filter: " + tree.getGlobFilter() + ")";
+    }
+
+    /**
+     * Unloads a directory tree context provider from the session context.
+     *
+     * @param directoryPath The absolute path of the registered directory tree to unload.
+     * @return Confirmation message.
+     * @throws Exception if no directory tree is registered for the path.
+     */
+    @AgiTool("Unloads a directory tree context provider from the session context.")
+    public String unloadDirectoryTree(
+            @AgiToolParam("The absolute path of the registered directory tree to unload.") String directoryPath) throws Exception {
+        Path path = Paths.get(directoryPath);
+        DirectoryTreeContextProvider removed = getAgi().getResourceManager().unregisterDirectoryTree(path);
+        if (removed == null) {
+            throw new AgiToolException("No directory tree registered for path: " + directoryPath);
+        }
+        log("Unloaded directory tree: " + removed.getName());
+        return "Directory tree unloaded from context: " + removed.getName() + " (" + directoryPath + ")";
     }
 
     /**
