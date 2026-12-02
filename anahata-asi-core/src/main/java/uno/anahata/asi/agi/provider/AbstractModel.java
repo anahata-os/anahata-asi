@@ -21,6 +21,7 @@ import uno.anahata.asi.agi.tool.spi.AbstractTool;
 import uno.anahata.asi.agi.tool.spi.AbstractToolCall;
 import uno.anahata.asi.agi.tool.spi.AbstractToolResponse;
 import uno.anahata.asi.persistence.kryo.KryoUtils;
+import org.apache.pdfbox.pdmodel.PDDocument;
 
 /**
  * The abstract base class for a specific AI model (e.g.,
@@ -259,6 +260,36 @@ public abstract class AbstractModel {
      * @return The number of tokens, or 0 if the text is null or empty.
      */
     public abstract int countTokens(java.lang.String text);
+
+    /**
+     * Parses the page count of a PDF document using Apache PDFBox.
+     *
+     * @param data The raw PDF bytes.
+     * @return The number of pages, or a fallback estimate if parsing fails.
+     */
+    public static int getPdfPageCount(byte[] data) {
+        if (data == null || data.length == 0) {
+            return 0;
+        }
+        try (PDDocument doc = PDDocument.load(data)) {
+            return Math.max(1, doc.getNumberOfPages());
+        } catch (Exception ex) {
+            log.warn("Failed to parse PDF page count with PDFBox, falling back to estimation", ex);
+            return Math.max(1, data.length / 50_000);
+        }
+    }
+
+    /**
+     * Calculates the multimodal token count for a PDF document.
+     * Default implementation uses Google Gemini's standard medium resolution rate (560 tokens per page).
+     * Subclasses override to provide provider-specific billing rates.
+     *
+     * @param data The raw PDF bytes.
+     * @return The calculated token count.
+     */
+    public int countPdfTokens(byte[] data) {
+        return getPdfPageCount(data) * 560;
+    }
 
     /**
      * Counts the number of tokens consumed by the given tool call in the
