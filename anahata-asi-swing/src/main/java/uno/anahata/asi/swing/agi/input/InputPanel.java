@@ -11,6 +11,7 @@ import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
@@ -27,12 +28,14 @@ import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.agi.message.InputUserMessage;
 import uno.anahata.asi.agi.message.UserMessage;
 import uno.anahata.asi.agi.resource.Resource;
+import uno.anahata.asi.agi.resource.view.TextView;
 import uno.anahata.asi.agi.resource.handle.ResourceHandle;
 import uno.anahata.asi.agi.resource.ResourceManager;
 import uno.anahata.asi.agi.status.AgiStatus;
 import uno.anahata.asi.swing.agi.SwingAgiConfig;
 import uno.anahata.asi.swing.agi.AgiTransferHandler;
 import uno.anahata.asi.swing.icons.ActionIconKey;
+import uno.anahata.asi.swing.icons.PrismIcon;
 import uno.anahata.asi.swing.internal.AnyChangeDocumentListener;
 import uno.anahata.asi.swing.internal.SwingTask;
 import uno.anahata.asi.swing.internal.UICapture;
@@ -111,6 +114,13 @@ public class InputPanel extends JPanel {
     
     /** Label for transient registration notifications. */
     private JLabel notificationLabel;
+
+    /** Panel permanently displaying active context summary (Toolkits, Resources, Directories). */
+    private JPanel contextSummaryBox;
+    private JLabel toolkitsSummaryLabel;
+    private JLabel resourcesSummaryLabel;
+    private JLabel truncatedSummaryLabel;
+    private JLabel directoriesSummaryLabel;
 
     /**
      * Reactive property change listener for staged user messages.
@@ -306,6 +316,37 @@ public class InputPanel extends JPanel {
         notificationLabel.setVisible(false);
         actionButtonPanel.add(notificationLabel);
 
+        contextSummaryBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        contextSummaryBox.setOpaque(false);
+
+        toolkitsSummaryLabel = new JLabel("0", config.getActionIcon(ActionIconKey.LOCAL_TOOLS, 14), SwingConstants.LEFT);
+        toolkitsSummaryLabel.setFont(toolkitsSummaryLabel.getFont().deriveFont(Font.PLAIN, 11f));
+        toolkitsSummaryLabel.setForeground(config.getTheme().getMutedFg());
+        toolkitsSummaryLabel.setToolTipText("Active Toolkits (Disabled Toolkits)");
+        contextSummaryBox.add(toolkitsSummaryLabel);
+
+        resourcesSummaryLabel = new JLabel("0", new PrismIcon(14), SwingConstants.LEFT);
+        resourcesSummaryLabel.setFont(resourcesSummaryLabel.getFont().deriveFont(Font.PLAIN, 11f));
+        resourcesSummaryLabel.setForeground(config.getTheme().getMutedFg());
+        resourcesSummaryLabel.setToolTipText("Providing Resources (Hidden Resources)");
+        contextSummaryBox.add(resourcesSummaryLabel);
+
+        truncatedSummaryLabel = new JLabel("⚠️ 0 truncated");
+        truncatedSummaryLabel.setFont(truncatedSummaryLabel.getFont().deriveFont(Font.BOLD, 11f));
+        truncatedSummaryLabel.setForeground(config.getTruncatedTokenColor());
+        truncatedSummaryLabel.setToolTipText("Managed resources with partial / truncated view");
+        truncatedSummaryLabel.setVisible(false);
+        contextSummaryBox.add(truncatedSummaryLabel);
+
+        directoriesSummaryLabel = new JLabel("📁 0");
+        directoriesSummaryLabel.setFont(directoriesSummaryLabel.getFont().deriveFont(Font.PLAIN, 11f));
+        directoriesSummaryLabel.setForeground(config.getTheme().getMutedFg());
+        directoriesSummaryLabel.setToolTipText("Registered Directory Tree Context Providers");
+        directoriesSummaryLabel.setVisible(false);
+        contextSummaryBox.add(directoriesSummaryLabel);
+
+        actionButtonPanel.add(contextSummaryBox);
+
         JPanel eastButtonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
         eastButtonPanel.setOpaque(false);
 
@@ -399,17 +440,98 @@ public class InputPanel extends JPanel {
     public void registerPathsAsResources(List<Path> paths, String registeredBy) {
         executeTask("Register Resources", () -> {
             ResourceManager manager = agi.getResourceManager();
+            int resCount = 0;
+            int dirCount = 0;
             for (Path p : paths) {
-                ResourceHandle handle = agi.getConfig().createResourceHandle(p.toUri());
-                Resource resource = new Resource(handle);
-                manager.register(resource, registeredBy);
+                if (Files.isDirectory(p)) {
+                    manager.registerDirectoryTree(p, 6, null);
+                    dirCount++;
+                } else {
+                    ResourceHandle handle = agi.getConfig().createResourceHandle(p.toUri());
+                    Resource resource = new Resource(handle);
+                    manager.register(resource, registeredBy);
+                    resCount++;
+                }
             }
-            return paths.size();
-        }, (count) -> {
-            showNotification(count + " resource(s) registered");
+            return new int[]{resCount, dirCount};
+        }, (counts) -> {
+            int resCount = counts[0];
+            int dirCount = counts[1];
+            StringBuilder sb = new StringBuilder();
+            if (resCount > 0) {
+                sb.append(resCount).append(" resource(s) registered");
+            }
+            if (dirCount > 0) {
+                if (sb.length() > 0) {
+                    sb.append(", ");
+                }
+                sb.append(dirCount).append(" directory tree(s) registered");
+            }
+            showNotification(sb.toString());
+            updateContextSummaryLabel();
         }, (error) -> {
             log.error("Failed to register resources", error);
+            ExceptionDialog.show(this, "Register Resources", "Failed to register dropped or attached paths as managed resources.", error);
         });
+    }
+
+    /**
+     * Updates the permanent context summary indicators displaying active toolkits,
+     * resources (with truncated warning badge), and registered directory trees.
+     */
+    public void updateContextSummaryLabel() {
+        if (agi == null || contextSummaryBox == null) {
+            return;
+        }
+        SwingAgiConfig config = agiPanel.getAgiConfig();
+
+        // 1. Toolkits: enabled vs disabled
+        int enabledToolkits = agi.getToolManager().getEnabledToolkits().size();
+        int totalToolkits = agi.getToolManager().getToolkits().size();
+        int disabledToolkits = totalToolkits - enabledToolkits;
+        String toolkitsText = disabledToolkits > 0
+                ? String.format("%d (%d)", enabledToolkits, disabledToolkits)
+                : String.valueOf(enabledToolkits);
+        toolkitsSummaryLabel.setText(toolkitsText);
+
+        // 2. Resources: providing vs not providing
+        List<Resource> resList = agi.getResourceManager().getResourcesList();
+        long activeRes = resList.stream().filter(Resource::isProviding).count();
+        long disabledRes = resList.size() - activeRes;
+        String resText = disabledRes > 0
+                ? String.format("%d (%d)", activeRes, disabledRes)
+                : String.valueOf(activeRes);
+        resourcesSummaryLabel.setText(resText);
+
+        // 3. Truncated Resources Alert
+        long partialRes = resList.stream()
+                .filter(r -> r.isProviding() && r.getView() instanceof TextView tv && tv.isTruncated())
+                .count();
+        if (partialRes > 0) {
+            truncatedSummaryLabel.setText(String.format("⚠️ %d truncated", partialRes));
+            truncatedSummaryLabel.setForeground(config.getTruncatedTokenColor());
+            truncatedSummaryLabel.setVisible(true);
+        } else {
+            truncatedSummaryLabel.setVisible(false);
+        }
+
+        // 4. Directory Trees: only displayed if dirCount > 0
+        int dirCount = agi.getResourceManager().getDirectoryTrees().size();
+        if (dirCount > 0) {
+            long activeDirs = agi.getResourceManager().getDirectoryTrees().stream()
+                    .filter(dt -> dt.isProviding()).count();
+            long disabledDirs = dirCount - activeDirs;
+            String dirText = disabledDirs > 0
+                    ? String.format("📁 %d (%d)", activeDirs, disabledDirs)
+                    : String.format("📁 %d", activeDirs);
+            directoriesSummaryLabel.setText(dirText);
+            directoriesSummaryLabel.setVisible(true);
+        } else {
+            directoriesSummaryLabel.setVisible(false);
+        }
+
+        contextSummaryBox.revalidate();
+        contextSummaryBox.repaint();
     }
 
     /**
@@ -603,6 +725,7 @@ public class InputPanel extends JPanel {
 
         boolean canSend = status != AgiStatus.CANDIDATE_CHOICE_PROMPT;
         sendButton.setEnabled(canSend);
+        updateContextSummaryLabel();
         if (status == AgiStatus.TOOL_PROMPT && promptMsg != null) {
             sendButton.setText("Run Pending & Send");
             sendButton.setIcon(agiPanel.getAgiConfig().getActionIcon(ActionIconKey.RUN_AND_SEND, 16));
