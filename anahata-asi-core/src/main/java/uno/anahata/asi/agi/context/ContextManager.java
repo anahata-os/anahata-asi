@@ -5,7 +5,10 @@ package uno.anahata.asi.agi.context;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
@@ -20,11 +23,12 @@ import uno.anahata.asi.agi.context.core.CoreContextProvider;
 import uno.anahata.asi.agi.message.AbstractMessage;
 import uno.anahata.asi.agi.message.AbstractPart;
 import uno.anahata.asi.agi.event.BasicPropertyChangeSource;
+import uno.anahata.asi.agi.message.BlobPart;
 import uno.anahata.asi.agi.message.RagMessage;
+import uno.anahata.asi.agi.message.TextPart;
 import uno.anahata.asi.persistence.Rebindable;
 import java.util.Locale;
 import uno.anahata.asi.agi.provider.AbstractModel;
-import uno.anahata.asi.agi.resource.Resource;
 
 /**
  * The definitive manager for an Agi session's context in the V2 architecture.
@@ -71,6 +75,11 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
      * List of registered context providers.
      */
     private final List<ContextProvider> providers = new ArrayList<>();
+
+    /**
+     * Registry of rolling content stability and execution metrics for all context providers.
+     */
+    private final Map<String, ProviderVolatilityRecord> volatilityStats = new LinkedHashMap<>();
 
     /**
      * The maximum number of tokens for the context window.
@@ -138,15 +147,11 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
             for (ContextProvider provider : rootProvider.getFlattenedHierarchy(true)) {
                 if (provider.isProviding()) {
                     try {
-                        if (provider instanceof Resource ar) {
-                            if (ar.getContextPosition() != ContextPosition.SYSTEM_INSTRUCTIONS) {
-                                continue;
-                            }
-                            ar.reloadIfNeeded();
+                        List<String> instructions = provider.getSystemInstructions();
+                        if (!instructions.isEmpty()) {
                             allSystemInstructions.add(provider.getHeader());
+                            allSystemInstructions.addAll(instructions);
                         }
-
-                        allSystemInstructions.addAll(provider.getSystemInstructions());
                     } catch (Exception e) {
                         log.error("Error executing system instruction provider: {}", provider.getName(), e);
                         allSystemInstructions.add("Exception getting content from system instructions provider: " + provider.getName()
@@ -160,50 +165,12 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
     }
 
     /**
-     * Builds the final, filtered list of messages to be sent to the API.
+     * Builds the final, filtered list of messages to be sent to the API, assembling
+     * Zone 1 (Stable Prefix), Zone 2 (Conversation History), and Zone 3 (Ephemeral Suffix).
      *
      * @return The filtered list of messages.
      */
     public List<AbstractMessage> buildVisibleHistory() {
-        List<AbstractMessage> visibleHistory = new ArrayList<>(history);
-
-        log.debug("Built visible history with {} messages (total history: {})", visibleHistory.size(), history.size());
-
-        visibleHistory.add(buildRagMessage());
-
-        return visibleHistory;
-    }
-
-    /**
-     * Constructs the RAG (Retrieval-Augmented Generation) message by
-     * aggregating content from all enabled context providers.
-     * <p>
-     * Supports both {@link RagExecutionMode#PARALLEL} (concurrent evaluation across
-     * available background threads) and {@link RagExecutionMode#SEQUENTIAL} modes.
-     * In parallel mode, providers populate isolated thread-confined sub-messages
-     * and their parts are merged in strict canonical document order to ensure
-     * prompt cache (KV cache) stability.
-     * </p>
-     *
-     * @return A fully populated RagMessage.
-     */
-    public RagMessage buildRagMessage() {
-        long ts = System.currentTimeMillis();
-        RagMessage augmentedMessage = new RagMessage(agi);
-        augmentedMessage.addTextPart("--- **RAG message** ---\n"
-                + "The following is high-salience, just-in-time live context provided by for this turn.\n"                
-                + "It has been dynamically generated and populated by all managed resources with a `PROMPT_AUGMENTATION` context position"
-                + " and by all effectively providing context providers. The RAG message is and will always be the last message in the prompt. "
-                + "It gets genearted on every turn, right before the API call to the LLM starts. If you proposed tool calls in your last turn that modified resources, you need to take into consideration that the user could have denied the tool calls or even modified the resource after the tool call. For this reason, you should always prioritize the content of the resource in the rag message (or system instructions) above tool responses (as this rag message ALWAYS gets generated after the tools have finished executing)."
-                + "It is not considered a part of the conversation history (has not x-anahata-message-id)  (its just dinamycally generated on every turn after all tool execution -if any- has finished, after the user pressess send, the last thing before sending the http payload to the model)."
-                + " It includes all registered ContextProvider(s) and all registered reources (if they are not providing, they will not have the content but the header will still be included).\n"
-                + "All resources with a `LIVE` refresh policy have been reloaded from disk and are garanteed to be up to date and in sync with the underlying storage. "
-                + " Do not rely on your internal memory from previous tool executions to infer the state of a resource. Whatever is contained here is the source of truth for all context providers and all resources with a LIVE refresh policy and PROMPT_AUGMENTATION position. \n"
-                + "Use the `lastModified` timestamp provided on the header of each resource when you need to modify a resource and take the line numbers on the `LIVE` resources that include line numbers as the only, final, ultimate source of truth. \n"
-                + "Even though this message has a user role, it is not direct input from the user. As a matter of fact, the user may not even know what the RAG message is.");
-
-        List<String> systemInstructionHeaders = new ArrayList<>();
-
         List<ContextProvider> activeProviders = new ArrayList<>();
         for (ContextProvider rootProvider : providers) {
             for (ContextProvider provider : rootProvider.getFlattenedHierarchy(true)) {
@@ -215,6 +182,7 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
 
         RagExecutionMode mode = agi.getConfig().getRagExecutionMode();
         AbstractModel model = agi.getSelectedModel();
+        List<ProviderRagResult> results = new ArrayList<>();
 
         if (mode == RagExecutionMode.PARALLEL && !activeProviders.isEmpty()) {
             List<CompletableFuture<ProviderRagResult>> futures = activeProviders.stream()
@@ -233,43 +201,148 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
             }
 
             for (CompletableFuture<ProviderRagResult> future : futures) {
-                ProviderRagResult res = future.join();
-                if (res.systemInstructionHeader() != null) {
-                    systemInstructionHeaders.add(res.systemInstructionHeader());
-                } else {
-                    for (AbstractPart part : res.parts()) {
-                        part.setMessage(null);
-                        augmentedMessage.addPart(part);
-                    }
-                }
+                results.add(future.join());
             }
         } else {
             for (ContextProvider provider : activeProviders) {
-                ProviderRagResult res = executeProvider(provider, model);
-                if (res.systemInstructionHeader() != null) {
-                    systemInstructionHeaders.add(res.systemInstructionHeader());
-                } else {
-                    for (AbstractPart part : res.parts()) {
-                        part.setMessage(null);
-                        augmentedMessage.addPart(part);
-                    }
+                results.add(executeProvider(provider, model));
+            }
+        }
+
+        int promotionTurns = agi.getConfig().getStabilityPromotionTurns();
+        List<ProviderRagResult> prefixResults = new ArrayList<>();
+        List<ProviderRagResult> suffixResults = new ArrayList<>();
+
+        for (ProviderRagResult res : results) {
+            PromptZonePreference pref = res.provider().getPromptZonePreference();
+            int turnsUnchanged = res.record() != null ? res.record().getTurnsUnchanged() : 0;
+
+            boolean placeInPrefix = (pref == PromptZonePreference.BEFORE_HISTORY)
+                    || (pref == PromptZonePreference.AUTO && turnsUnchanged >= promotionTurns);
+
+            if (placeInPrefix) {
+                prefixResults.add(res);
+            } else {
+                suffixResults.add(res);
+            }
+        }
+
+        // Sort prefixResults by turnsUnchanged DESC to ensure the most stable context sits at the head
+        prefixResults.sort(Comparator.comparingInt((ProviderRagResult r) -> r.record() != null ? r.record().getTurnsUnchanged() : 0).reversed());
+
+        List<AbstractMessage> visibleHistory = new ArrayList<>();
+
+        // Zone 1: Prompt Prefix (Before History)
+        RagMessage beforeHistory = buildBeforeHistoryRagMessage(prefixResults);
+        if (!beforeHistory.getParts().isEmpty()) {
+            visibleHistory.add(beforeHistory);
+        }
+
+        // Zone 2: Conversation History
+        visibleHistory.addAll(history);
+
+        // Zone 3: Prompt Suffix (After History)
+        RagMessage afterHistory = buildAfterHistoryRagMessage(suffixResults, results);
+        if (!afterHistory.getParts().isEmpty()) {
+            visibleHistory.add(afterHistory);
+        }
+
+        log.debug("Built visible history with {} messages (total history: {})", visibleHistory.size(), history.size());
+        return visibleHistory;
+    }
+
+    /**
+     * Builds Zone 1 (Stable Prefix) RAG message containing pre-history workspace context.
+     *
+     * @param prefixResults The evaluated provider results routed to Zone 1.
+     * @return The populated prefix RagMessage.
+     */
+    public RagMessage buildBeforeHistoryRagMessage(List<ProviderRagResult> prefixResults) {
+        RagMessage prefix = new RagMessage(agi);
+        if (prefixResults.isEmpty()) {
+            return prefix;
+        }
+        prefix.addTextPart("--- **ANAHATA ASI FRAMEWORK: WORKSPACE CONTEXT (PROMPT PREFIX)** ---\n"
+                + "[Runtime Topology: This message is synthetically positioned at index 0 (before conversation history) to maximize KV cache hits for stable workspace context.\n"
+                + "CRITICAL LIFECYCLE AWARENESS: This content was freshly evaluated and generated by the Anahata runtime during the AWAKENING_KUNDALINI phase, AFTER all tool executions on the previous turn completed. "
+                + "Even though it sits before conversation history in prompt layout, its contents represent the latest, real-time state of active ContextProviders and managed resources.\n"
+                + "This is NOT direct input from the human user. Never greet, acknowledge, or reply to this framework message; focus your response on the user's prompt.]");
+
+        for (ProviderRagResult res : prefixResults) {
+            for (AbstractPart part : res.parts()) {
+                part.setMessage(null);
+                prefix.addPart(part);
+            }
+        }
+        return prefix;
+    }
+
+    /**
+     * Builds Zone 3 (Ephemeral Suffix) RAG message containing post-history telemetry and the execution table.
+     *
+     * @param suffixResults The evaluated provider results routed to Zone 3.
+     * @param allResults All evaluated provider results for compiling the telemetry summary table.
+     * @return The populated suffix RagMessage.
+     */
+    public RagMessage buildAfterHistoryRagMessage(List<ProviderRagResult> suffixResults, List<ProviderRagResult> allResults) {
+        RagMessage suffix = new RagMessage(agi);
+        suffix.addTextPart("--- **ANAHATA ASI FRAMEWORK: LIVE TURN TELEMETRY (PROMPT SUFFIX)** ---\n"
+                + "[Runtime Topology: This message is synthetically positioned at the terminal end of the prompt (after conversation history) to isolate volatile telemetry, preventing real-time metrics from invalidating the prompt prefix cache.\n"
+                + "CRITICAL LIFECYCLE AWARENESS: This content was evaluated by the Anahata runtime during the AWAKENING_KUNDALINI phase, immediately prior to model invocation. "
+                + "It contains ephemeral environment telemetry, live process states, active tool execution context, and the terminal provider execution telemetry table.\n"
+                + "This is NOT direct input from the human user. Never greet, acknowledge, or reply to this framework message; focus your response on the user's prompt.]");
+
+        for (ProviderRagResult res : suffixResults) {
+            for (AbstractPart part : res.parts()) {
+                part.setMessage(null);
+                suffix.addPart(part);
+            }
+        }
+
+        // Telemetry Table at the absolute terminal tail
+        StringBuilder table = new StringBuilder("\n### Context Provider Execution Telemetry\n");
+        table.append("| Provider | Zone | Stable Turns | Duration | Tokens |\n");
+        table.append("|---|---|---|---|---|\n");
+        int promotionTurns = agi.getConfig().getStabilityPromotionTurns();
+        for (ProviderRagResult res : allResults) {
+            PromptZonePreference pref = res.provider().getPromptZonePreference();
+            int turnsUnchanged = res.record() != null ? res.record().getTurnsUnchanged() : 0;
+            boolean inPrefix = (pref == PromptZonePreference.BEFORE_HISTORY)
+                    || (pref == PromptZonePreference.AUTO && turnsUnchanged >= promotionTurns);
+            String zone = inPrefix ? "ZONE 1 (PREFIX)" : "ZONE 3 (SUFFIX)";
+            long dur = res.record() != null ? res.record().getLastDurationMillis() : 0;
+            int tok = res.record() != null ? res.record().getLastTokenCount() : 0;
+            table.append(String.format(Locale.US, "| %s | %s | %d | %dms | %,d |\n",
+                    res.provider().getName(), zone, turnsUnchanged, dur, tok));
+        }
+        suffix.addTextPart(table.toString());
+
+        return suffix;
+    }
+
+    /**
+     * Constructs a legacy RAG message aggregating all active context providers.
+     *
+     * @return A fully populated RagMessage.
+     */
+    public RagMessage buildRagMessage() {
+        long ts = System.currentTimeMillis();
+        List<ContextProvider> activeProviders = new ArrayList<>();
+        for (ContextProvider rootProvider : providers) {
+            for (ContextProvider provider : rootProvider.getFlattenedHierarchy(true)) {
+                if (provider.isProviding()) {
+                    activeProviders.add(provider);
                 }
             }
         }
-        
-        if (!systemInstructionHeaders.isEmpty()) {
-            augmentedMessage.addTextPart("\n--- **SYSTEM INSTRUCTION RESOURCE HEADERS** ---\n"
-                    + "The following resources are loaded with SYSTEM_INSTRUCTIONS position. "
-                    + "These are their corresponding resource headers for your convenience to quickly locate `lastModified` and `resource uuid` values. "
-                    + "The body has been omitted here as the full content of each of these resources is already available to you in the system instructions.\n");
-            
-            for (String header : systemInstructionHeaders) {
-                augmentedMessage.addTextPart(header + "\n");
-            }
+        AbstractModel model = agi.getSelectedModel();
+        List<ProviderRagResult> results = new ArrayList<>();
+        for (ContextProvider provider : activeProviders) {
+            results.add(executeProvider(provider, model));
         }
-        
-        log.info("buildRagMessage took " + (System.currentTimeMillis() - ts) + " ms.");
-        return augmentedMessage;
+        RagMessage msg = buildAfterHistoryRagMessage(results, results);
+        log.info("buildRagMessage took {} ms.", System.currentTimeMillis() - ts);
+        return msg;
     }
 
     /**
@@ -284,15 +357,6 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
         RagMessage subMessage = new RagMessage(agi);
         long start = System.currentTimeMillis();
         try {
-            if (provider instanceof Resource r) {
-                if (r.getContextPosition() == ContextPosition.SYSTEM_INSTRUCTIONS) {
-                    return new ProviderRagResult(provider, Collections.emptyList(), r.getHeader());
-                } else if (r.getContextPosition() != ContextPosition.PROMPT_AUGMENTATION) {
-                    return new ProviderRagResult(provider, Collections.emptyList(), null);
-                }
-                r.reloadIfNeeded();
-            }
-
             subMessage.addTextPart(provider.getHeader());
             provider.populateMessage(subMessage);
             long duration = System.currentTimeMillis() - start;
@@ -303,8 +367,37 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
                     tokens += part.getTokenCount();
                 }
             }
-            subMessage.addTextPart(String.format(Locale.US, "\n(Provider %s took: %dms, Tokens: %,d)", provider.getName(), duration, tokens));
-            return new ProviderRagResult(provider, subMessage.getParts(), null);
+
+            // 64-bit FNV-1a content hash of generated parts
+            long contentHash = computePartsHash(subMessage.getParts());
+            String key = provider.getFullyQualifiedId() + ":rag";
+
+            ProviderVolatilityRecord record;
+            synchronized (volatilityStats) {
+                record = volatilityStats.get(key);
+                if (record == null) {
+                    record = ProviderVolatilityRecord.builder()
+                            .lastContentHash(contentHash)
+                            .turnsUnchanged(0)
+                            .lastModified(System.currentTimeMillis())
+                            .lastDurationMillis(duration)
+                            .lastTokenCount(tokens)
+                            .build();
+                    volatilityStats.put(key, record);
+                } else {
+                    if (record.getLastContentHash() == contentHash && contentHash != 0L) {
+                        record.setTurnsUnchanged(record.getTurnsUnchanged() + 1);
+                    } else {
+                        record.setTurnsUnchanged(0);
+                        record.setLastContentHash(contentHash);
+                        record.setLastModified(System.currentTimeMillis());
+                    }
+                    record.setLastDurationMillis(duration);
+                    record.setLastTokenCount(tokens);
+                }
+            }
+
+            return new ProviderRagResult(provider, subMessage.getParts(), record);
         } catch (Throwable e) {
             log.error("Error populating rag message for provider: {}", provider.getName(), e);
             subMessage.addTextPart("\nError populating rag message for provider: " + provider.getName()
@@ -314,13 +407,43 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
     }
 
     /**
-     * Immutable result descriptor capturing the output parts or system instruction header
+     * Computes a fast 64-bit FNV-1a hash over all text and binary content across parts.
+     *
+     * @param parts The list of parts to hash.
+     * @return The 64-bit FNV-1a hash.
+     */
+    private long computePartsHash(List<AbstractPart> parts) {
+        long hash = 0xcbf29ce484222325L;
+        for (AbstractPart part : parts) {
+            if (part instanceof TextPart tp) {
+                String text = tp.getText();
+                if (text != null) {
+                    for (int i = 0; i < text.length(); i++) {
+                        hash ^= text.charAt(i);
+                        hash *= 0x100000001b3L;
+                    }
+                }
+            } else if (part instanceof BlobPart bp) {
+                byte[] data = bp.getData();
+                if (data != null) {
+                    for (byte b : data) {
+                        hash ^= (b & 0xff);
+                        hash *= 0x100000001b3L;
+                    }
+                }
+            }
+        }
+        return hash;
+    }
+
+    /**
+     * Immutable result descriptor capturing the output parts and volatility record
      * populated by an individual {@link ContextProvider} during RAG assembly.
      */
     private record ProviderRagResult(
             ContextProvider provider,
             List<AbstractPart> parts,
-            String systemInstructionHeader
+            ProviderVolatilityRecord record
     ) {}
 
     /**
