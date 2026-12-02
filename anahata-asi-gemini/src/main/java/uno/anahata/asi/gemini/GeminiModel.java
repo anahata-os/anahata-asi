@@ -45,6 +45,7 @@ import uno.anahata.asi.agi.provider.RetryableApiException;
 import uno.anahata.asi.agi.status.RawApiJson;
 import uno.anahata.asi.agi.tool.ToolResponseAttachment;
 import uno.anahata.asi.agi.tool.spi.AbstractToolCall;
+import uno.anahata.asi.agi.tool.spi.AbstractToolResponse;
 import uno.anahata.asi.gemini.adapter.GeminiPartAdapter;
 import com.google.genai.LocalTokenizer;
 import uno.anahata.asi.internal.MediaMetadata;
@@ -225,6 +226,9 @@ public class GeminiModel extends AbstractModel {
         if (data == null || data.length == 0) {
             return 0;
         }
+        if ("application/pdf".equalsIgnoreCase(mimeType)) {
+            return countPdfTokens(data);
+        }
         if (mimeType != null && mimeType.startsWith("image/")) {
             ImageMetadata metadata = MediaMetadataUtils.readImageMetadata(data);
             if (metadata != null) {
@@ -274,30 +278,38 @@ public class GeminiModel extends AbstractModel {
      * @param toolResponse The tool response instance to count.
      * @return The precise, billing-identical token count.
      */
-    @Override public int countTokens(uno.anahata.asi.agi.tool.spi.AbstractToolResponse<?> toolResponse) {
+    @Override
+    public int countTokens(AbstractToolResponse<?> toolResponse) {
         if (toolResponse == null) {
-                    return 0;
+            return 0;
+        }
+        int total = 0;
+        try {
+            // 1. Text token cost of the JSON response payload (status, result, logs, errors, execution time)
+            // We pass false to exclude binary attachments so the BPE tokenizer does not treat base64 as text tokens.
+            Part googlePart = GeminiPartAdapter.toGoogleFunctionResponsePart(toolResponse, false);
+            if (googlePart != null) {
+                String json = googlePart.toJson();
+                if (json != null && !json.isEmpty()) {
+                    total = getLocalTokenizer().countTokens(json).totalTokens().orElse(0);
                 }
-                try {
-                    Part googlePart = GeminiPartAdapter.toGoogleFunctionResponsePart(toolResponse);
-                    if (googlePart != null) {
-                        String json = googlePart.toJson();
-                        int total = 0;
-                        if (json != null && !json.isEmpty()) {
-                            total = getLocalTokenizer().countTokens(json).totalTokens().orElse(0);
-                        }
+            }
+        } catch (Exception e) {
+            String toolName = toolResponse.getCall() != null ? toolResponse.getCall().getToolName() : "unknown";
+            String msgId = toolResponse.getCall() != null && toolResponse.getCall().getMessage() != null
+                    ? String.valueOf(toolResponse.getCall().getMessage().getSequentialId())
+                    : "unknown";
+            log.warn("Failed to count text tokens for tool response '{}' on message '{}', falling back to 0 text tokens", toolName, msgId, e);
+            total = 0;
+        }
 
-                        // 2. LocalTokenizer ignores parts() inside FunctionResponse. We must manually
-                        // accumulate the flat-rate token cost for each binary attachment to match billing.
-                        for (ToolResponseAttachment att : toolResponse.getAttachments()) {
-                            total += countTokens(att.getData(), att.getMimeType());
-                        }
-                        return total;
-                    }
-                } catch (Exception e) {
-                    log.warn("Failed to count tokens for Gemini tool response, falling back to raw serialization", e);
-                }
-                return countTokens(JacksonUtils.serialize(toolResponse));
+        // 2. Multimodal token cost of binary attachments (image tiles, PDFs, audio, video)
+        if (toolResponse.getAttachments() != null) {
+            for (ToolResponseAttachment att : toolResponse.getAttachments()) {
+                total += countTokens(att.getData(), att.getMimeType());
+            }
+        }
+        return total;
     }
     /**
      * {@inheritDoc}

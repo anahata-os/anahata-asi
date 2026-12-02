@@ -148,22 +148,39 @@ public class GeminiPartAdapter {
      * @return The corresponding Google FunctionResponse Part.
      */
     public static Part toGoogleFunctionResponsePart(AbstractToolResponse<?> anahataResponse) {
+        return toGoogleFunctionResponsePart(anahataResponse, true);
+    }
+
+    /**
+     * Converts an AbstractToolResponse into a Google FunctionResponse Part,
+     * with optional inclusion of binary attachments.
+     * 
+     * @param anahataResponse The rich response POJO.
+     * @param includeAttachments If true, converts and attaches binary attachments.
+     *                           If false, builds the function response without attachments
+     *                           (used for text-only token counting to avoid base64 inflation).
+     * @return The corresponding Google FunctionResponse Part.
+     */
+    public static Part toGoogleFunctionResponsePart(AbstractToolResponse<?> anahataResponse, boolean includeAttachments) {
         // FINAL GATE: We send the ENTIRE rich response object (status, result, errors, etc.) 
         // as the JSON response. This gives the model full visibility into the execution.
         Map<String, Object> responseMap = (Map<String, Object>) JacksonUtils.toJsonPrimitives(anahataResponse);
         
-        // 2. Convert attachments to FunctionResponsePart
         List<FunctionResponsePart> attachmentParts = new ArrayList<>();
-        for (ToolResponseAttachment attachment : anahataResponse.getAttachments()) {
-            attachmentParts.add(toGoogleAttachmentPart(attachment));
+        if (includeAttachments && anahataResponse.getAttachments() != null) {
+            for (ToolResponseAttachment attachment : anahataResponse.getAttachments()) {
+                attachmentParts.add(toGoogleAttachmentPart(attachment));
+            }
         }
 
-        
         // 3. Build the FunctionResponse
         FunctionResponse.Builder frb = FunctionResponse.builder()
             .name(anahataResponse.getCall().getToolName())
-            .response(responseMap)
-            .parts(attachmentParts);
+            .response(responseMap);
+
+        if (includeAttachments && !attachmentParts.isEmpty()) {
+            frb.parts(attachmentParts);
+        }
         
         if (anahataResponse.getCall().getId() != null) {
             frb.id(anahataResponse.getCall().getId());
