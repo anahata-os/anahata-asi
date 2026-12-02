@@ -98,6 +98,19 @@ public class SwingAgiConfig extends AgiConfig {
      */
     private boolean audioFeedbackEnabled = true;
 
+    /**
+     * Sets whether audio feedback is enabled for status transitions and fires a property change event.
+     *
+     * @param audioFeedbackEnabled true to enable audio feedback.
+     */
+    public void setAudioFeedbackEnabled(boolean audioFeedbackEnabled) {
+        boolean old = this.audioFeedbackEnabled;
+        if (old != audioFeedbackEnabled) {
+            this.audioFeedbackEnabled = audioFeedbackEnabled;
+            propertyChangeSupport.firePropertyChange("audioFeedbackEnabled", old, audioFeedbackEnabled);
+        }
+    }
+
     {
         // Replace java for swing java
         getToolClasses().remove(Java.class);

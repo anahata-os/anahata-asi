@@ -131,6 +131,7 @@ public class StatusPanel extends JPanel {
         this.refreshTimer = new Timer(1000, e -> refresh());
         this.executingCallsListener = new EdtPropertyChangeListener(this, agi.getToolManager(), "executingCalls", evt -> refresh());
         new EdtPropertyChangeListener(this, agi, "lastRawApiJson", evt -> refresh());
+        new EdtPropertyChangeListener(this, agiConfig, "audioFeedbackEnabled", evt -> soundToggle.setSelected(!agiConfig.isAudioFeedbackEnabled()));
     }
 
     /** 

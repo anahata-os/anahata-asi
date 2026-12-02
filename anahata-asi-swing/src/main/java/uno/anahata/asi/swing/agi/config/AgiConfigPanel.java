@@ -105,6 +105,11 @@ public class AgiConfigPanel extends ScrollablePanel implements PropertyChangeLis
      * policy.
      */
     private JSpinner codeExecutionMaxDepthSpinner;
+    /**
+     * Spinner for setting the number of turns a provider must remain unchanged
+     * before promotion to Zone 1 (Prompt Prefix).
+     */
+    private JSpinner stabilityPromotionTurnsSpinner;
 
     /**
      * Constructs a new panel for the specified AgiConfig.
@@ -184,7 +189,12 @@ public class AgiConfigPanel extends ScrollablePanel implements PropertyChangeLis
 
         blobMaxDepthSpinner = new JSpinner(new SpinnerNumberModel(4, 1, 1000, 1));
         gcPanel.add(new JLabel("Blobs:"));
-        gcPanel.add(blobMaxDepthSpinner, "w 80!, wrap");
+        gcPanel.add(blobMaxDepthSpinner, "w 80!");
+
+        stabilityPromotionTurnsSpinner = new JSpinner(new SpinnerNumberModel(3, 1, 100, 1));
+        stabilityPromotionTurnsSpinner.setToolTipText("Number of consecutive turns a context provider's content must remain unchanged before being automatically promoted from Zone 3 (Suffix) to Zone 1 (Prefix) to maximize KV cache hits.");
+        gcPanel.add(new JLabel("Stability Promotion:"));
+        gcPanel.add(stabilityPromotionTurnsSpinner, "w 80!, wrap");
 
         topRow.add(gcPanel, "growy");
 
@@ -230,6 +240,7 @@ public class AgiConfigPanel extends ScrollablePanel implements PropertyChangeLis
         thoughtMaxDepthSpinner.addChangeListener(e -> config.setDefaultThoughtPartMaxDepth((Integer) thoughtMaxDepthSpinner.getValue()));
         webSearchMaxDepthSpinner.addChangeListener(e -> config.setDefaultWebSearchMaxDepth((Integer) webSearchMaxDepthSpinner.getValue()));
         codeExecutionMaxDepthSpinner.addChangeListener(e -> config.setDefaultModelCodeExecutionMaxDepth((Integer) codeExecutionMaxDepthSpinner.getValue()));
+        stabilityPromotionTurnsSpinner.addChangeListener(e -> config.setStabilityPromotionTurns((Integer) stabilityPromotionTurnsSpinner.getValue()));
     }
 
     /**
@@ -252,6 +263,7 @@ public class AgiConfigPanel extends ScrollablePanel implements PropertyChangeLis
         thoughtMaxDepthSpinner.setValue(config.getDefaultThoughtPartMaxDepth());
         webSearchMaxDepthSpinner.setValue(config.getDefaultWebSearchMaxDepth());
         codeExecutionMaxDepthSpinner.setValue(config.getDefaultModelCodeExecutionMaxDepth());
+        stabilityPromotionTurnsSpinner.setValue(config.getStabilityPromotionTurns());
     }
 
     /**
