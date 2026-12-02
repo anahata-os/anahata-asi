@@ -143,6 +143,13 @@ public class AgiConfig extends BasicPropertyChangeSource {
 
     //<editor-fold defaultstate="collapsed" desc="Context Management">
     /**
+     * The number of consecutive turns a context provider's content must remain
+     * byte-identical before being automatically promoted from the prompt suffix
+     * (Zone 3) to the stable prompt prefix (Zone 1). Defaults to 3.
+     */
+    private int stabilityPromotionTurns = 3;
+
+    /**
      * The execution strategy for assembling the RAG message (PARALLEL or SEQUENTIAL).
      */
     private RagExecutionMode ragExecutionMode = RagExecutionMode.PARALLEL;
@@ -340,6 +347,18 @@ public class AgiConfig extends BasicPropertyChangeSource {
         if (old != apiMaxDelayMillis) {
             this.apiMaxDelayMillis = apiMaxDelayMillis;
             propertyChangeSupport.firePropertyChange("apiMaxDelayMillis", old, apiMaxDelayMillis);
+        }
+    }
+
+    /**
+     * Sets the stability promotion turns threshold and fires a property change event.
+     * @param stabilityPromotionTurns The number of turns required for promotion.
+     */
+    public void setStabilityPromotionTurns(int stabilityPromotionTurns) {
+        int old = this.stabilityPromotionTurns;
+        if (old != stabilityPromotionTurns) {
+            this.stabilityPromotionTurns = stabilityPromotionTurns;
+            propertyChangeSupport.firePropertyChange("stabilityPromotionTurns", old, stabilityPromotionTurns);
         }
     }
 
