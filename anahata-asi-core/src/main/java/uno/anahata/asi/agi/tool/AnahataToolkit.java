@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.context.ContextProvider;
+import uno.anahata.asi.agi.context.PromptZonePreference;
 import uno.anahata.asi.agi.event.PropertyChangeSource;
 import uno.anahata.asi.agi.tool.spi.java.JavaObjectToolkit;
 import uno.anahata.asi.persistence.Rebindable;
@@ -36,6 +37,24 @@ public abstract class AnahataToolkit extends ToolContext implements ContextProvi
     @Setter
     @Getter
     private boolean providing = true;
+
+    /**
+     * The prompt zone preference for this toolkit's RAG context.
+     * Defaults to {@link PromptZonePreference#AUTO}.
+     */
+    @Getter
+    private PromptZonePreference promptZonePreference = PromptZonePreference.AUTO;
+
+    /**
+     * Sets the prompt zone preference for this toolkit's RAG context.
+     *
+     * @param promptZonePreference The new prompt zone preference.
+     */
+    public void setPromptZonePreference(PromptZonePreference promptZonePreference) {
+        PromptZonePreference old = this.promptZonePreference;
+        this.promptZonePreference = promptZonePreference;
+        propertyChangeSupport.firePropertyChange("promptZonePreference", old, promptZonePreference);
+    }
 
     /**
      * Override to also take into consideration the

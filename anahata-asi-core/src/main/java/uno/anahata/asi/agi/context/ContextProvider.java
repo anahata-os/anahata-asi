@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import uno.anahata.asi.agi.Agi;
+import uno.anahata.asi.agi.context.PromptZonePreference;
 import uno.anahata.asi.agi.message.RagMessage;
 import uno.anahata.asi.agi.provider.AbstractModel;
 
@@ -136,13 +137,20 @@ public interface ContextProvider {
     }
 
     /**
-     * Gets the designated position of this provider's content in the AI prompt.
+     * Defines where this provider's RAG content sits relative to conversation history.
      *
-     * @return The context position. Defaults to
-     * {@link ContextPosition#PROMPT_AUGMENTATION}.
+     * @return The prompt zone preference. Defaults to {@link PromptZonePreference#AUTO}.
      */
-    default ContextPosition getContextPosition() {
-        return ContextPosition.PROMPT_AUGMENTATION;
+    default PromptZonePreference getPromptZonePreference() {
+        return PromptZonePreference.AUTO;
+    }
+
+    /**
+     * Sets the designated prompt zone preference for this provider's RAG content.
+     *
+     * @param preference The new prompt zone preference.
+     */
+    default void setPromptZonePreference(PromptZonePreference preference) {
     }
 
     /**
@@ -180,6 +188,7 @@ public interface ContextProvider {
                 + "Description: " + getDescription() + "\n"
                 + "Parent: " + (getParentProvider() != null ? getParentProvider().getFullyQualifiedId() : "<no parent provider>") + "\n"
                 + "Children: " + getChildrenProviders().size() + "\n"
+                + "Prompt Zone: " + getPromptZonePreference() + "\n"
                 + "Providing: " + isProviding() + "\n"
                 + "Effectively Providing: " + isEffectivelyProviding() + "\n";
     }

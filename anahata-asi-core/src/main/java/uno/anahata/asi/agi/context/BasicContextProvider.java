@@ -59,6 +59,32 @@ public class BasicContextProvider extends BasicPropertyChangeSource implements C
     protected final List<ContextProvider> children = new ArrayList<>();
 
     /**
+     * The designated prompt zone preference for this provider's RAG content.
+     * Defaults to AUTO.
+     */
+    private PromptZonePreference promptZonePreference = PromptZonePreference.AUTO;
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public PromptZonePreference getPromptZonePreference() {
+        return promptZonePreference;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void setPromptZonePreference(PromptZonePreference preference) {
+        PromptZonePreference old = this.promptZonePreference;
+        if (old != preference) {
+            this.promptZonePreference = preference;
+            propertyChangeSupport.firePropertyChange("promptZonePreference", old, preference);
+        }
+    }
+
+    /**
      * {@inheritDoc}
      */
     @Override
