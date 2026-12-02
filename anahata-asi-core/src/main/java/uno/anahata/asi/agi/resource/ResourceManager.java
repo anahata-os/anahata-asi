@@ -7,8 +7,10 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -23,6 +25,7 @@ import uno.anahata.asi.agi.event.BasicPropertyChangeSource;
 import uno.anahata.asi.agi.message.RagMessage;
 import uno.anahata.asi.persistence.Rebindable;
 import uno.anahata.asi.agi.resource.handle.ResourceHandle;
+import uno.anahata.asi.agi.resource.ResourceRole;
 
 /**
  * The next-generation V2 Resource Manager.
@@ -47,6 +50,11 @@ public class ResourceManager extends BasicPropertyChangeSource implements Rebind
      * Registry of V2 resources, keyed by UUID.
      */
     private final Map<String, Resource> resources = new LinkedHashMap<>();
+
+    /**
+     * Registry of live directory tree context providers, keyed by canonical normalized root path.
+     */
+    private final Map<Path, DirectoryTreeContextProvider> directoryTrees = new LinkedHashMap<>();
 
     /**
      * Whether this manager is currently providing context augmentation.
@@ -340,13 +348,125 @@ public class ResourceManager extends BasicPropertyChangeSource implements Rebind
     }
 
     /**
+     * Registers a new live directory tree context provider with subtree containment normalization.
+     * <p>
+     * 1. <b>Ancestor Check</b>: If an existing registered tree is an ancestor of {@code path},
+     * the new directory is already subsumed by the parent, so registration is skipped and the existing tree is returned.<br>
+     * 2. <b>Descendant Collapse</b>: If {@code path} is an ancestor of one or more existing registered trees,
+     * those child trees are automatically unregistered and replaced by the new root parent tree.
+     * </p>
+     *
+     * @param path The directory path to register. Must be an existing directory.
+     * @param maxDepth The maximum recursion depth (defaults to 6 if <= 0).
+     * @param globFilter An optional file glob filter (e.g. "*.pdf"), or null.
+     * @return The registered or existing DirectoryTreeContextProvider.
+     */
+    public DirectoryTreeContextProvider registerDirectoryTree(@NonNull Path path, int maxDepth, String globFilter) {
+        Path norm = path.toAbsolutePath().normalize();
+        if (!Files.isDirectory(norm)) {
+            throw new IllegalArgumentException("Path is not a directory: " + norm);
+        }
+
+        synchronized (directoryTrees) {
+            // 1. Ancestor Check: is norm already covered by an existing tree?
+            for (Map.Entry<Path, DirectoryTreeContextProvider> entry : directoryTrees.entrySet()) {
+                Path existing = entry.getKey();
+                if (norm.startsWith(existing)) {
+                    log.info("Directory '{}' is already subsumed by registered parent directory tree '{}'", norm, existing);
+                    return entry.getValue();
+                }
+            }
+
+            // 2. Descendant Collapse: does norm subsume any existing trees?
+            List<Path> toCollapse = new ArrayList<>();
+            for (Path existing : directoryTrees.keySet()) {
+                if (existing.startsWith(norm) && !existing.equals(norm)) {
+                    toCollapse.add(existing);
+                }
+            }
+            for (Path child : toCollapse) {
+                DirectoryTreeContextProvider removed = directoryTrees.remove(child);
+                log.info("Collapsed child directory tree '{}' into new parent '{}'", child, norm);
+            }
+
+            DirectoryTreeContextProvider provider = new DirectoryTreeContextProvider(this, norm, maxDepth, globFilter);
+            directoryTrees.put(norm, provider);
+            log.info("Registered DirectoryTreeContextProvider for: {}", norm);
+            propertyChangeSupport.firePropertyChange("directoryTrees", null, getDirectoryTrees());
+            return provider;
+        }
+    }
+
+    /**
+     * Unregisters an existing directory tree context provider.
+     *
+     * @param path The directory path to unregister.
+     * @return The removed provider, or null if not found.
+     */
+    public DirectoryTreeContextProvider unregisterDirectoryTree(@NonNull Path path) {
+        Path norm = path.toAbsolutePath().normalize();
+        DirectoryTreeContextProvider removed;
+        synchronized (directoryTrees) {
+            removed = directoryTrees.remove(norm);
+        }
+        if (removed != null) {
+            log.info("Unregistered DirectoryTreeContextProvider for: {}", norm);
+            propertyChangeSupport.firePropertyChange("directoryTrees", null, getDirectoryTrees());
+        }
+        return removed;
+    }
+
+    /**
+     * Updates an existing directory tree's max depth or glob filter without unloading it.
+     *
+     * @param path The directory path of the tree to update.
+     * @param maxDepth Optional new max depth, or null to leave unchanged.
+     * @param globFilter Optional new glob filter, or null to leave unchanged.
+     * @return The updated DirectoryTreeContextProvider.
+     */
+    public DirectoryTreeContextProvider updateDirectoryTree(@NonNull Path path, Integer maxDepth, String globFilter) {
+        Path norm = path.toAbsolutePath().normalize();
+        synchronized (directoryTrees) {
+            DirectoryTreeContextProvider provider = directoryTrees.get(norm);
+            if (provider == null) {
+                throw new IllegalArgumentException("No directory tree registered for path: " + norm);
+            }
+            if (maxDepth != null && maxDepth > 0) {
+                provider.setMaxDepth(maxDepth);
+            }
+            if (globFilter != null) {
+                provider.setGlobFilter(globFilter.isBlank() ? null : globFilter.trim());
+            }
+            log.info("Updated DirectoryTreeContextProvider for: {} [maxDepth={}, globFilter={}]", norm, provider.getMaxDepth(), provider.getGlobFilter());
+            propertyChangeSupport.firePropertyChange("directoryTrees", null, getDirectoryTrees());
+            return provider;
+        }
+    }
+
+    /**
+     * Returns an unmodifiable list of all currently registered directory tree context providers.
+     *
+     * @return List of active directory tree providers.
+     */
+    public List<DirectoryTreeContextProvider> getDirectoryTrees() {
+        synchronized (directoryTrees) {
+            return Collections.unmodifiableList(new ArrayList<>(directoryTrees.values()));
+        }
+    }
+
+    /**
      * {@inheritDoc}
      */
     @Override
     public List<ContextProvider> getChildrenProviders() {
+        List<ContextProvider> children = new ArrayList<>();
         synchronized (resources) {
-            return new ArrayList<>(resources.values());
+            children.addAll(resources.values());
         }
+        synchronized (directoryTrees) {
+            children.addAll(directoryTrees.values());
+        }
+        return children;
     }
 
     /**
@@ -364,6 +484,49 @@ public class ResourceManager extends BasicPropertyChangeSource implements Rebind
      */
     @Override
     public void populateMessage(RagMessage ragMessage) throws Exception {
+        // 1. Managed Resources Catalog Table (Sorted by URI, includes UUID + lastModified primary key, Mime, Writable, and providing status)
+        List<Resource> allResources = new ArrayList<>(getResourcesList());
+        allResources.sort(Comparator.comparing(r -> r.getHandle().getUri().toString()));
+
+        if (!allResources.isEmpty()) {
+            StringBuilder sb = new StringBuilder("### Managed Resources Catalog\n");
+            sb.append("| Name | UUID | Last Modified | URI | Mime | Writable | Role | Prompt Zone | Providing | Policy | Tokens | % Visible |\n");
+            sb.append("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+            for (Resource r : allResources) {
+                int tokens = r.getRole() == ResourceRole.SYSTEM_INSTRUCTION ? r.getInstructionsTokenCount() : r.getRagTokenCount();
+                double pct = r.getView() != null ? r.getView().getVisiblePercentage() : 100.0;
+                sb.append(String.format(Locale.US, "| %s | `%s` | %d | %s | %s | %s | %s | %s | %s | %s | %,d | %.1f%% |\n",
+                        r.getName(),
+                        r.getId(),
+                        r.getLastModified(),
+                        r.getHandle().getUri(),
+                        r.getMimeType(),
+                        r.isWritable() ? "✅ yes" : "🔒 read-only",
+                        r.getRole(),
+                        r.getPromptZonePreference(),
+                        r.isProviding() ? "✅ true" : "❌ false",
+                        r.getRefreshPolicy(),
+                        tokens,
+                        pct));
+            }
+            ragMessage.addTextPart(sb.toString());
+        }
+
+        List<Resource> systemResources = getResourcesList().stream()
+                .filter(r -> r.isEffectivelyProviding() && r.getRole() == ResourceRole.SYSTEM_INSTRUCTION)
+                .collect(Collectors.toList());
+
+        if (!systemResources.isEmpty()) {
+            StringBuilder sb = new StringBuilder("\n--- **SYSTEM INSTRUCTION RESOURCE HEADERS** ---\n"
+                    + "The following resources are loaded with SYSTEM_INSTRUCTION role. "
+                    + "These are their corresponding resource headers for your convenience to quickly locate `lastModified` and `resource uuid` values. "
+                    + "The body has been omitted here as the full content of each of these resources is already available to you in the system instructions.\n");
+            for (Resource r : systemResources) {
+                sb.append("\n").append(r.getHeader());
+            }
+            ragMessage.addTextPart(sb.toString());
+        }
+
         List<Resource> disabled = getResourcesList().stream()
                 .filter(r -> !r.isEffectivelyProviding())
                 .collect(Collectors.toList());
@@ -374,6 +537,19 @@ public class ResourceManager extends BasicPropertyChangeSource implements Rebind
                 sb.append("\n").append(r.getHeader());
             }
             sb.append("\nYou can suggest the user to enable these resources if you need them.");
+            ragMessage.addTextPart(sb.toString());
+        }
+
+        List<DirectoryTreeContextProvider> disabledTrees = getDirectoryTrees().stream()
+                .filter(dt -> !dt.isEffectivelyProviding())
+                .collect(Collectors.toList());
+
+        if (!disabledTrees.isEmpty()) {
+            StringBuilder sb = new StringBuilder("**Disabled Directory Trees** (Registered but not effectively providing context):\n");
+            for (DirectoryTreeContextProvider dt : disabledTrees) {
+                sb.append("\n").append(dt.getHeader());
+            }
+            sb.append("\nYou can suggest the user to enable these directory trees if you need them.");
             ragMessage.addTextPart(sb.toString());
         }
     }
