@@ -547,7 +547,7 @@
                             +getId() String
                             +getName() String
                             +isProviding() boolean
-                            +getContextPosition() ContextPosition
+                            +getPromptZonePreference() PromptZonePreference
                             +getSystemInstructions() List
                             +populateMessage(RagMessage)
                         }
@@ -567,12 +567,19 @@
                             -ResourceHandle handle
                             -ResourceView view
                             -RefreshPolicy policy
-                            -ContextPosition position
+                            -ResourceRole role
+                            -PromptZonePreference promptZonePreference
                         }
-                        class ContextPosition {
+                        class ResourceRole {
                             &lt;&lt;enumeration&gt;&gt;
-                            SYSTEM_INSTRUCTIONS
-                            PROMPT_AUGMENTATION
+                            SYSTEM_INSTRUCTION
+                            WORKSPACE_CONTEXT
+                        }
+                        class PromptZonePreference {
+                            &lt;&lt;enumeration&gt;&gt;
+                            AUTO
+                            BEFORE_HISTORY
+                            AFTER_HISTORY
                         }
                         class RefreshPolicy {
                             &lt;&lt;enumeration&gt;&gt;
@@ -583,7 +590,8 @@
                         BasicContextProvider <|-- ContextManager
                         BasicContextProvider <|-- ResourceManager
                         BasicContextProvider <|-- Resource
-                        Resource o-- ContextPosition
+                        Resource o-- ResourceRole
+                        Resource o-- PromptZonePreference
                         Resource o-- RefreshPolicy
                         ContextManager "1" *-- "*" ContextProvider : manages
                     </div>
@@ -667,7 +675,8 @@
                             -ResourceHandle handle
                             -ResourceView view
                             -RefreshPolicy policy
-                            -ContextPosition position
+                            -ResourceRole role
+                            -PromptZonePreference promptZonePreference
                             +reload()
                         }
                         class ResourceHandle {
@@ -685,10 +694,16 @@
                             LIVE
                             SNAPSHOT
                         }
-                        class ContextPosition {
+                        class ResourceRole {
                             &lt;&lt;enumeration&gt;&gt;
-                            SYSTEM_INSTRUCTIONS
-                            PROMPT_AUGMENTATION
+                            SYSTEM_INSTRUCTION
+                            WORKSPACE_CONTEXT
+                        }
+                        class PromptZonePreference {
+                            &lt;&lt;enumeration&gt;&gt;
+                            AUTO
+                            BEFORE_HISTORY
+                            AFTER_HISTORY
                         }
                         class TextView
                         class MediaView
@@ -699,7 +714,8 @@
                         Resource o-- ResourceHandle
                         Resource o-- ResourceView
                         Resource o-- RefreshPolicy
-                        Resource o-- ContextPosition
+                        Resource o-- ResourceRole
+                        Resource o-- PromptZonePreference
                         ResourceView <|.. TextView
                         ResourceView <|.. MediaView
                         ResourceHandle <|.. PathHandle
