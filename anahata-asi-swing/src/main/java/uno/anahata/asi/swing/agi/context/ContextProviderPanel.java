@@ -49,21 +49,9 @@ public class ContextProviderPanel extends ScrollablePanel {
     private final ContextPanel parentPanel;
     
     /**
-     * Label for the provider's friendly name.
+     * Reusable context provider details header panel.
      */
-    private final JLabel nameLabel;
-    /**
-     * Label for the provider's description.
-     */
-    private final JLabel descLabel;
-    /**
-     * Checkbox to toggle providing status.
-     */
-    private final JCheckBox providingCheckbox;
-    /**
-     * Label indicating if the provider is effectively providing context.
-     */
-    private final JLabel effectivelyProvidingLabel;
+    private final ContextProviderDetailsPanel detailsPanel;
 
     /**
      * Wrapper container for specialized context provider UI components.
@@ -113,35 +101,7 @@ public class ContextProviderPanel extends ScrollablePanel {
         // Ensure the panel can be resized small enough to not squeeze the tree
         setMinimumSize(new Dimension(0, 0));
 
-        // Header Panel
-        JPanel headerPanel = new JPanel(new GridBagLayout());
-        headerPanel.setBorder(BorderFactory.createTitledBorder("Context Provider Details"));
-        
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.weightx = 1.0;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(4, 8, 4, 8);
-
-        nameLabel = new JLabel();
-        nameLabel.setFont(nameLabel.getFont().deriveFont(java.awt.Font.BOLD, 14f));
-        headerPanel.add(nameLabel, gbc);
-        gbc.gridy++;
-
-        descLabel = new JLabel();
-        headerPanel.add(descLabel, gbc);
-        gbc.gridy++;
-
-        providingCheckbox = new JCheckBox("Providing Context");
-        gbc.fill = GridBagConstraints.NONE;
-        gbc.anchor = GridBagConstraints.WEST;
-        headerPanel.add(providingCheckbox, gbc);
-        gbc.gridy++;
-        
-        effectivelyProvidingLabel = new JLabel();
-        effectivelyProvidingLabel.setFont(effectivelyProvidingLabel.getFont().deriveFont(java.awt.Font.ITALIC));
-        headerPanel.add(effectivelyProvidingLabel, gbc);
+        detailsPanel = new ContextProviderDetailsPanel(parentPanel.getAgiPanel());
 
         rendererContainer = new JPanel(new BorderLayout());
         rendererContainer.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 0));
@@ -149,9 +109,9 @@ public class ContextProviderPanel extends ScrollablePanel {
 
         JPanel topBox = new JPanel();
         topBox.setLayout(new BoxLayout(topBox, BoxLayout.Y_AXIS));
-        headerPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        detailsPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
         rendererContainer.setAlignmentX(Component.LEFT_ALIGNMENT);
-        topBox.add(headerPanel);
+        topBox.add(detailsPanel);
         topBox.add(rendererContainer);
 
         add(topBox, BorderLayout.NORTH);
@@ -171,8 +131,7 @@ public class ContextProviderPanel extends ScrollablePanel {
      */
     public void setContextProvider(ContextProvider cp) {
         this.currentProvider = cp;
-        nameLabel.setText("Provider: " + cp.getName());
-        descLabel.setText("<html>" + cp.getDescription().replace("\n", "<br>") + "</html>");
+        detailsPanel.setContextProvider(cp);
 
         if (scopeListener != null) {
             scopeListener.unbind();
@@ -182,21 +141,6 @@ public class ContextProviderPanel extends ScrollablePanel {
             scopeListener = new EdtPropertyChangeListener(this, pcs, "projectStructureScope", evt -> refreshCurrentPreviews());
         }
         
-        for (java.awt.event.ActionListener al : providingCheckbox.getActionListeners()) {
-            providingCheckbox.removeActionListener(al);
-        }
-        
-        providingCheckbox.setSelected(cp.isProviding());
-        providingCheckbox.addActionListener(e -> {
-            cp.setProviding(providingCheckbox.isSelected());
-            // Use non-structural refresh to preserve selection and expansion
-            parentPanel.refresh(false);
-            updatePreviews(cp);
-            updateEffectivelyProviding(cp);
-        });
-
-        updateEffectivelyProviding(cp);
-
         // Specialized Context Provider UI Injection
         rendererContainer.removeAll();
         Optional<JPanel> rendererOpt = ContextProviderUiRegistry.getInstance().createRenderer(cp, parentPanel);
@@ -222,20 +166,7 @@ public class ContextProviderPanel extends ScrollablePanel {
         }
     }
     
-    /**
-     * Updates the 'Effectively Providing' label based on the provider's hierarchy.
-     * @param cp The current context provider.
-     */
-    private void updateEffectivelyProviding(ContextProvider cp) {
-        if (cp.getParentProvider() != null) {
-            effectivelyProvidingLabel.setVisible(true);
-            boolean effective = cp.isEffectivelyProviding();
-            effectivelyProvidingLabel.setText("Effectively Providing: " + (effective ? "Yes" : "No"));
-            effectivelyProvidingLabel.setForeground(effective ? new Color(0, 128, 0) : Color.RED);
-        } else {
-            effectivelyProvidingLabel.setVisible(false);
-        }
-    }
+
 
     /**
      * Updates the content previews and manages tab visibility asynchronously.

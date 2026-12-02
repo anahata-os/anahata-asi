@@ -3,9 +3,17 @@
  */
 package uno.anahata.asi.swing.agi.context;
 
+import java.util.List;
+import java.util.stream.Collectors;
 import javax.swing.tree.TreePath;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.jdesktop.swingx.treetable.AbstractTreeTableModel;
+import uno.anahata.asi.agi.context.ContextProvider;
+import uno.anahata.asi.agi.context.PromptZonePreference;
+import uno.anahata.asi.agi.context.ProviderVolatilityRecord;
+import uno.anahata.asi.agi.resource.Resource;
+import uno.anahata.asi.agi.resource.ResourceRole;
 import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.agi.resources.ResourcesNode;
 import uno.anahata.asi.swing.internal.SwingTask;
@@ -174,7 +182,7 @@ public class ContextTreeTableModel extends AbstractTreeTableModel {
      */
     @Override
     public int getColumnCount() {
-        return 7; // Name, Total, Instructions, Declarations, History, RAG, Status
+        return 10; // Name, Total, Instructions, Declarations, History, RAG, Status, Zone, Turns, Duration
     }
 
     /**
@@ -197,6 +205,12 @@ public class ContextTreeTableModel extends AbstractTreeTableModel {
                 "RAG";
             case 6 ->
                 "Status";
+            case 7 ->
+                "Zone";
+            case 8 ->
+                "Turns";
+            case 9 ->
+                "Duration";
             default ->
                 "";
         };
@@ -208,7 +222,7 @@ public class ContextTreeTableModel extends AbstractTreeTableModel {
     @Override
     public Class<?> getColumnClass(int column) {
         return switch (column) {
-            case 1, 2, 3, 4, 5 ->
+            case 1, 2, 3, 4, 5, 8 ->
                 Integer.class;
             default ->
                 String.class;
@@ -237,11 +251,123 @@ public class ContextTreeTableModel extends AbstractTreeTableModel {
                     cn.getRagTokens();
                 case 6 ->
                     cn.getStatus();
+                case 7 -> {
+                    if (cn.getUserObject() instanceof Resource res) {
+                        if (res.getRole() == ResourceRole.SYSTEM_INSTRUCTION) {
+                            yield "Z0 (System)";
+                        }
+                        PromptZonePreference pref = res.getPromptZonePreference();
+                        ProviderVolatilityRecord rec = agiPanel.getAgi().getContextManager()
+                                .getVolatilityStats().get(res.getId() + ":rag");
+                        int turns = rec != null ? rec.getTurnsUnchanged() : 0;
+                        int promo = agiPanel.getAgi().getConfig().getStabilityPromotionTurns();
+                        boolean inPrefix = (pref == PromptZonePreference.BEFORE_HISTORY)
+                                || (pref == PromptZonePreference.AUTO && turns >= promo);
+                        yield inPrefix ? "Z1 (Prefix)" : "Z3 (Suffix)";
+                    } else if (cn.getUserObject() instanceof ContextProvider cp) {
+                        PromptZonePreference pref = cp.getPromptZonePreference();
+                        ProviderVolatilityRecord rec = agiPanel.getAgi().getContextManager()
+                                .getVolatilityStats().get(cp.getFullyQualifiedId() + ":rag");
+                        int turns = rec != null ? rec.getTurnsUnchanged() : 0;
+                        int promo = agiPanel.getAgi().getConfig().getStabilityPromotionTurns();
+                        boolean inPrefix = (pref == PromptZonePreference.BEFORE_HISTORY)
+                                || (pref == PromptZonePreference.AUTO && turns >= promo);
+                        yield inPrefix ? "Z1 (Prefix)" : "Z3 (Suffix)";
+                    }
+                    yield "";
+                }
+                case 8 -> {
+                    String key = null;
+                    if (cn.getUserObject() instanceof Resource res) {
+                        if (res.getRole() == ResourceRole.SYSTEM_INSTRUCTION) {
+                            yield null;
+                        }
+                        key = res.getId() + ":rag";
+                    } else if (cn.getUserObject() instanceof ContextProvider cp) {
+                        key = cp.getFullyQualifiedId() + ":rag";
+                    }
+                    if (key != null) {
+                        ProviderVolatilityRecord rec = agiPanel.getAgi().getContextManager().getVolatilityStats().get(key);
+                        yield rec != null ? rec.getTurnsUnchanged() : 0;
+                    }
+                    yield null;
+                }
+                case 9 -> {
+                    String key = null;
+                    if (cn.getUserObject() instanceof Resource res) {
+                        key = res.getId() + ":rag";
+                    } else if (cn.getUserObject() instanceof ContextProvider cp) {
+                        key = cp.getFullyQualifiedId() + ":rag";
+                    }
+                    if (key != null) {
+                        ProviderVolatilityRecord rec = agiPanel.getAgi().getContextManager().getVolatilityStats().get(key);
+                        yield (rec != null && rec.getLastDurationMillis() > 0) ? (rec.getLastDurationMillis() + " ms") : "—";
+                    }
+                    yield "";
+                }
                 default ->
                     null;
             };
         }
         return null;
+    }
+
+    /**
+     * The active text query for filtering visible nodes in the tree table.
+     */
+    @Getter
+    private String filterText;
+
+    /**
+     * Sets the filter query text and updates the tree table structure.
+     *
+     * @param filterText The text query to filter by, or null/empty to show all nodes.
+     */
+    public void setFilterText(String filterText) {
+        this.filterText = (filterText != null && !filterText.isBlank()) ? filterText.trim().toLowerCase() : null;
+        modelSupport.fireTreeStructureChanged(new TreePath(root));
+    }
+
+    /**
+     * Checks if a node or any of its descendants matches the active filter query.
+     *
+     * @param node The node to test.
+     * @return true if the node or a descendant matches, or if no filter is active.
+     */
+    private boolean matchesFilter(AbstractContextNode<?> node) {
+        if (filterText == null) {
+            return true;
+        }
+        if (node.getName() != null && node.getName().toLowerCase().contains(filterText)) {
+            return true;
+        }
+        if (node.getStatus() != null && node.getStatus().toLowerCase().contains(filterText)) {
+            return true;
+        }
+        if (node.getDescription() != null && node.getDescription().toLowerCase().contains(filterText)) {
+            return true;
+        }
+        for (AbstractContextNode<?> child : node.getChildren()) {
+            if (matchesFilter(child)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Gets the list of children for a parent node that match the active filter.
+     *
+     * @param parent The parent node.
+     * @return The filtered list of child nodes.
+     */
+    public List<AbstractContextNode<?>> getFilteredChildren(AbstractContextNode<?> parent) {
+        if (filterText == null) {
+            return parent.getChildren();
+        }
+        return parent.getChildren().stream()
+                .filter(this::matchesFilter)
+                .collect(Collectors.toList());
     }
 
     /**
@@ -251,7 +377,7 @@ public class ContextTreeTableModel extends AbstractTreeTableModel {
     @Override
     public Object getChild(Object parent, int index) {
         if (parent instanceof AbstractContextNode<?> cn) {
-            return cn.getChildren().get(index);
+            return getFilteredChildren(cn).get(index);
         }
         return null;
     }
@@ -263,7 +389,7 @@ public class ContextTreeTableModel extends AbstractTreeTableModel {
     @Override
     public int getChildCount(Object parent) {
         if (parent instanceof AbstractContextNode<?> cn) {
-            return cn.getChildren().size();
+            return getFilteredChildren(cn).size();
         }
         return 0;
     }
@@ -275,7 +401,7 @@ public class ContextTreeTableModel extends AbstractTreeTableModel {
     @Override
     public int getIndexOfChild(Object parent, Object child) {
         if (parent instanceof AbstractContextNode<?> cn) {
-            return cn.getChildren().indexOf(child);
+            return getFilteredChildren(cn).indexOf(child);
         }
         return -1;
     }
@@ -287,7 +413,7 @@ public class ContextTreeTableModel extends AbstractTreeTableModel {
     @Override
     public boolean isLeaf(Object node) {
         if (node instanceof AbstractContextNode<?> cn) {
-            return cn.getChildren().isEmpty();
+            return getFilteredChildren(cn).isEmpty();
         }
         return true;
     }

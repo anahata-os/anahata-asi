@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -27,8 +28,12 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
+import javax.swing.JTextField;
+import javax.swing.RowFilter;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.event.TreeSelectionEvent;
 import javax.swing.table.TableColumn;
 import javax.swing.tree.TreePath;
@@ -50,6 +55,7 @@ import uno.anahata.asi.swing.agi.message.part.AbstractPartPanel;
 import uno.anahata.asi.swing.agi.message.part.PartPanelFactory;
 import uno.anahata.asi.swing.agi.resources.ResourceNode;
 import uno.anahata.asi.swing.agi.resources.ResourcePanel;
+import uno.anahata.asi.swing.agi.resources.ResourceManagerPanel;
 import uno.anahata.asi.swing.agi.resources.ResourceUI;
 import uno.anahata.asi.swing.agi.resources.ResourceUiRegistry;
 import uno.anahata.asi.swing.agi.resources.ResourcesNode;
@@ -115,6 +121,10 @@ public class ContextPanel extends JPanel {
      */
     private final ResourcePanel resourcePanel;
     /**
+     * Panel for displaying the dedicated resource manager console.
+     */
+    private final ResourceManagerPanel resourceManagerPanel;
+    /**
      * Container for dynamically created message or part panels.
      */
     private final ScrollablePanel messagePartDetailPanel;
@@ -148,6 +158,11 @@ public class ContextPanel extends JPanel {
      * Listener for resource changes to trigger tree refreshes.
      */
     private EdtPropertyChangeListener resourcesListener;
+
+    /**
+     * Listener for directory tree changes to trigger tree refreshes.
+     */
+    private EdtPropertyChangeListener directoryTreesListener;
 
     /**
      * Listener for batch resource providing changes to update row styling
@@ -185,6 +200,7 @@ public class ContextPanel extends JPanel {
         this.toolkitPanel = new ToolkitPanel(this);
         this.providerPanel = new ContextProviderPanel(this);
         this.resourcePanel = new ResourcePanel(agiPanel);
+        this.resourceManagerPanel = new ResourceManagerPanel(agiPanel, this);
         this.messagePartDetailPanel = new ScrollablePanel();
         this.messagePartDetailPanel.setLayout(new BoxLayout(this.messagePartDetailPanel, BoxLayout.Y_AXIS));
 
@@ -193,6 +209,7 @@ public class ContextPanel extends JPanel {
         detailContainer.add(createScrollPane(providerPanel), "provider");
         // AUTHORITATIVE CONSISTENCY: Wrap the resource dashboard in a scrollpane to handle metadata overflow.
         detailContainer.add(createScrollPane(resourcePanel), "resource");
+        detailContainer.add(createScrollPane(resourceManagerPanel), "resourceManager");
         detailContainer.add(createScrollPane(messagePartDetailPanel), "messagePart");
         detailContainer.add(new JPanel(), "empty");
 
@@ -273,6 +290,9 @@ public class ContextPanel extends JPanel {
         if (resourcesListener != null) {
             resourcesListener.unbind();
         }
+        if (directoryTreesListener != null) {
+            directoryTreesListener.unbind();
+        }
         if (resourcesProvidingListener != null) {
             resourcesProvidingListener.unbind();
         }
@@ -283,6 +303,7 @@ public class ContextPanel extends JPanel {
 
         this.historyListener = new EdtPropertyChangeListener(this, agi.getContextManager(), "history", evt -> refreshHistoryBranch());
         this.resourcesListener = new EdtPropertyChangeListener(this, agi.getResourceManager(), "resources", evt -> refreshResourcesBranch());
+        this.directoryTreesListener = new EdtPropertyChangeListener(this, agi.getResourceManager(), "directoryTrees", evt -> refreshResourcesBranch());
         this.resourcesProvidingListener = new EdtPropertyChangeListener(this, agi.getResourceManager(), "resourcesProviding", evt -> {
             treeTable.repaint();
             refreshTokens(null);
@@ -374,6 +395,34 @@ public class ContextPanel extends JPanel {
             refreshTokens();
         });
         topBar.add(refreshButton);
+
+        JTextField filterField = new JTextField(20);
+        filterField.putClientProperty("JTextField.placeholderText", "Filter context (e.g. 'ContextManager', 'live', 'Maven')...");
+        filterField.getDocument().addDocumentListener(new DocumentListener() {
+            private void updateFilter() {
+                String text = filterField.getText();
+                treeTableModel.setFilterText(text);
+                if (text != null && !text.isBlank()) {
+                    treeTable.expandAll();
+                }
+            }
+
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                updateFilter();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                updateFilter();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                updateFilter();
+            }
+        });
+        topBar.add(filterField);
 
         add(topBar, BorderLayout.NORTH);
 
@@ -476,8 +525,8 @@ public class ContextPanel extends JPanel {
                     resourcePanel.setResource(r2n.getUserObject());
                     detailLayout.show(detailContainer, "resource");
                 } else if (cn instanceof ResourcesNode r2m) {
-                    providerPanel.setContextProvider(r2m.getUserObject());
-                    detailLayout.show(detailContainer, "provider");
+                    resourceManagerPanel.setResourceManager(r2m.getUserObject());
+                    detailLayout.show(detailContainer, "resourceManager");
                 } else {
                     currentSelectedDomainObject = null;
                     detailLayout.show(detailContainer, "empty");
@@ -671,6 +720,15 @@ public class ContextPanel extends JPanel {
 
         // 4. Status Column - Model Index 6
         applyColumnWidth(6, 150, 80);
+
+        // 5. Zone Column - Model Index 7
+        applyColumnWidth(7, 95, 60);
+
+        // 6. Turns Column - Model Index 8
+        applyColumnWidth(8, 65, 45);
+
+        // 7. Duration Column - Model Index 9
+        applyColumnWidth(9, 75, 50);
 
         // Hide secondary metric columns by default so table is clean: Name | Total | Status
         hideSecondaryColumnsByDefault();
