@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -218,11 +219,29 @@ public class AnthropicModel extends AbstractModel {
             }
         }
 
-        ArrayNode messagesArray = payload.putArray("messages");
+        ArrayNode rawMessagesArray = SchemaProvider.OBJECT_MAPPER.createArrayNode();
         boolean includePruned = request.config().isIncludePruned();
         for (AbstractMessage msg : request.history()) {
             List<ObjectNode> translated = new AnthropicContentAdapter(msg, includePruned).toAnthropic();
-            messagesArray.addAll(translated);
+            rawMessagesArray.addAll(translated);
+        }
+
+        ArrayNode messagesArray = payload.putArray("messages");
+        ObjectNode previousMsg = null;
+        for (JsonNode rawNode : rawMessagesArray) {
+            if (rawNode instanceof ObjectNode currentMsg) {
+                String role = currentMsg.path("role").asText();
+                if (previousMsg != null && Objects.equals(previousMsg.path("role").asText(), role)) {
+                    ArrayNode prevContent = (ArrayNode) previousMsg.get("content");
+                    JsonNode newContent = currentMsg.get("content");
+                    if (newContent != null && newContent.isArray()) {
+                        prevContent.addAll((ArrayNode) newContent);
+                    }
+                } else {
+                    previousMsg = currentMsg.deepCopy();
+                    messagesArray.add(previousMsg);
+                }
+            }
         }
 
         return payload;
