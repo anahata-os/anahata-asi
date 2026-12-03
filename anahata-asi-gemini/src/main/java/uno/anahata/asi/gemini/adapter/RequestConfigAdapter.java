@@ -97,7 +97,8 @@ public final class RequestConfigAdapter {
                 case NONE, MINIMAL -> com.google.genai.types.ThinkingLevel.Known.MINIMAL;
                 case LOW -> com.google.genai.types.ThinkingLevel.Known.LOW;
                 case MEDIUM -> com.google.genai.types.ThinkingLevel.Known.MEDIUM;
-                case HIGH, XHIGH -> com.google.genai.types.ThinkingLevel.Known.HIGH;
+                case HIGH -> com.google.genai.types.ThinkingLevel.Known.HIGH;
+                case XHIGH -> com.google.genai.types.ThinkingLevel.Known.XHIGH;
                 default -> com.google.genai.types.ThinkingLevel.Known.THINKING_LEVEL_UNSPECIFIED;
             };
             thinkingBuilder.thinkingLevel(new com.google.genai.types.ThinkingLevel(googleLevel));
