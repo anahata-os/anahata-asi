@@ -58,6 +58,7 @@ public class GeminiGoogleCloudExpressAIProvider extends GeminiAiProvider {
         manifest.add(createModel("gemini-4-carbon", "Gemini 4 Carbon", "v4.0", 2097152, 65536));
         manifest.add(createModel("gemini-4-neon", "Gemini 4 Neon", "v4.0", 2097152, 65536));
         manifest.add(createModel("gemini-4-hydrogen", "Gemini 4 Hydrogen", "v4.0", 2097152, 65536));
+        manifest.add(createModel("gemini-4-krypton", "Gemini 4 Krypton", "v4.0", 2097152, 65536));
         
 
         return manifest;
