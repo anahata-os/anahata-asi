@@ -325,7 +325,7 @@ public class Resources extends AnahataToolkit {
      * Loads a live directory tree into the context as a context provider.
      *
      * @param directoryPath The absolute path of the directory to load.
-     * @param maxDepth The maximum depth of directory recursion. Defaults to 6 if null or <= 0.
+     * @param maxDepth The maximum depth of directory recursion. Defaults to 6 if null or {@code <= 0}.
      * @param globFilter An optional file glob filter (e.g. '*.pdf' or '*.{java,xml}').
      * @return Confirmation message with the loaded tree ID.
      * @throws Exception if the path is not an existing directory.
