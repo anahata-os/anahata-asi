@@ -1,5 +1,8 @@
 package uno.anahata.asi.toolkit.resources;
 
+import uno.anahata.asi.agi.provider.MediaProcessingMode;
+import uno.anahata.asi.agi.provider.MediaResolution;
+import uno.anahata.asi.agi.resource.view.MediaView;
 import uno.anahata.asi.agi.resource.view.TextViewportSettings;
 import uno.anahata.asi.agi.resource.view.TextView;
 import uno.anahata.asi.agi.resource.handle.ResourceHandle;
@@ -178,6 +181,34 @@ public class Resources extends AnahataToolkit {
             log("Updated viewport for: " + res.getName());
         } else {
             throw new AgiToolException("Resource not found or not textual: " + resourceId);
+        }
+    }
+
+    /**
+     * Updates the media resolution and video processing mode for a binary media resource in context.
+     *
+     * @param resourceId The UUID of the media resource.
+     * @param mediaResolution Optional new media resolution override, or null to inherit from session default.
+     * @param mediaProcessingMode Optional new video processing mode override, or null to inherit from session default.
+     * @return Confirmation message of updated settings.
+     * @throws Exception if resource is not found or not a media view.
+     */
+    @AgiTool("Updates the media resolution and video processing mode for a binary media resource in context.")
+    public String updateMediaSettings(
+            @AgiToolParam(value = "The unique resource identifier.", rendererId = "resource") String resourceId,
+            @AgiToolParam(value = "The new media resolution, or null to inherit from session default.", required = false) MediaResolution mediaResolution,
+            @AgiToolParam(value = "The new video processing mode, or null to inherit from session default.", required = false) MediaProcessingMode mediaProcessingMode) throws Exception {
+        Resource res = getAgi().getResourceManager().getResources().get(resourceId);
+        if (res != null && res.getView() instanceof MediaView mv) {
+            mv.setMediaResolution(mediaResolution);
+            mv.setMediaProcessingMode(mediaProcessingMode);
+            mv.markDirty();
+            log("Updated media settings for " + res.getName() + " [resolution=" + mediaResolution + ", mode=" + mediaProcessingMode + "]");
+            return "Updated media settings for '" + res.getName() + "' (resolution: "
+                    + (mediaResolution != null ? mediaResolution.name() : "Inherit from RequestConfig")
+                    + ", video mode: " + (mediaProcessingMode != null ? mediaProcessingMode.name() : "Inherit from RequestConfig") + ")";
+        } else {
+            throw new AgiToolException("Resource not found or not binary media: " + resourceId);
         }
     }
 

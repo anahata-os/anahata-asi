@@ -23,6 +23,8 @@ import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.internal.TextUtils;
 import uno.anahata.asi.agi.event.BasicPropertyChangeSource;
 import uno.anahata.asi.agi.provider.AbstractModel;
+import uno.anahata.asi.agi.provider.MediaProcessingMode;
+import uno.anahata.asi.agi.provider.MediaResolution;
 
 /**
  * Represents the response of a tool call, designed for deferred execution. The
@@ -368,6 +370,24 @@ public abstract class AbstractToolResponse<C extends AbstractToolCall<?, ?>> ext
     }
 
     /**
+     * Attaches a binary blob to this response with source file path traceability, media resolution, and processing mode.
+     *
+     * @param data The binary data.
+     * @param mimeType The MIME type of the data.
+     * @param sourcePath The source file path on disk, or null.
+     * @param mediaResolution Optional per-item media resolution override.
+     * @param mediaProcessingMode Optional per-item video processing mode override.
+     * @return the attachment
+     */
+    public ToolResponseAttachment addAttachment(byte[] data, String mimeType, Path sourcePath, MediaResolution mediaResolution, MediaProcessingMode mediaProcessingMode) {
+        ToolResponseAttachment ret = new ToolResponseAttachment(data, mimeType, sourcePath, mediaResolution, mediaProcessingMode);
+        this.attachments.add(ret);
+        updateTokenCount();
+        propertyChangeSupport.firePropertyChange("attachments", null, attachments);
+        return ret;
+    }
+
+    /**
      * Attaches a binary blob to this response with source file path traceability.
      *
      * @param data The binary data.
@@ -376,11 +396,7 @@ public abstract class AbstractToolResponse<C extends AbstractToolCall<?, ?>> ext
      * @return the attachment
      */
     public ToolResponseAttachment addAttachment(byte[] data, String mimeType, Path sourcePath) {
-        ToolResponseAttachment ret = new ToolResponseAttachment(data, mimeType, sourcePath);
-        this.attachments.add(ret);
-        updateTokenCount();
-        propertyChangeSupport.firePropertyChange("attachments", null, attachments);
-        return ret;
+        return addAttachment(data, mimeType, sourcePath, null, null);
     }
 
     /**

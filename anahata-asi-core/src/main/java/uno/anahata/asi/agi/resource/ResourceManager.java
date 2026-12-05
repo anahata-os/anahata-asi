@@ -357,7 +357,7 @@ public class ResourceManager extends BasicPropertyChangeSource implements Rebind
      * </p>
      *
      * @param path The directory path to register. Must be an existing directory.
-     * @param maxDepth The maximum recursion depth (defaults to 6 if <= 0).
+     * @param maxDepth The maximum recursion depth (defaults to 6 if {@code <= 0}).
      * @param globFilter An optional file glob filter (e.g. "*.pdf"), or null.
      * @return The registered or existing DirectoryTreeContextProvider.
      */

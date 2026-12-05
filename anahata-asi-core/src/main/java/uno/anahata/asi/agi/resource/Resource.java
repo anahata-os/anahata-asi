@@ -23,7 +23,6 @@ import uno.anahata.asi.agi.provider.AbstractModel;
 import java.util.ArrayList;
 import uno.anahata.asi.persistence.Rebindable;
 import uno.anahata.asi.internal.TimeUtils;
-import uno.anahata.asi.agi.resource.ResourceRole;
 
 /**
  * The Universal Resource Orchestrator.
@@ -358,13 +357,6 @@ public class Resource extends BasicPropertyChangeSource implements Rebindable, C
             if (instructions.isEmpty()) {
                 return Collections.singletonList(getHeader() + "\n**WARNING**: Managed resource '" + getName() + "' (" + getMimeType() + ") cannot be used as SYSTEM_INSTRUCTION because it is a binary resource. Please move it to WORKSPACE_CONTEXT.");
             }
-            if (handle != null) {
-                for (String part : handle.getAnnex()) {
-                    if (part != null && !part.isBlank()) {
-                        instructions.add(part);
-                    }
-                }
-            }
             return instructions;
         }
         return Collections.emptyList();
@@ -451,6 +443,60 @@ public class Resource extends BasicPropertyChangeSource implements Rebindable, C
     }
 
     /**
+     * Determines if this resource is interpreted as plain text by a {@link TextView}.
+     *
+     * @return true if the active view is a TextView.
+     */
+    public boolean isText() {
+        return view instanceof TextView;
+    }
+
+    /**
+     * Determines if this resource is interpreted as binary media by a {@link MediaView}.
+     *
+     * @return true if the active view is a MediaView.
+     */
+    public boolean isMedia() {
+        return view instanceof MediaView;
+    }
+
+    /**
+     * Determines if this resource represents an image based on its view and MIME classification.
+     *
+     * @return true if this is a binary media resource with an image MIME type.
+     */
+    public boolean isImage() {
+        return isMedia() && getMimeType() != null && getMimeType().toLowerCase().startsWith("image/");
+    }
+
+    /**
+     * Determines if this resource represents an audio stream based on its view and MIME classification.
+     *
+     * @return true if this is a binary media resource with an audio MIME type.
+     */
+    public boolean isAudio() {
+        return isMedia() && getMimeType() != null && getMimeType().toLowerCase().startsWith("audio/");
+    }
+
+    /**
+     * Determines if this resource represents a video stream based on its view and MIME classification.
+     *
+     * @return true if this is a binary media resource with a video MIME type.
+     */
+    public boolean isVideo() {
+        return isMedia() && getMimeType() != null && getMimeType().toLowerCase().startsWith("video/");
+    }
+
+    /**
+     * Determines if this resource represents a PDF document based on its view and MIME classification.
+     *
+     * @return true if this is a binary media resource with PDF MIME type.
+     */
+    public boolean isPdf() {
+        return isMedia() && "application/pdf".equalsIgnoreCase(getMimeType());
+    }
+
+    /**
      * {@inheritDoc}
      * <p>
      * Implementation details: Delegates to handle and view polymorphic
@@ -489,10 +535,14 @@ public class Resource extends BasicPropertyChangeSource implements Rebindable, C
     }
 
     /**
+     * {@inheritDoc}
+     * <p>
      * Gets the parent AGI session.
+     * </p>
      *
      * @return The active Agi session, or null.
      */
+    @Override
     public Agi getAgi() {
         return agi;
     }

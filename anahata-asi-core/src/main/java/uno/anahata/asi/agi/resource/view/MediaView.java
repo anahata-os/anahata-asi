@@ -9,6 +9,8 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.message.RagMessage;
 import uno.anahata.asi.agi.provider.AbstractModel;
+import uno.anahata.asi.agi.provider.MediaProcessingMode;
+import uno.anahata.asi.agi.provider.MediaResolution;
 
 /**
  * A resource view that interprets content as binary media (images, audio, etc.).
@@ -21,6 +23,12 @@ public class MediaView extends AbstractResourceView {
 
     /** Cached binary data. */
     private transient byte[] cachedData;
+
+    /** Optional per-item media resolution override. If null, inherits from session RequestConfig. */
+    private MediaResolution mediaResolution;
+
+    /** Optional per-item video processing mode override. If null, inherits from session RequestConfig. */
+    private MediaProcessingMode mediaProcessingMode;
 
     /**
      * Authoritatively retrieves the binary data for this media view,

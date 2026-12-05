@@ -3,8 +3,11 @@ package uno.anahata.asi.agi.tool;
 
 import java.nio.file.Path;
 import lombok.Getter;
+import lombok.Setter;
 import org.apache.commons.io.FileUtils;
 import uno.anahata.asi.Displayable;
+import uno.anahata.asi.agi.provider.MediaProcessingMode;
+import uno.anahata.asi.agi.provider.MediaResolution;
 
 /**
  * Represents a binary attachment associated with a tool's response.
@@ -25,6 +28,42 @@ public final class ToolResponseAttachment implements Displayable {
     /** The source file path if this attachment was created from a local file. Can be null. */
     private final Path sourcePath;
 
+    /** Optional per-item media resolution override. If null, inherits from session RequestConfig. */
+    @Setter
+    private MediaResolution mediaResolution;
+
+    /** Optional per-item video processing mode override. If null, inherits from session RequestConfig. */
+    @Setter
+    private MediaProcessingMode mediaProcessingMode;
+
+    /**
+     * Constructs a ToolResponseAttachment with explicit media resolution.
+     *
+     * @param data The raw binary data.
+     * @param mimeType The MIME type.
+     * @param mediaResolution Optional per-item media resolution override.
+     */
+    public ToolResponseAttachment(byte[] data, String mimeType, MediaResolution mediaResolution) {
+        this(data, mimeType, null, mediaResolution, null);
+    }
+
+    /**
+     * Constructs a ToolResponseAttachment with source file path, resolution, and processing mode.
+     *
+     * @param data The raw binary data.
+     * @param mimeType The MIME type.
+     * @param sourcePath The source file path.
+     * @param mediaResolution Optional per-item media resolution override.
+     * @param mediaProcessingMode Optional per-item video processing mode override.
+     */
+    public ToolResponseAttachment(byte[] data, String mimeType, Path sourcePath, MediaResolution mediaResolution, MediaProcessingMode mediaProcessingMode) {
+        this.data = data;
+        this.mimeType = mimeType;
+        this.sourcePath = sourcePath;
+        this.mediaResolution = mediaResolution;
+        this.mediaProcessingMode = mediaProcessingMode;
+    }
+
     /**
      * Constructs a ToolResponseAttachment from raw byte data and MIME type.
      *
@@ -32,7 +71,7 @@ public final class ToolResponseAttachment implements Displayable {
      * @param mimeType The MIME type of the data.
      */
     public ToolResponseAttachment(byte[] data, String mimeType) {
-        this(data, mimeType, null);
+        this(data, mimeType, (Path) null, null, null);
     }
 
     /**
@@ -43,9 +82,7 @@ public final class ToolResponseAttachment implements Displayable {
      * @param sourcePath The original source path on disk, or null.
      */
     public ToolResponseAttachment(byte[] data, String mimeType, Path sourcePath) {
-        this.data = data;
-        this.mimeType = mimeType;
-        this.sourcePath = sourcePath;
+        this(data, mimeType, sourcePath, null, null);
     }
 
     /**
@@ -65,6 +102,12 @@ public final class ToolResponseAttachment implements Displayable {
         if (sourcePath != null) {
             sb.append(", sourcePath=").append(sourcePath);
         }
+        if (mediaResolution != null) {
+            sb.append(", mediaResolution=").append(mediaResolution.name());
+        }
+        if (mediaProcessingMode != null) {
+            sb.append(", mediaProcessingMode=").append(mediaProcessingMode.name());
+        }
         sb.append("]");
         return sb.toString();
     }
@@ -73,15 +116,25 @@ public final class ToolResponseAttachment implements Displayable {
      * {@inheritDoc}
      * <p>
      * Returns a concise human-readable display string representing this attachment,
-     * showing the file name (if available), formatted byte size, and MIME type.
+     * showing the file name (if available), formatted byte size, MIME type, and optional resolution.
      * </p>
      */
     @Override
     public String getDisplayValue() {
         String size = data != null ? FileUtils.byteCountToDisplaySize(data.length) : "0 bytes";
+        StringBuilder sb = new StringBuilder();
         if (sourcePath != null) {
-            return sourcePath.toString() + " (" + size + ", " + mimeType + ")";
+            sb.append(sourcePath.toString()).append(" (").append(size).append(", ").append(mimeType);
+        } else {
+            sb.append(mimeType).append(" (").append(size);
         }
-        return mimeType + " (" + size + ")";
+        if (mediaResolution != null) {
+            sb.append(", ").append(mediaResolution.name());
+        }
+        if (mediaProcessingMode != null) {
+            sb.append(", ").append(mediaProcessingMode.name());
+        }
+        sb.append(")");
+        return sb.toString();
     }
 }

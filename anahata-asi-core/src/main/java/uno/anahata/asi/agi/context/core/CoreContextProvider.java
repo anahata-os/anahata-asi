@@ -113,7 +113,9 @@ public class CoreContextProvider implements ContextProvider {
 
         String reasoning = "During your internal reasoning phase, reason through the problem using natural, conversational human paragraphs, not 'machine like' paragraphs. Brainstorm out loud, weigh the pros and cons emotionally and logically, and formulate your thoughts in full paragraphs before providing the final output. This will help the user understand your approach to solving the problem";
 
-        String ui = "**UML**: The UI supports rendering of UML diagrams using marmaid codeblocks.";
+        String ui = "**UML**: The UI supports rendering of UML diagrams using marmaid codeblocks.\n\n"
+                + "**Multimodal Resolution & Video Processing Inheritance**:\n"
+                + "In Anahata, individual media resources, `BlobPart`s, and tool attachments can specify their own `MediaResolution` or `MediaProcessingMode`. If an item's setting is `not set` (or `null`), it automatically inherits the active session default configured in `RequestConfig` (displayed in Current Session Metadata).";
 
         String tool = "**Tool Execution**\n"
                 + "\n- All tools you see are java methods in java objects, in 'anahata terms' these objects are called 'toolkits' and each method in that object annotated with an @AgiTool annotation becomes a tool that you can execute. These java objects are stateful instances and they can have instance attributes to preserve state across turns. They all get serialized to disk every time a session is saved.\n"

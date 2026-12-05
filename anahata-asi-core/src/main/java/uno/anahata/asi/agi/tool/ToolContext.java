@@ -1,7 +1,6 @@
 /* Licensed under the Anahata Software License (ASL) v 108. See the LICENSE file for details. Força Barça! */
 package uno.anahata.asi.agi.tool;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +14,8 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 import uno.anahata.asi.AbstractAsiContainer;
 import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.agi.message.AbstractModelMessage;
+import uno.anahata.asi.agi.provider.MediaProcessingMode;
+import uno.anahata.asi.agi.provider.MediaResolution;
 import uno.anahata.asi.internal.TikaUtils;
 import uno.anahata.asi.agi.tool.spi.java.JavaMethodTool;
 import uno.anahata.asi.agi.tool.spi.java.JavaMethodToolCall;
@@ -276,17 +277,21 @@ public class ToolContext {
     }
 
     /**
-     * Attaches a binary blob to the current tool's response with source file path traceability.
+     * Attaches a binary blob to the current tool's response with source file path, resolution, and processing mode.
      *
      * @param data The binary data to attach.
-     * @param mimeType The MIME type of the data (e.g., 'image/png').
+     * @param mimeType The MIME type of the data.
      * @param sourcePath The source file path on disk, or null.
+     * @param mediaResolution Optional per-item media resolution override.
+     * @param mediaProcessingMode Optional per-item video processing mode override.
+     * @return The created {@link ToolResponseAttachment}.
      */
-    @Internal(value = "Attaches binary data with source path to the tool response", requiresCapturedToolContext = true)
-    public void addAttachment(byte[] data, String mimeType, Path sourcePath) {
-        log("attaching " + data.length + "b mimeType=" + mimeType + " sourcePath=" + sourcePath);
-        ToolResponseAttachment tra = getResponse().addAttachment(data, mimeType, sourcePath);
+    @Internal(value = "Attaches binary data with source path, resolution, and processing mode to the tool response", requiresCapturedToolContext = true)
+    public ToolResponseAttachment addAttachment(byte[] data, String mimeType, Path sourcePath, MediaResolution mediaResolution, MediaProcessingMode mediaProcessingMode) {
+        log("attaching " + data.length + "b mimeType=" + mimeType + " sourcePath=" + sourcePath + " res=" + mediaResolution + " mode=" + mediaProcessingMode);
+        ToolResponseAttachment tra = getResponse().addAttachment(data, mimeType, sourcePath, mediaResolution, mediaProcessingMode);
         log("attached " + tra);
+        return tra;
     }
 
     /**
@@ -294,23 +299,11 @@ public class ToolContext {
      *
      * @param data The binary data to attach.
      * @param mimeType The MIME type of the data (e.g., 'image/png').
+     * @return The created {@link ToolResponseAttachment}.
      */
     @Internal(value = "Attaches binary data to the tool response", requiresCapturedToolContext = true)
-    public void addAttachment(byte[] data, String mimeType) {
-        getResponse().addAttachment(data, mimeType);
-    }
-
-    /**
-     * Convenience method to attach a file to the current tool's response. The
-     * MIME type is detected automatically using Tika.
-     *
-     * @param file The file to attach.
-     * @throws IOException if the file cannot be read or the MIME type detection
-     * fails.
-     */
-    @Internal(value = "Attaches a file to the tool response with auto-detected MIME type", requiresCapturedToolContext = true)
-    public void addAttachment(File file) throws IOException {
-        addAttachment(file.toPath());
+    public ToolResponseAttachment addAttachment(byte[] data, String mimeType) {
+        return addAttachment(data, mimeType, null, null, null);
     }
 
     /**
@@ -318,11 +311,11 @@ public class ToolContext {
      * response. The MIME type is detected automatically using Tika.
      *
      * @param path The path to the file to attach.
-     * @throws IOException if the file cannot be read or the MIME type detection
-     * fails.
+     * @return The created {@link ToolResponseAttachment}.
+     * @throws IOException if the file cannot be read or the MIME type detection fails.
      */
     @Internal(value = "Attaches a file from a Path to the tool response with auto-detected MIME type", requiresCapturedToolContext = true)
-    public void addAttachment(Path path) throws IOException {
+    public ToolResponseAttachment addAttachment(Path path) throws IOException {
         byte[] data = Files.readAllBytes(path);
         String mimeType;
         try {
@@ -330,7 +323,7 @@ public class ToolContext {
         } catch (Exception e) {
             throw new IOException("Failed to detect MIME type for " + path, e);
         }
-        addAttachment(data, mimeType, path);
+        return addAttachment(data, mimeType, path, null, null);
     }
     
     /**
