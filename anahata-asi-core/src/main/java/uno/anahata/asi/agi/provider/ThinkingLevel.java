@@ -3,6 +3,7 @@ package uno.anahata.asi.agi.provider;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import uno.anahata.asi.Displayable;
 
 /**
  * Standardized, model-agnostic enum representing the level of "thinking" or 
@@ -12,7 +13,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Getter
 @RequiredArgsConstructor
-public enum ThinkingLevel {
+public enum ThinkingLevel implements Displayable {
     /** Unspecified thinking level (let the model decide). */
     THINKING_LEVEL_UNSPECIFIED("Unspecified"),
     /** No thinking effort (lowest latency). */

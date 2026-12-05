@@ -50,6 +50,12 @@ public class RequestConfig extends BasicPropertyChangeSource {
     /** The level of thinking tokens that the model should generate. */
     private ThinkingLevel thinkingLevel = ThinkingLevel.THINKING_LEVEL_UNSPECIFIED;
 
+    /** The default media resolution for multimodal visual assets (images and PDFs). */
+    private MediaResolution mediaResolution = MediaResolution.MEDIA_RESOLUTION_UNSPECIFIED;
+
+    /** The media processing mode for multimodal video assets. */
+    private MediaProcessingMode mediaProcessingMode = MediaProcessingMode.MEDIA_PROCESSING_MODE_UNSPECIFIED;
+
     /** The list of response modalities requested for this specific request. */
     private List<ResponseModality> responseModalities = new ArrayList<>(List.of(ResponseModality.TEXT));
 
@@ -61,6 +67,32 @@ public class RequestConfig extends BasicPropertyChangeSource {
     
     /** If true, in-band metadata headers are injected into the prompt for history pruning purposes. */
     private boolean injectInbandMetadata = false;
+
+    /**
+     * Sets the default media resolution for multimodal visual assets and fires a property change event.
+     *
+     * @param mediaResolution The new media resolution.
+     */
+    public void setMediaResolution(MediaResolution mediaResolution) {
+        MediaResolution old = this.mediaResolution;
+        if (old != mediaResolution) {
+            this.mediaResolution = mediaResolution;
+            propertyChangeSupport.firePropertyChange("mediaResolution", old, mediaResolution);
+        }
+    }
+
+    /**
+     * Sets the media processing mode for multimodal video assets and fires a property change event.
+     *
+     * @param mediaProcessingMode The new media processing mode.
+     */
+    public void setMediaProcessingMode(MediaProcessingMode mediaProcessingMode) {
+        MediaProcessingMode old = this.mediaProcessingMode;
+        if (old != mediaProcessingMode) {
+            this.mediaProcessingMode = mediaProcessingMode;
+            propertyChangeSupport.firePropertyChange("mediaProcessingMode", old, mediaProcessingMode);
+        }
+    }
 
     /**
      * Sets whether in-band metadata headers should be injected into the prompt and fires a property change event.
