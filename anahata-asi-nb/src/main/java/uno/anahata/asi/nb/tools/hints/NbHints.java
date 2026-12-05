@@ -33,6 +33,11 @@ import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import uno.anahata.asi.agi.tool.Page;
 import uno.anahata.asi.nb.tools.java.JavaSourceUtils;
+import org.netbeans.api.editor.mimelookup.MimeLookup;
+import org.netbeans.api.editor.mimelookup.MimePath;
+import org.netbeans.spi.lsp.ErrorProvider;
+import org.netbeans.api.lsp.Diagnostic;
+import java.util.Collection;
 
 /**
  * A toolkit for managing and applying Java hints and code fixes within the
@@ -300,9 +305,9 @@ public class NbHints extends AbstractHints {
      * </p>
      */
     @Override
-    @AgiTool("Gets all Java hints for a specific file.")
+    @AgiTool("Gets all code inspection hints and diagnostics for a specific file (Java, POM, YAML, XML, etc.).")
     public List<HintInfo> getFileHints(
-            @AgiToolParam(value = "The absolute path of the Java file.", rendererId = "path") String filePath
+            @AgiToolParam(value = "The absolute path of the file to inspect.", rendererId = "path") String filePath
     ) throws Exception {
         File file = new File(filePath);
         if (!file.exists()) {
@@ -312,26 +317,82 @@ public class NbHints extends AbstractHints {
         if (fo == null) {
             throw new IOException("Could not get FileObject for: " + filePath);
         }
-        JavaSource js = JavaSource.forFileObject(fo);
-        if (js == null) {
-            throw new IOException("Could not get JavaSource for: " + filePath);
-        }
         List<HintInfo> fileHints = new ArrayList<>();
-        js.runUserActionTask(info -> {
-            info.toPhase(JavaSource.Phase.RESOLVED);
-            HintsSettings settings = HintsSettings.getSettingsFor(info.getFileObject());
-            HintsInvoker invoker = new HintsInvoker(settings, new AtomicBoolean());
-            List<ErrorDescription> hints = invoker.computeHints(info);
-            if (hints != null) {
-                for (ErrorDescription ed : hints) {
-                    if (ed == null) {
-                        continue;
+        JavaSource js = JavaSource.forFileObject(fo);
+        if (js != null) {
+            js.runUserActionTask(info -> {
+                info.toPhase(JavaSource.Phase.RESOLVED);
+                HintsSettings settings = HintsSettings.getSettingsFor(info.getFileObject());
+                HintsInvoker invoker = new HintsInvoker(settings, new AtomicBoolean());
+                List<ErrorDescription> hints = invoker.computeHints(info);
+                if (hints != null) {
+                    for (ErrorDescription ed : hints) {
+                        if (ed == null) {
+                            continue;
+                        }
+                        fileHints.add(new HintInfo(fo.getPath(), ed.getDescription(), ed.getSeverity().toString(), ed.getRange().getBegin().getLine(), ed.getRange().getBegin().getColumn(), ed.getId()));
                     }
-                    fileHints.add(new HintInfo(fo.getPath(), ed.getDescription(), ed.getSeverity().toString(), ed.getRange().getBegin().getLine(), ed.getRange().getBegin().getColumn(), ed.getId()));
+                }
+            }, true);
+            return fileHints;
+        }
+
+        String mime = fo.getMIMEType();
+        if (mime != null && !mime.isBlank() && !"content/unknown".equals(mime)) {
+            MimePath mimePath = MimePath.parse(mime);
+            Collection<? extends ErrorProvider> providers = MimeLookup.getLookup(mimePath).lookupAll(ErrorProvider.class);
+            if (providers != null && !providers.isEmpty()) {
+                for (ErrorProvider.Kind kind : ErrorProvider.Kind.values()) {
+                    ErrorProvider.Context ctx = new ErrorProvider.Context(fo, kind);
+                    for (ErrorProvider ep : providers) {
+                        try {
+                            List<? extends Diagnostic> diagnostics = ep.computeErrors(ctx);
+                            if (diagnostics != null) {
+                                for (Diagnostic d : diagnostics) {
+                                    if (d != null && d.getDescription() != null) {
+                                        int offset = d.getStartPosition() != null ? d.getStartPosition().getOffset() : 0;
+                                        int[] pos = getLineAndColumn(fo, offset);
+                                        String severity = d.getSeverity() != null ? d.getSeverity().name() : "WARNING";
+                                        String id = d.getCode() != null ? d.getCode() : "diagnostic";
+                                        fileHints.add(new HintInfo(fo.getPath(), d.getDescription(), severity, pos[0], pos[1], id));
+                                    }
+                                }
+                            }
+                        } catch (Exception ex) {
+                            log.debug("ErrorProvider {} failed for {}: {}", ep.getClass().getSimpleName(), fo.getName(), ex.getMessage());
+                        }
+                    }
                 }
             }
-        }, true);
+        }
         return fileHints;
+    }
+
+    /**
+     * Computes 1-based line and column numbers from a character offset within a FileObject.
+     *
+     * @param fo The target file object.
+     * @param offset The character offset.
+     * @return A 2-element array containing [line, column].
+     */
+    private static int[] getLineAndColumn(FileObject fo, int offset) {
+        try {
+            String text = fo.asText();
+            int line = 1;
+            int col = 1;
+            for (int i = 0; i < text.length() && i < offset; i++) {
+                char c = text.charAt(i);
+                if (c == '\n') {
+                    line++;
+                    col = 1;
+                } else {
+                    col++;
+                }
+            }
+            return new int[]{line, col};
+        } catch (Exception e) {
+            return new int[]{1, 1};
+        }
     }
 
     /**

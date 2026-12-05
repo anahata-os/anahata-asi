@@ -20,7 +20,7 @@ import uno.anahata.asi.nb.tools.java.BatchCodeRefiner;
 import uno.anahata.asi.nb.tools.java.CodeRefiner;
 import uno.anahata.asi.nb.tools.terminal.NbTerminal;
 import uno.anahata.asi.nb.tools.vcs.NbVCS;
-import uno.anahata.asi.swing.agi.SwingAgiConfig;
+import uno.anahata.asi.ide.IdeAgiConfig;
 import uno.anahata.asi.toolkit.Host;
 import uno.anahata.asi.swing.toolkit.DesktopJava;
 
@@ -35,7 +35,7 @@ import uno.anahata.asi.swing.toolkit.DesktopJava;
  * 
  * @author anahata
  */
-public class NetBeansAgiConfig extends SwingAgiConfig {
+public class NetBeansAgiConfig extends IdeAgiConfig {
 
     {
         // Replace DesktopJava with NbJava

@@ -506,7 +506,14 @@ public class CodeModel extends AnahataToolkit {
         if (results.isEmpty()) {
             log.info("Exact FQN search failed for {}. Falling back to simple name search.", fqn);
             // 2. Fallback: Search by simple name and filter (TypeProvider is optimized for simple names)
-            String simpleName = fqn.contains(".") ? fqn.substring(fqn.lastIndexOf('.') + 1) : fqn;
+            String simpleName;
+            if (fqn.contains("$")) {
+                simpleName = fqn.substring(fqn.lastIndexOf('$') + 1);
+            } else if (fqn.contains(".")) {
+                simpleName = fqn.substring(fqn.lastIndexOf('.') + 1);
+            } else {
+                simpleName = fqn;
+            }
             search = new JavaTypeSearch(simpleName, true, true);
             results = search.getResults().stream()
                     .filter(t -> fqn.equals(t.getFqn()))

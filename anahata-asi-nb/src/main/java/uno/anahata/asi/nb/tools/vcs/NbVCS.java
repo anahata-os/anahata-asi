@@ -173,6 +173,7 @@ public class NbVCS extends AbstractVCS {
      * @return A list of {@link HistoryEntry} DTOs sorted in reverse chronological order.
      * @throws Exception if querying history fails.
      */
+    @Override
     @AgiTool(value = "Queries the unified chronological history of a file, combining VCS commits and NetBeans Local History.", permission = ToolPermission.APPROVE_ALWAYS)
     public List<HistoryEntry> getHistory(
             @AgiToolParam(value = "The absolute path of the file.", rendererId = "path") String filePath,
@@ -232,6 +233,7 @@ public class NbVCS extends AbstractVCS {
      * @return A {@link VcsDiff} DTO containing diff text and status classification.
      * @throws Exception if diff generation fails.
      */
+    @Override
     @AgiTool(value = "Generates a unified diff for a file against repository base or a specific revision using NetBeans APIs.", permission = ToolPermission.APPROVE_ALWAYS)
     public VcsDiff getDiff(
             @AgiToolParam(value = "The absolute path of the file to inspect.", rendererId = "path") String filePath,
@@ -315,6 +317,7 @@ public class NbVCS extends AbstractVCS {
      * @return Confirmation message of the revert operation.
      * @throws Exception if revert fails.
      */
+    @Override
     @AgiTool("Discards unstaged modifications in a file, reverting it to the repository pristine base revision.")
     public String revert(
             @AgiToolParam(value = "The absolute path of the file to revert.", rendererId = "path") String filePath) throws Exception {
@@ -495,6 +498,7 @@ public class NbVCS extends AbstractVCS {
      * @return Formatted Markdown table containing the branch and status of modified/added/untracked files.
      * @throws Exception if status retrieval fails.
      */
+    @Override
     @AgiTool(value = "Gets the Git status for a repository or file.", permission = ToolPermission.APPROVE_ALWAYS)
     public String gitStatus(
             @AgiToolParam(value = "The path of the repository, directory, or file to check.", rendererId = "path") String path) throws Exception {
@@ -561,6 +565,7 @@ public class NbVCS extends AbstractVCS {
      * @return Confirmation message of staged files.
      * @throws Exception if staging fails.
      */
+    @Override
     @AgiTool("Stages one or more files into the Git index (supports created, modified, and deleted files).")
     public String gitAdd(
             @AgiToolParam(value = "List of file paths to stage into the Git index (supports created, modified, and deleted files).", rendererId = "path") List<String> filePaths) throws Exception {
@@ -626,6 +631,7 @@ public class NbVCS extends AbstractVCS {
      * @return Details of the created commit revision.
      * @throws Exception if commit fails.
      */
+    @Override
     @AgiTool("Commits changes headlessly in a single shot (automatically staging added, modified, or deleted files if specified).")
     public String gitCommit(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -706,6 +712,7 @@ public class NbVCS extends AbstractVCS {
      * @return Confirmation message of dialog dispatch.
      * @throws Exception if dialog dispatch fails.
      */
+    @Override
     @AgiTool("Opens the native NetBeans Git Commit dialog on the UI with pre-filled message and selected files.")
     public String gitOpenCommitDialog(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -798,6 +805,7 @@ public class NbVCS extends AbstractVCS {
      * @return Confirmation message of push result.
      * @throws Exception if push fails.
      */
+    @Override
     @AgiTool("Pushes committed revisions to a remote Git repository.")
     public String gitPush(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -855,6 +863,7 @@ public class NbVCS extends AbstractVCS {
      * @return Markdown summary of fetched updates.
      * @throws Exception if fetch fails.
      */
+    @Override
     @AgiTool("Fetches updates from a remote Git repository into local tracking branches without modifying working files.")
     public String gitFetch(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -915,6 +924,7 @@ public class NbVCS extends AbstractVCS {
      * @return Markdown table of all branches, their active state, and commit hash.
      * @throws Exception if listing branches fails.
      */
+    @Override
     @AgiTool(value = "Lists local and remote branches in a Git repository.", permission = ToolPermission.APPROVE_ALWAYS)
     public String gitBranches(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -969,6 +979,7 @@ public class NbVCS extends AbstractVCS {
      * @return Markdown table of commit revisions, authors, dates, and messages.
      * @throws Exception if retrieving log fails.
      */
+    @Override
     @AgiTool(value = "Retrieves the commit history log for a Git repository, branch, or revision.", permission = ToolPermission.APPROVE_ALWAYS)
     public String gitLog(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -1044,6 +1055,7 @@ public class NbVCS extends AbstractVCS {
      * @return Unified diff output as text.
      * @throws Exception if diff generation fails.
      */
+    @Override
     @AgiTool(value = "Generates a Git diff between two branches or revisions, optionally filtered to a specific file.", permission = ToolPermission.APPROVE_ALWAYS)
     public String gitDiff(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -1143,6 +1155,7 @@ public class NbVCS extends AbstractVCS {
      * @return The raw text content of the file at that revision.
      * @throws Exception if reading the file fails.
      */
+    @Override
     @AgiTool(value = "Reads and returns the content of a file from a specific Git branch or revision without switching branches.", permission = ToolPermission.APPROVE_ALWAYS)
     public String gitShow(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -1171,6 +1184,7 @@ public class NbVCS extends AbstractVCS {
      * @return Markdown summary of fetch updates and merge outcome.
      * @throws Exception if pull or merge fails.
      */
+    @Override
     @AgiTool("Pulls changes from a remote Git repository into the current active branch (fetch and merge).")
     public String gitPull(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -1304,6 +1318,7 @@ public class NbVCS extends AbstractVCS {
      * @return Confirmation message of the checkout operation.
      * @throws Exception if checkout fails or working tree has uncommitted conflicts.
      */
+    @Override
     @AgiTool("Checks out a Git branch or revision, optionally creating the branch if missing.")
     public String gitCheckout(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -1349,6 +1364,7 @@ public class NbVCS extends AbstractVCS {
      * @return Confirmation message of branch creation.
      * @throws Exception if branch creation fails.
      */
+    @Override
     @AgiTool("Creates a new Git branch at a specified revision or current HEAD.")
     public String gitCreateBranch(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -1384,6 +1400,7 @@ public class NbVCS extends AbstractVCS {
      * @return Confirmation message of branch deletion.
      * @throws Exception if branch deletion fails.
      */
+    @Override
     @AgiTool("Deletes a local Git branch.")
     public String gitDeleteBranch(
             @AgiToolParam(value = "Path of the repository or project directory.", rendererId = "path") String repoPath,
@@ -1420,6 +1437,7 @@ public class NbVCS extends AbstractVCS {
      * @return Formatted Markdown table containing line numbers, commit hashes, authors, dates, and line contents.
      * @throws Exception if blame retrieval fails.
      */
+    @Override
     @AgiTool(value = "Retrieves line-by-line authorship and commit history (Git Blame) for a file.", permission = ToolPermission.APPROVE_ALWAYS)
     public String gitBlame(
             @AgiToolParam(value = "The absolute path of the file to inspect.", rendererId = "path") String filePath,
@@ -1507,6 +1525,7 @@ public class NbVCS extends AbstractVCS {
      * @param path The directory path to check.
      * @return true if the directory is a repository root.
      */
+    @Override
     public boolean isRepoRoot(String path) {
         if (path == null || path.isBlank()) {
             return false;
@@ -1528,6 +1547,7 @@ public class NbVCS extends AbstractVCS {
      * @return Structured Markdown overview of the repository state, or null if unmanaged.
      * @throws Exception if repository querying fails.
      */
+    @Override
     public String getRepositoryOverview(String repoPath) throws Exception {
         File target = resolveFileOrDirectory(repoPath);
         VersioningSystem vs = VersioningSupport.getOwner(target);
