@@ -9,6 +9,8 @@ import com.google.genai.types.FunctionResponsePart;
 import com.google.genai.types.Language;
 import com.google.genai.types.Outcome;
 import com.google.genai.types.Part;
+import com.google.genai.types.PartMediaResolution;
+import com.google.genai.types.PartMediaResolutionLevel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +25,7 @@ import uno.anahata.asi.agi.message.code.HostedCodeExecutionResultPart;
 import uno.anahata.asi.agi.message.ModelTextPart;
 import uno.anahata.asi.agi.message.TextPart;
 import uno.anahata.asi.agi.message.ThoughtSignature;
+import uno.anahata.asi.agi.provider.MediaResolution;
 import uno.anahata.asi.agi.tool.spi.AbstractToolCall;
 import uno.anahata.asi.agi.tool.spi.AbstractToolResponse;
 import uno.anahata.asi.agi.tool.ToolResponseAttachment;
@@ -108,16 +111,17 @@ public class GeminiPartAdapter {
                 .data(modelBlob.getData())
                 .mimeType(modelBlob.getMimeType())
                 .build());
+            applyMediaResolution(partBuilder, modelBlob);
             return partBuilder.build();
         }
         if (anahataPart instanceof BlobPart) {
             BlobPart blob = (BlobPart) anahataPart;
-            return Part.builder()
-                .inlineData(com.google.genai.types.Blob.builder()
-                    .data(blob.getData())
-                    .mimeType(blob.getMimeType())
-                    .build())
-                .build();
+            partBuilder.inlineData(com.google.genai.types.Blob.builder()
+                .data(blob.getData())
+                .mimeType(blob.getMimeType())
+                .build());
+            applyMediaResolution(partBuilder, blob);
+            return partBuilder.build();
         }
         if (anahataPart instanceof AbstractToolCall) {
             AbstractToolCall toolCall = (AbstractToolCall) anahataPart;
@@ -138,6 +142,28 @@ public class GeminiPartAdapter {
         
         log.warn("Unsupported Anahata Part type for Google conversion, skipping: {}", anahataPart.getClass().getSimpleName());
         return null;
+    }
+
+    /**
+     * Maps an Anahata MediaResolution setting from a BlobPart onto a Google Part.Builder.
+     *
+     * @param partBuilder The Google Part builder.
+     * @param blob The source BlobPart.
+     */
+    private static void applyMediaResolution(Part.Builder partBuilder, BlobPart blob) {
+        MediaResolution res = blob.getMediaResolution();
+        if (res != null && res != MediaResolution.MEDIA_RESOLUTION_UNSPECIFIED) {
+            PartMediaResolutionLevel.Known level = switch (res) {
+                case LOW -> PartMediaResolutionLevel.Known.MEDIA_RESOLUTION_LOW;
+                case MEDIUM -> PartMediaResolutionLevel.Known.MEDIA_RESOLUTION_MEDIUM;
+                case HIGH -> PartMediaResolutionLevel.Known.MEDIA_RESOLUTION_HIGH;
+                case ULTRA_HIGH -> PartMediaResolutionLevel.Known.MEDIA_RESOLUTION_ULTRA_HIGH;
+                default -> null;
+            };
+            if (level != null) {
+                partBuilder.mediaResolution(PartMediaResolution.builder().level(level).build());
+            }
+        }
     }
 
     /**
