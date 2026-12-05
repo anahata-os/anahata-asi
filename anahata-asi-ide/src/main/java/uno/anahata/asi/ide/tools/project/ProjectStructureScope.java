@@ -63,10 +63,10 @@ public class ProjectStructureScope implements Serializable {
     /** Whether to list extended superclasses and implemented interfaces in a compact format. */
     @Schema(description = "Whether to list extended superclasses and implemented interfaces.", example = "false")
     @Builder.Default
-    private boolean showSupertypes = false;
+    private boolean showSupertypes = true;
 
     /** Whether to include the first sentence of the class-level Javadoc summary. */
     @Schema(description = "Whether to include the first sentence of the class Javadoc summary.", example = "false")
     @Builder.Default
-    private boolean showJavadoc = false;
+    private boolean showJavadoc = true;
 }
