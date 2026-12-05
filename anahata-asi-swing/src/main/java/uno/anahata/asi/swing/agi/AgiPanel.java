@@ -3,13 +3,13 @@
  */
 package uno.anahata.asi.swing.agi;
 
-import uno.anahata.asi.swing.agi.support.SupportPanel;
+import uno.anahata.asi.swing.agi.config.AgiConfigPanel;
+import uno.anahata.asi.swing.agi.config.RequestConfigPanel;
 import uno.anahata.asi.swing.agi.context.gc.CwGcPanel;
 import uno.anahata.asi.swing.agi.status.StatusPanel;
 import uno.anahata.asi.swing.agi.chat.ConversationPanel;
 import uno.anahata.asi.swing.agi.input.InputPanel;
 import uno.anahata.asi.swing.agi.context.ContextPanel;
-import uno.anahata.asi.swing.agi.config.SessionConfigPanel;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import javax.swing.BorderFactory;
@@ -44,12 +44,12 @@ public class AgiPanel extends ScrollablePanel {
     private SwingAgiConfig agiConfig; 
     /** The tabbed pane for switching between chat, configuration, and metabolic metrics. */
     private final JTabbedPane tabbedPane;
-    /** The panel for editing request configuration such as temperature and thinking levels. */
-    private final SessionConfigPanel configPanel;
+    /** The panel for editing session-level framework configuration. */
+    private final AgiConfigPanel agiConfigPanel;
+    /** The panel for editing model-specific execution configuration. */
+    private final RequestConfigPanel requestConfigPanel;
     /** The panel for managing the AI context, including history pruning and resource browsing. */
     private final ContextPanel contextPanel;
-    /** The panel providing support links, documentation, and community resources. */
-    private final SupportPanel supportPanel;
     /** The panel for monitoring Context Window Garbage Collection (CwGC) metrics. */
     private final CwGcPanel cwGcPanel;
     /** The primary user input panel, supporting multimodal attachments and command completion. */
@@ -83,9 +83,9 @@ public class AgiPanel extends ScrollablePanel {
         this.agi = agi;
         this.agiConfig = (SwingAgiConfig) agi.getConfig();
         this.tabbedPane = new JTabbedPane();
-        this.configPanel = new SessionConfigPanel(this);
+        this.agiConfigPanel = new AgiConfigPanel(agiConfig);
+        this.requestConfigPanel = new RequestConfigPanel(agi.getRequestConfig(), agi);
         this.contextPanel = new ContextPanel(this);
-        this.supportPanel = new SupportPanel();
         this.cwGcPanel = new CwGcPanel(this);
         this.inputPanel = new InputPanel(this); 
         this.headerPanel = new HeaderPanel(this);
@@ -112,10 +112,16 @@ public class AgiPanel extends ScrollablePanel {
 
         // Configure Tabbed Pane
         tabbedPane.addTab("Chat", conversationPanel);
-        tabbedPane.addTab("Config", createScrollPane(configPanel));
+        tabbedPane.addTab("Agi Config", createScrollPane(agiConfigPanel));
+        tabbedPane.addTab("Request Config", createScrollPane(requestConfigPanel));
+        if (agiConfig != null) {
+            JPanel customPanel = agiConfig.createCustomConfigPanel();
+            if (customPanel != null) {
+                tabbedPane.addTab("IDE", createScrollPane(customPanel));
+            }
+        }
         tabbedPane.addTab("Context", contextPanel);
         tabbedPane.addTab("CwGC", createScrollPane(cwGcPanel));
-        tabbedPane.addTab("Support", createScrollPane(supportPanel));
         
         // TAB SELECTION LISTENER: Just-in-time refresh for metabolism metrics
         tabbedPane.addChangeListener(e -> {

@@ -4,7 +4,6 @@
 package uno.anahata.asi.swing.agi.config;
 
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.beans.PropertyChangeEvent;
@@ -25,10 +24,13 @@ import lombok.extern.slf4j.Slf4j;
 import net.miginfocom.swing.MigLayout;
 import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.agi.provider.AbstractModel;
+import uno.anahata.asi.agi.provider.MediaProcessingMode;
+import uno.anahata.asi.agi.provider.MediaResolution;
 import uno.anahata.asi.agi.provider.RequestConfig;
 import uno.anahata.asi.agi.provider.ResponseModality;
 import uno.anahata.asi.agi.provider.ServerTool;
 import uno.anahata.asi.agi.provider.ThinkingLevel;
+import uno.anahata.asi.swing.components.DisplayableListCellRenderer;
 import uno.anahata.asi.swing.components.ScrollablePanel;
 import uno.anahata.asi.swing.components.SliderSpinner;
 import uno.anahata.asi.swing.icons.IconUtils;
@@ -99,6 +101,14 @@ public class RequestConfigPanel extends ScrollablePanel implements PropertyChang
      */
     private JComboBox<ThinkingLevel> thinkingLevelDropdown;
     /**
+     * Dropdown selection component for default media resolution.
+     */
+    private JComboBox<MediaResolution> mediaResolutionDropdown;
+    /**
+     * Dropdown selection component for video processing mode.
+     */
+    private JComboBox<MediaProcessingMode> mediaProcessingModeDropdown;
+    /**
      * Checkbox to toggle provider-native tool call schemas.
      */
     private JCheckBox useNativeSchemasCheckbox;
@@ -152,15 +162,18 @@ public class RequestConfigPanel extends ScrollablePanel implements PropertyChang
 
         paramsPanel.add(new JLabel("Thinking Level:"));
         thinkingLevelDropdown = new JComboBox<>(ThinkingLevel.values());
-        thinkingLevelDropdown.setRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
-                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                if (value instanceof ThinkingLevel tl) setText(tl.getDisplayValue());
-                return this;
-            }
-        });
+        thinkingLevelDropdown.setRenderer(new DisplayableListCellRenderer());
         paramsPanel.add(thinkingLevelDropdown, "span 2, wrap");
+
+        paramsPanel.add(new JLabel("Media Resolution:"));
+        mediaResolutionDropdown = new JComboBox<>(MediaResolution.values());
+        mediaResolutionDropdown.setRenderer(new DisplayableListCellRenderer());
+        paramsPanel.add(mediaResolutionDropdown, "span 2, wrap");
+
+        paramsPanel.add(new JLabel("Video Processing:"));
+        mediaProcessingModeDropdown = new JComboBox<>(MediaProcessingMode.values());
+        mediaProcessingModeDropdown.setRenderer(new DisplayableListCellRenderer());
+        paramsPanel.add(mediaProcessingModeDropdown, "span 2, wrap");
 
         paramsPanel.add(new JLabel("Temperature:"));
         temperatureDefaultCheckbox = new JCheckBox("Use Model's Default");
@@ -236,6 +249,8 @@ public class RequestConfigPanel extends ScrollablePanel implements PropertyChang
      */
     private void setupListeners() {
         thinkingLevelDropdown.addActionListener(e -> config.setThinkingLevel((ThinkingLevel) thinkingLevelDropdown.getSelectedItem()));
+        mediaResolutionDropdown.addActionListener(e -> config.setMediaResolution((MediaResolution) mediaResolutionDropdown.getSelectedItem()));
+        mediaProcessingModeDropdown.addActionListener(e -> config.setMediaProcessingMode((MediaProcessingMode) mediaProcessingModeDropdown.getSelectedItem()));
         
         temperatureDefaultCheckbox.addActionListener(e -> {
             boolean isDefault = temperatureDefaultCheckbox.isSelected();
@@ -313,6 +328,8 @@ public class RequestConfigPanel extends ScrollablePanel implements PropertyChang
      */
     private void loadConfig() {
         thinkingLevelDropdown.setSelectedItem(config.getThinkingLevel());
+        mediaResolutionDropdown.setSelectedItem(config.getMediaResolution());
+        mediaProcessingModeDropdown.setSelectedItem(config.getMediaProcessingMode());
         useNativeSchemasCheckbox.setSelected(config.isUseNativeSchemas());
         includePrunedCheckbox.setSelected(config.isIncludePruned());
         injectInbandMetadataCheckbox.setSelected(config.isInjectInbandMetadata());

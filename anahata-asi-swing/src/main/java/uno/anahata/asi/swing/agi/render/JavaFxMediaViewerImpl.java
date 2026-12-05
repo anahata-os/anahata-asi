@@ -224,12 +224,27 @@ public class JavaFxMediaViewerImpl extends JPanel implements MediaViewerComponen
         javafx.scene.layout.BorderPane rootLayout = new javafx.scene.layout.BorderPane();
         rootLayout.setStyle("-fx-background-color: #0b0f19;");
 
+        boolean isAudio = mimeType != null && mimeType.toLowerCase().startsWith("audio/");
+
         // Media display container with responsive sizing
         this.mediaContainer = new StackPane(mediaView);
         mediaContainer.setStyle("-fx-background-color: #000000;");
         mediaContainer.setMinSize(0, 0);
         mediaView.fitWidthProperty().bind(mediaContainer.widthProperty());
         mediaView.fitHeightProperty().bind(mediaContainer.heightProperty());
+
+        if (isAudio) {
+            mediaContainer.setVisible(false);
+            mediaContainer.setManaged(false);
+            SwingUtilities.invokeLater(() -> {
+                setPreferredSize(new Dimension(640, 75));
+                setMinimumSize(new Dimension(320, 75));
+                revalidate();
+                repaint();
+            });
+        } else {
+            rootLayout.setCenter(mediaContainer);
+        }
 
         mediaContainer.setOnScroll(event -> {
             if (event.isControlDown()) {
@@ -252,8 +267,6 @@ public class JavaFxMediaViewerImpl extends JPanel implements MediaViewerComponen
                 event.consume();
             }
         });
-
-        rootLayout.setCenter(mediaContainer);
 
         // Control bar at bottom
         HBox controlBar = buildControlBar();
@@ -319,7 +332,9 @@ public class JavaFxMediaViewerImpl extends JPanel implements MediaViewerComponen
      * Binds listeners to the JavaFX MediaPlayer for status and time updates.
      */
     private void bindPlayerEvents() {
-        if (mediaPlayer == null) return;
+        if (mediaPlayer == null) {
+            return;
+        }
 
         mediaPlayer.setOnReady(() -> {
             totalDuration = mediaPlayer.getMedia().getDuration();
@@ -383,7 +398,9 @@ public class JavaFxMediaViewerImpl extends JPanel implements MediaViewerComponen
      * @return Formatted string.
      */
     private String formatTime(Duration d) {
-        if (d == null || d.isUnknown()) return "00:00";
+        if (d == null || d.isUnknown()) {
+            return "00:00";
+        }
         int totalSecs = (int) Math.floor(d.toSeconds());
         int mins = totalSecs / 60;
         int secs = totalSecs % 60;
@@ -415,7 +432,9 @@ public class JavaFxMediaViewerImpl extends JPanel implements MediaViewerComponen
      */
     private void forwardScrollToSwing(javafx.scene.input.ScrollEvent event) {
         double deltaY = event.getDeltaY();
-        if (deltaY == 0) return;
+        if (deltaY == 0) {
+            return;
+        }
 
         int wheelRotation = deltaY > 0 ? -1 : 1;
         SwingUtilities.invokeLater(() -> {
@@ -442,7 +461,9 @@ public class JavaFxMediaViewerImpl extends JPanel implements MediaViewerComponen
      * Toggles playback between play and pause.
      */
     private void togglePlayPause() {
-        if (mediaPlayer == null) return;
+        if (mediaPlayer == null) {
+            return;
+        }
         MediaPlayer.Status status = mediaPlayer.getStatus();
         if (status == MediaPlayer.Status.PLAYING) {
             mediaPlayer.pause();
@@ -455,7 +476,9 @@ public class JavaFxMediaViewerImpl extends JPanel implements MediaViewerComponen
      * Toggles volume mute status.
      */
     private void toggleMute() {
-        if (mediaPlayer == null) return;
+        if (mediaPlayer == null) {
+            return;
+        }
         boolean isMute = !mediaPlayer.isMute();
         mediaPlayer.setMute(isMute);
         muteBtn.setText(isMute ? "🔇" : "🔊");

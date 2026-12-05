@@ -21,7 +21,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.AbstractAsiContainer;
+import uno.anahata.asi.agi.message.BlobPart;
 import uno.anahata.asi.agi.message.RagMessage;
+import uno.anahata.asi.agi.provider.MediaResolution;
 import uno.anahata.asi.swing.internal.UICapture;
 import uno.anahata.asi.agi.tool.AnahataToolkit;
 import uno.anahata.asi.agi.tool.AgiToolkit;
@@ -65,15 +67,65 @@ public class Screens extends AnahataToolkit {
          * The user-assigned or generated descriptive name for the region.
          */
         private String name;
+        /**
+         * Optional per-region media resolution override. If null, inherits from session RequestConfig.
+         */
+        private MediaResolution mediaResolution;
     }
 
-    /** The list of physical device indexes currently being shared in multimodal turns. */
+    /**
+     * Represents a shared physical screen device.
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SharedDevice {
+        /**
+         * The physical graphics device index.
+         */
+        private int deviceIdx;
+        /**
+         * Optional per-device media resolution override. If null, inherits from session RequestConfig.
+         */
+        private MediaResolution mediaResolution;
+    }
+
+    /** The list of physical devices currently being shared in multimodal turns. */
     @Getter
-    private final List<Integer> sharedDeviceIndexes = new ArrayList<>();
+    private final List<SharedDevice> sharedDevices = new ArrayList<>();
     
     /** The list of rectangular regions currently being shared in multimodal turns. */
     @Getter
     private final List<SharedRegion> sharedRegions = new ArrayList<>();
+
+    /**
+     * Checks if a specific physical screen device is currently being shared.
+     *
+     * @param deviceIdx The index of the device.
+     * @return true if shared.
+     */
+    public boolean isDeviceShared(int deviceIdx) {
+        return sharedDevices.stream().anyMatch(d -> d.getDeviceIdx() == deviceIdx);
+    }
+
+    /**
+     * Retrieves the {@link SharedDevice} descriptor for a specific screen, or null if not shared.
+     *
+     * @param deviceIdx The index of the device.
+     * @return The SharedDevice instance, or null.
+     */
+    public SharedDevice getSharedDevice(int deviceIdx) {
+        return sharedDevices.stream().filter(d -> d.getDeviceIdx() == deviceIdx).findFirst().orElse(null);
+    }
+
+    /**
+     * Gets a list of indexes of all physical screen devices currently being shared.
+     *
+     * @return List of shared device indexes.
+     */
+    public List<Integer> getSharedDeviceIndexes() {
+        return sharedDevices.stream().map(SharedDevice::getDeviceIdx).toList();
+    }
 
     /**
      * Gets the total number of items currently being shared (displays plus custom regions).
@@ -81,7 +133,7 @@ public class Screens extends AnahataToolkit {
      * @return The total count of shared displays and regions.
      */
     public int getSharedCount() {
-        return sharedDeviceIndexes.size() + sharedRegions.size();
+        return sharedDevices.size() + sharedRegions.size();
     }
 
     /**
@@ -128,13 +180,17 @@ public class Screens extends AnahataToolkit {
             
             Robot robot = new Robot();
             // 1. Physical Screens
-            for (Integer idx : sharedDeviceIndexes) {
+            for (SharedDevice dev : sharedDevices) {
+                int idx = dev.getDeviceIdx();
                 if (idx >= 0 && idx < devices.length) {
                     BufferedImage img = UICapture.getSafeScreenCapture(devices[idx]);
                     byte[] data = SwingUtils.encodeToPng(img);
                     
                     ragMessage.addTextPart("### Live Capture: Physical Screen " + idx);
-                    ragMessage.addBlobPart("image/png", data);
+                    BlobPart part = ragMessage.addBlobPart("image/png", data);
+                    if (dev.getMediaResolution() != null) {
+                        part.setMediaResolution(dev.getMediaResolution());
+                    }
                 }
             }
             
@@ -144,7 +200,10 @@ public class Screens extends AnahataToolkit {
                 byte[] data = SwingUtils.encodeToPng(img);
                 
                 ragMessage.addTextPart("### Live Capture: Region '" + region.getName() + "' (" + region.getId() + ")");
-                ragMessage.addBlobPart("image/png", data);
+                BlobPart part = ragMessage.addBlobPart("image/png", data);
+                if (region.getMediaResolution() != null) {
+                    part.setMediaResolution(region.getMediaResolution());
+                }
             }
 
         } catch (Exception e) {
@@ -157,18 +216,22 @@ public class Screens extends AnahataToolkit {
      * Toggles sharing for a specific screen device.
      *
      * @param deviceIdx The index of the device.
+     * @param mediaResolution Optional per-device media resolution override.
      * @return A status message.
      */
     @AgiTool("Starts or stops live sharing a physical screen in multimodal turns (streamed in-memory, not written to disk).")
-    public String toggleDeviceSharing(@AgiToolParam("The index of the device") int deviceIdx) {
-        if (sharedDeviceIndexes.contains(deviceIdx)) {
-            sharedDeviceIndexes.remove(Integer.valueOf(deviceIdx));
+    public String toggleDeviceSharing(
+            @AgiToolParam("The index of the device") int deviceIdx,
+            @AgiToolParam(value = "Optional media resolution override for this device. If omitted, inherits session default.", required = false) MediaResolution mediaResolution) {
+        SharedDevice existing = getSharedDevice(deviceIdx);
+        if (existing != null) {
+            sharedDevices.remove(existing);
             getPropertyChangeSupport().firePropertyChange("sharingChanged", null, null);
             return "Stopped sharing Screen " + deviceIdx;
         } else {
-            sharedDeviceIndexes.add(deviceIdx);
+            sharedDevices.add(new SharedDevice(deviceIdx, mediaResolution));
             getPropertyChangeSupport().firePropertyChange("sharingChanged", null, null);
-            return "Started sharing Screen " + deviceIdx;
+            return "Started sharing Screen " + deviceIdx + (mediaResolution != null ? " (" + mediaResolution.getDisplayValue() + ")" : "");
         }
     }
 
@@ -180,6 +243,7 @@ public class Screens extends AnahataToolkit {
      * @param w Width.
      * @param h Height.
      * @param name Optional name for the region.
+     * @param mediaResolution Optional media resolution override.
      * @return A status message with the ID.
      */
     @AgiTool("Adds a specific rectangular region to live screen sharing in multimodal turns (streamed in-memory, not written to disk).")
@@ -188,9 +252,10 @@ public class Screens extends AnahataToolkit {
             @AgiToolParam("Y coordinate") int y,
             @AgiToolParam("Width") int w,
             @AgiToolParam("Height") int h,
-            @AgiToolParam("A Name for the region you are capturing") String name) {
+            @AgiToolParam("A Name for the region you are capturing") String name,
+            @AgiToolParam(value = "Optional media resolution override for this region. If omitted, inherits session default.", required = false) MediaResolution mediaResolution) {
         String id = UUID.randomUUID().toString();
-        sharedRegions.add(new SharedRegion(id, new Rectangle(x, y, w, h), name != null ? name : "Region " + (sharedRegions.size() + 1)));
+        sharedRegions.add(new SharedRegion(id, new Rectangle(x, y, w, h), name != null ? name : "Region " + (sharedRegions.size() + 1), mediaResolution));
         getPropertyChangeSupport().firePropertyChange("sharingChanged", null, null);
         return "Started sharing region " + id;
     }
@@ -227,12 +292,13 @@ public class Screens extends AnahataToolkit {
      */
     @AgiTool("Takes a screenshot of a specific graphics device, attaches it to the tool response, writes it to the local file system and returns the absolute path of the file")
     public String takeScreenshot(
-            @AgiToolParam("The index of the device to capture (0 for primary).") int deviceIdx) throws Exception {
+            @AgiToolParam("The index of the device to capture (0 for primary).") int deviceIdx,
+            @AgiToolParam(value = "Optional media resolution override for this screenshot. If omitted, inherits session default.", required = false) MediaResolution mediaResolution) throws Exception {
         log("capturing screen " + deviceIdx);
         Path file = UICapture.screenshotToFile(deviceIdx);
         file.toFile().deleteOnExit();
         log("screenshot saved to " + file.toAbsolutePath().toString() + " and marked it for deleteOnExit() attaching to tool response...");
-        addAttachment(file);
+        addAttachment(file).setMediaResolution(mediaResolution);
         log("screenshot attached to tool response");
         return file.toAbsolutePath().toString();
     }
@@ -278,7 +344,8 @@ public class Screens extends AnahataToolkit {
             @AgiToolParam("X coordinate of the top-left corner.") int x,
             @AgiToolParam("Y coordinate of the top-left corner.") int y,
             @AgiToolParam("Width of the region.") int width,
-            @AgiToolParam("Height of the region.") int height) throws Exception {
+            @AgiToolParam("Height of the region.") int height,
+            @AgiToolParam(value = "Optional media resolution override for this region capture. If omitted, inherits session default.", required = false) MediaResolution mediaResolution) throws Exception {
         Rectangle screenRect = new Rectangle(x, y, width, height);
         log("Capturing screenshot for : " + screenRect);
         BufferedImage capture = new Robot().createScreenCapture(screenRect);
@@ -292,7 +359,7 @@ public class Screens extends AnahataToolkit {
         file.toFile().deleteOnExit();
 
         log("Attaching to tool response");
-        addAttachment(file);
+        addAttachment(file).setMediaResolution(mediaResolution);
         log("Region captured, written to disk and attached to tool response.");
         return file.toAbsolutePath().toString();
     }

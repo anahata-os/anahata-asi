@@ -1,13 +1,19 @@
 /* Licensed under the Anahata Software License (ASL) v 108. See the LICENSE file for details. Força Barça! */
 package uno.anahata.asi.swing.agi.resources.view;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
-import javax.swing.JSpinner;
-import javax.swing.SpinnerNumberModel;
 import lombok.extern.slf4j.Slf4j;
+import uno.anahata.asi.agi.provider.MediaProcessingMode;
+import uno.anahata.asi.agi.provider.MediaResolution;
 import uno.anahata.asi.internal.TextUtils;
 import uno.anahata.asi.agi.resource.view.MediaView;
 import uno.anahata.asi.swing.agi.AgiPanel;
+import uno.anahata.asi.swing.components.DisplayableListCellRenderer;
+import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
 
 /**
  * A specialized metadata panel for the {@link MediaView}.
@@ -23,8 +29,12 @@ public class MediaViewPanel extends AbstractViewPanel<MediaView> {
 
     /** Label displaying the binary size of the media data. */
     private final JLabel sizeLabel = new JLabel();
-    /** Spinner for adjusting the visual scale of the media component. */
-    private final JSpinner scaleSpinner;
+    /** Dropdown for selecting media resolution override. */
+    private final JComboBox<MediaResolution> resCombo;
+    /** Dropdown for selecting video processing mode override. */
+    private final JComboBox<MediaProcessingMode> modeCombo;
+    /** Guard flag to prevent feedback loops during programmatic UI refresh. */
+    private boolean adjusting = false;
 
     /**
      * Constructs a new MediaViewPanel.
@@ -32,17 +42,47 @@ public class MediaViewPanel extends AbstractViewPanel<MediaView> {
      */
     public MediaViewPanel(AgiPanel agiPanel) {
         super(agiPanel);
-        scaleSpinner = new JSpinner(new SpinnerNumberModel(1.0, 0.1, 10.0, 0.1));
-        scaleSpinner.setEnabled(false); // Feature planned: image resizing
-        
+
+        List<MediaResolution> resList = new ArrayList<>();
+        resList.add(null);
+        resList.addAll(Arrays.asList(MediaResolution.values()));
+        resCombo = new JComboBox<>(resList.toArray(MediaResolution[]::new));
+        resCombo.setRenderer(new DisplayableListCellRenderer(() -> {
+            MediaResolution def = agiPanel.getAgi().getRequestConfig().getMediaResolution();
+            return "Agi default (" + (def != null ? def.getDisplayValue() : "Unspecified") + ")";
+        }));
+        resCombo.addActionListener(e -> {
+            if (!adjusting && view != null) {
+                view.setMediaResolution((MediaResolution) resCombo.getSelectedItem());
+            }
+        });
+
+        List<MediaProcessingMode> modeList = new ArrayList<>();
+        modeList.add(null);
+        modeList.addAll(Arrays.asList(MediaProcessingMode.values()));
+        modeCombo = new JComboBox<>(modeList.toArray(MediaProcessingMode[]::new));
+        modeCombo.setRenderer(new DisplayableListCellRenderer(() -> {
+            MediaProcessingMode def = agiPanel.getAgi().getRequestConfig().getMediaProcessingMode();
+            return "Agi default (" + (def != null ? def.getDisplayValue() : "Unspecified") + ")";
+        }));
+        modeCombo.addActionListener(e -> {
+            if (!adjusting && view != null) {
+                view.setMediaProcessingMode((MediaProcessingMode) modeCombo.getSelectedItem());
+            }
+        });
+
+        new EdtPropertyChangeListener(this, agiPanel.getAgi().getRequestConfig(), "mediaResolution", evt -> resCombo.repaint());
+        new EdtPropertyChangeListener(this, agiPanel.getAgi().getRequestConfig(), "mediaProcessingMode", evt -> modeCombo.repaint());
+
         addProperty("Data Size:", sizeLabel);
-        addProperty("Scale Factor:", scaleSpinner);
+        addProperty("Media Resolution:", resCombo);
+        addProperty("Video Processing:", modeCombo);
     }
 
     /** 
      * {@inheritDoc} 
      * <p>Implementation details: Displays the raw byte size of the cached media data 
-     * and ensures the visibility is public to match the orchestrator's contract.</p>
+     * and synchronizes media resolution and video processing mode dropdown states.</p>
      */
     @Override
     public void refresh() {
@@ -50,6 +90,18 @@ public class MediaViewPanel extends AbstractViewPanel<MediaView> {
             sizeLabel.setText(TextUtils.formatSize(view.getCachedData().length));
         } else {
             sizeLabel.setText("Not Loaded");
+        }
+
+        adjusting = true;
+        try {
+            if (view != null) {
+                resCombo.setSelectedItem(view.getMediaResolution());
+                modeCombo.setSelectedItem(view.getMediaProcessingMode());
+                boolean isVideo = view.getOwner() != null && view.getOwner().isVideo();
+                modeCombo.setVisible(isVideo);
+            }
+        } finally {
+            adjusting = false;
         }
     }
 }

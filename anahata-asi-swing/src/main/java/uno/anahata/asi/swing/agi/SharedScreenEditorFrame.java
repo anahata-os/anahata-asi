@@ -15,6 +15,11 @@ import uno.anahata.asi.swing.icons.RegionSelectionIcon;
 import uno.anahata.asi.swing.internal.SwingTask;
 import uno.anahata.asi.swing.internal.UICapture;
 import uno.anahata.asi.swing.toolkit.Screens;
+import uno.anahata.asi.agi.provider.MediaResolution;
+import uno.anahata.asi.swing.components.DisplayableListCellRenderer;
+import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Comparator;
 import java.util.function.Consumer;
@@ -118,6 +123,11 @@ public class SharedScreenEditorFrame extends JFrame {
         add(centerPanel, BorderLayout.CENTER);
         add(closePanel, BorderLayout.SOUTH);
 
+        new EdtPropertyChangeListener(monitorsContainer, agi.getRequestConfig(), "mediaResolution", evt -> {
+            monitorsContainer.repaint();
+            regionsListPanel.repaint();
+        });
+
         refreshMonitors();
         refreshRegionsList();
     }
@@ -147,7 +157,7 @@ public class SharedScreenEditorFrame extends JFrame {
 
             int thumbW = (int) (PREVIEW_HEIGHT * ((float) bounds.width / bounds.height));
             JPanel monitorPanel = new JPanel(new BorderLayout(5, 5));
-            monitorPanel.setPreferredSize(new Dimension(thumbW + 30, PREVIEW_HEIGHT + 85));
+            monitorPanel.setPreferredSize(new Dimension(thumbW + 30, PREVIEW_HEIGHT + 105));
 
             JPanel screenShape = new JPanel() {
                 @Override
@@ -190,11 +200,31 @@ public class SharedScreenEditorFrame extends JFrame {
                 }
             };
 
-            boolean currentlyShared = screensToolkit != null && screensToolkit.getSharedDeviceIndexes().contains(idx);
+            boolean currentlyShared = screensToolkit != null && screensToolkit.isDeviceShared(idx);
             JCheckBox shareCheck = new JCheckBox("Share Screen " + idx, currentlyShared);
+
+            List<MediaResolution> resList = new ArrayList<>();
+            resList.add(null);
+            resList.addAll(Arrays.asList(MediaResolution.values()));
+            JComboBox<MediaResolution> resCombo = new JComboBox<>(resList.toArray(new MediaResolution[0]));
+            resCombo.setRenderer(new DisplayableListCellRenderer(() -> {
+                MediaResolution def = agi.getRequestConfig().getMediaResolution();
+                return "Agi default (" + (def != null ? def.getDisplayValue() : "Unspecified") + ")";
+            }));
+            Screens.SharedDevice dev = screensToolkit != null ? screensToolkit.getSharedDevice(idx) : null;
+            resCombo.setSelectedItem(dev != null ? dev.getMediaResolution() : null);
+            resCombo.addActionListener(e -> {
+                if (screensToolkit != null) {
+                    Screens.SharedDevice d = screensToolkit.getSharedDevice(idx);
+                    if (d != null) {
+                        d.setMediaResolution((MediaResolution) resCombo.getSelectedItem());
+                    }
+                }
+            });
+
             shareCheck.addActionListener(e -> {
                 if (screensToolkit != null) {
-                    screensToolkit.toggleDeviceSharing(idx);
+                    screensToolkit.toggleDeviceSharing(idx, (MediaResolution) resCombo.getSelectedItem());
                     monitorPanel.repaint();
                 }
             });
@@ -202,8 +232,13 @@ public class SharedScreenEditorFrame extends JFrame {
             JLabel resLabel = new JLabel(bounds.width + "x" + bounds.height + " [" + gd.getIDstring() + "]", SwingConstants.CENTER);
             resLabel.setFont(resLabel.getFont().deriveFont(10f));
 
+            JPanel bottomControl = new JPanel(new GridLayout(2, 1, 0, 3));
+            bottomControl.setOpaque(false);
+            bottomControl.add(shareCheck);
+            bottomControl.add(resCombo);
+
             monitorPanel.add(screenShape, BorderLayout.CENTER);
-            monitorPanel.add(shareCheck, BorderLayout.SOUTH);
+            monitorPanel.add(bottomControl, BorderLayout.SOUTH);
             monitorPanel.add(resLabel, BorderLayout.NORTH);
 
             screenShape.addMouseListener(new MouseAdapter() {
@@ -256,10 +291,25 @@ public class SharedScreenEditorFrame extends JFrame {
             thumbLabel.setHorizontalAlignment(SwingConstants.CENTER);
             thumbLabel.setBorder(BorderFactory.createLineBorder(Color.BLACK));
 
-            JPanel infoPanel = new JPanel(new GridLayout(2, 1));
+            JPanel infoPanel = new JPanel(new GridLayout(3, 1, 0, 2));
+
+            JPanel topRow = new JPanel(new BorderLayout(8, 0));
+            topRow.setOpaque(false);
             JLabel nameLabel = new JLabel(region.getName());
             nameLabel.setFont(nameLabel.getFont().deriveFont(Font.BOLD));
-            infoPanel.add(nameLabel);
+            topRow.add(nameLabel, BorderLayout.CENTER);
+
+            JButton delBtn = new JButton(new DeleteIcon(18));
+            delBtn.setToolTipText("Stop sharing this region");
+            delBtn.setBorderPainted(false);
+            delBtn.setContentAreaFilled(false);
+            delBtn.setFocusPainted(false);
+            delBtn.addActionListener(e -> {
+                screensToolkit.stopSharingRegion(region.getId());
+                refreshRegionsList();
+            });
+            topRow.add(delBtn, BorderLayout.EAST);
+            infoPanel.add(topRow);
 
             JLabel boundsLabel = new JLabel(String.format("[%d, %d] %dx%d",
                     region.getBounds().x, region.getBounds().y,
@@ -268,16 +318,20 @@ public class SharedScreenEditorFrame extends JFrame {
             boundsLabel.setForeground(Color.GRAY);
             infoPanel.add(boundsLabel);
 
-            JButton delBtn = new JButton(new DeleteIcon(18));
-            delBtn.setToolTipText("Stop sharing this region");
-            delBtn.addActionListener(e -> {
-                screensToolkit.stopSharingRegion(region.getId());
-                refreshRegionsList();
-            });
+            List<MediaResolution> regionResList = new ArrayList<>();
+            regionResList.add(null);
+            regionResList.addAll(Arrays.asList(MediaResolution.values()));
+            JComboBox<MediaResolution> regionResCombo = new JComboBox<>(regionResList.toArray(MediaResolution[]::new));
+            regionResCombo.setRenderer(new DisplayableListCellRenderer(() -> {
+                MediaResolution def = agi.getRequestConfig().getMediaResolution();
+                return "Agi default (" + (def != null ? def.getDisplayValue() : "Unspecified") + ")";
+            }));
+            regionResCombo.setSelectedItem(region.getMediaResolution());
+            regionResCombo.addActionListener(e -> region.setMediaResolution((MediaResolution) regionResCombo.getSelectedItem()));
+            infoPanel.add(regionResCombo);
 
             item.add(thumbLabel);
             item.add(infoPanel);
-            item.add(delBtn);
 
             regionsListPanel.add(item);
             regionsListPanel.add(Box.createVerticalStrut(5));
@@ -311,7 +365,7 @@ public class SharedScreenEditorFrame extends JFrame {
         SelectionPanel selectionPanel = new SelectionPanel(allScreens, rect -> {
             selectionWindow.dispose();
             if (rect != null && rect.width > 20 && rect.height > 20) {
-                screensToolkit.startSharingRegion(rect.x, rect.y, rect.width, rect.height, null);
+                screensToolkit.startSharingRegion(rect.x, rect.y, rect.width, rect.height, null, null);
                 refreshRegionsList();
             }
         });

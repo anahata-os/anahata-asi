@@ -4,16 +4,25 @@
 package uno.anahata.asi.swing.agi.message.part;
 
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import lombok.NonNull;
 import uno.anahata.asi.agi.message.BlobPart;
+import uno.anahata.asi.agi.provider.MediaProcessingMode;
+import uno.anahata.asi.agi.provider.MediaResolution;
 import uno.anahata.asi.swing.AbstractSwingAsiContainer;
 import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.agi.render.MediaRenderer;
 import uno.anahata.asi.swing.agi.render.MediaViewerComponent;
+import uno.anahata.asi.swing.components.DisplayableListCellRenderer;
+import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
 
 /**
  * Renders a {@link uno.anahata.asi.agi.message.BlobPart} into a JComponent,
@@ -78,6 +87,47 @@ public class BlobPartPanel extends AbstractPartPanel<BlobPart> {
 
                 this.activeViewer = MediaRenderer.createViewer(currentData, currentMimeType, displayName, sourceUri, container, agiPanel);
                 getContentContainer().add(activeViewer.getComponent(), BorderLayout.CENTER);
+
+                boolean isVisual = currentMimeType != null && (currentMimeType.startsWith("image/") || currentMimeType.startsWith("video/") || "application/pdf".equalsIgnoreCase(currentMimeType));
+                boolean isVideo = currentMimeType != null && currentMimeType.startsWith("video/");
+
+                if (isVisual) {
+                    JPanel controlsPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 2));
+                    controlsPanel.setOpaque(false);
+
+                    controlsPanel.add(new JLabel("Resolution:"));
+                    List<MediaResolution> resList = new ArrayList<>();
+                    resList.add(null);
+                    resList.addAll(Arrays.asList(MediaResolution.values()));
+                    JComboBox<MediaResolution> resCombo = new JComboBox<>(resList.toArray(new MediaResolution[0]));
+                    resCombo.setRenderer(new DisplayableListCellRenderer(() -> {
+                        MediaResolution def = getAgiPanel().getAgi().getRequestConfig().getMediaResolution();
+                        return "Agi default (" + (def != null ? def.getDisplayValue() : "Unspecified") + ")";
+                    }));
+                    resCombo.setSelectedItem(blobPart.getMediaResolution());
+                    resCombo.addActionListener(e -> blobPart.setMediaResolution((MediaResolution) resCombo.getSelectedItem()));
+                    controlsPanel.add(resCombo);
+
+                    new EdtPropertyChangeListener(this, getAgiPanel().getAgi().getRequestConfig(), "mediaResolution", evt -> resCombo.repaint());
+
+                    if (isVideo) {
+                        controlsPanel.add(new JLabel("Video Mode:"));
+                        List<MediaProcessingMode> modeList = new ArrayList<>();
+                        modeList.add(null);
+                        modeList.addAll(Arrays.asList(MediaProcessingMode.values()));
+                        JComboBox<MediaProcessingMode> modeCombo = new JComboBox<>(modeList.toArray(new MediaProcessingMode[0]));
+                        modeCombo.setRenderer(new DisplayableListCellRenderer(() -> {
+                            MediaProcessingMode defMode = getAgiPanel().getAgi().getRequestConfig().getMediaProcessingMode();
+                            return "Agi default (" + (defMode != null ? defMode.getDisplayValue() : "Unspecified") + ")";
+                        }));
+                        modeCombo.setSelectedItem(blobPart.getMediaProcessingMode());
+                        modeCombo.addActionListener(e -> blobPart.setMediaProcessingMode((MediaProcessingMode) modeCombo.getSelectedItem()));
+                        controlsPanel.add(modeCombo);
+
+                        new EdtPropertyChangeListener(this, getAgiPanel().getAgi().getRequestConfig(), "mediaProcessingMode", evt -> modeCombo.repaint());
+                    }
+                    getContentContainer().add(controlsPanel, BorderLayout.SOUTH);
+                }
             }
 
             lastRenderedData = currentData;

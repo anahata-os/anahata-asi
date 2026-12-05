@@ -5,7 +5,6 @@ package uno.anahata.asi.swing;
 
 
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.event.HierarchyEvent;
 import java.util.List;
 import javax.swing.Box;
@@ -93,7 +92,7 @@ public abstract class AbstractAsiContainerDashboardPanel extends JPanel {
         this.settingsBtn = new JButton("Settings", new SettingsIcon(16));
         settingsBtn.setToolTipText("Configure global ASI settings and API keys");
         settingsBtn.addActionListener(e -> {
-            showPreferences(!asiContainer.getNotifications().isEmpty() ? 2 : 0);
+            showPreferences(!asiContainer.getNotifications().isEmpty() ? 3 : 0);
         });
         toolBar.add(settingsBtn);
 
@@ -111,7 +110,9 @@ public abstract class AbstractAsiContainerDashboardPanel extends JPanel {
         closeButton.setToolTipText("Close the selected AI session window");
         closeButton.addActionListener(e -> {
             Agi agi = getSelectedAgi();
-            if (agi != null) close(agi);
+            if (agi != null) {
+                close(agi);
+            }
         });
         closeButton.setEnabled(false);
         toolBar.add(closeButton);
@@ -120,7 +121,9 @@ public abstract class AbstractAsiContainerDashboardPanel extends JPanel {
         disposeButton.setToolTipText("Permanently delete the selected AI session");
         disposeButton.addActionListener(e -> {
             Agi agi = getSelectedAgi();
-            if (agi != null) dispose(agi);
+            if (agi != null) {
+                dispose(agi);
+            }
         });
         toolBar.add(disposeButton);
 
@@ -264,7 +267,7 @@ public abstract class AbstractAsiContainerDashboardPanel extends JPanel {
                     "To begin, you need to configure at least one AI provider.<br>" +
                     "I am opening the <b>Preferences</b> dashboard for you now.</html>",
                     "Setup Required", JOptionPane.INFORMATION_MESSAGE);
-            showPreferences(4);
+            showPreferences(0);
             return;
         }
         asiContainer.createNewAgi();

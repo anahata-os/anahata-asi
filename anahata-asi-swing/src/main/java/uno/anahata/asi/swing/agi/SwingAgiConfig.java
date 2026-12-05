@@ -9,6 +9,7 @@ import java.util.function.BooleanSupplier;
 import javax.swing.AbstractButton;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.UIManager;
 import lombok.Getter;
@@ -459,6 +460,16 @@ public class SwingAgiConfig extends AgiConfig {
      */
     public void forceSquare(AbstractButton button, int size) {
 
+    }
+
+    /**
+     * Extension hook for host environments (like IDEs) to contribute custom configuration panels
+     * to the session configuration dialog without coupling Swing to host modules.
+     *
+     * @return A custom configuration panel, or null if no host-specific config is present.
+     */
+    public JPanel createCustomConfigPanel() {
+        return null;
     }
 
     /**

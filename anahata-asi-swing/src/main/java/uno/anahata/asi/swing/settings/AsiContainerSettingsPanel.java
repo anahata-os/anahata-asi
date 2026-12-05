@@ -12,6 +12,7 @@ import lombok.NonNull;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.swing.AbstractSwingAsiContainer;
+import uno.anahata.asi.swing.agi.support.SupportPanel;
 import uno.anahata.asi.swing.components.ScrollablePanel;
 import uno.anahata.asi.swing.icons.CancelIcon;
 import uno.anahata.asi.swing.icons.IconUtils;
@@ -87,6 +88,7 @@ public class AsiContainerSettingsPanel extends ScrollablePanel {
 
         mainTabs.addTab("AI Providers", providersPanel);
         mainTabs.addTab("Templates", new TemplatesIcon(16), templatesPanel);
+        mainTabs.addTab("Support", IconUtils.getIcon("discord.png", 16, 16), new SupportPanel());
         mainTabs.addTab("About", IconUtils.getIcon("anahata.png", 16, 16), aboutPanel);
 
         updateAboutTabTitle();
@@ -141,6 +143,6 @@ public class AsiContainerSettingsPanel extends ScrollablePanel {
      */
     private void updateAboutTabTitle() {
         boolean hasNotifs = !container.getNotifications().isEmpty();
-        mainTabs.setTitleAt(2, hasNotifs ? "About ⚠" : "About");
+        mainTabs.setTitleAt(3, hasNotifs ? "About ⚠" : "About");
     }
 }

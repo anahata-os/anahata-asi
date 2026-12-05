@@ -4,13 +4,17 @@
 package uno.anahata.asi.swing.agi.message.part.tool;
 
 import java.awt.Desktop;
+import java.awt.FlowLayout;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import lombok.NonNull;
@@ -18,6 +22,8 @@ import lombok.extern.slf4j.Slf4j;
 import net.miginfocom.swing.MigLayout;
 import uno.anahata.asi.internal.TextUtils;
 import uno.anahata.asi.internal.TikaUtils;
+import uno.anahata.asi.agi.provider.MediaProcessingMode;
+import uno.anahata.asi.agi.provider.MediaResolution;
 import uno.anahata.asi.agi.tool.spi.AbstractToolResponse;
 import uno.anahata.asi.agi.tool.ToolResponseAttachment;
 import uno.anahata.asi.swing.AbstractSwingAsiContainer;
@@ -25,7 +31,9 @@ import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.agi.SwingAgiConfig;
 import uno.anahata.asi.swing.agi.render.MediaRenderer;
 import uno.anahata.asi.swing.agi.render.MediaViewerComponent;
+import uno.anahata.asi.swing.components.DisplayableListCellRenderer;
 import uno.anahata.asi.swing.icons.ActionIconKey;
+import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
 
 /**
  * A panel for rendering a list of {@link ToolResponseAttachment}s.
@@ -72,7 +80,9 @@ public class ToolResponseAttachmentsPanel extends JPanel {
                     remove(panel);
                 }
                 MediaViewerComponent viewer = activeViewers.remove(attachment);
-                if (viewer != null) viewer.dispose();
+                if (viewer != null) {
+                    viewer.dispose();
+                }
                 return true;
             }
             return false;
@@ -138,6 +148,47 @@ public class ToolResponseAttachmentsPanel extends JPanel {
         MediaViewerComponent viewer = MediaRenderer.createViewer(data, mimeType, "attachment", null, container, agiPanel);
         activeViewers.put(attachment, viewer);
         itemPanel.add(viewer.getComponent(), "growx, wrap");
+
+        boolean isVisual = mimeType != null && (mimeType.startsWith("image/") || mimeType.startsWith("video/") || "application/pdf".equalsIgnoreCase(mimeType));
+        boolean isVideo = mimeType != null && mimeType.startsWith("video/");
+
+        if (isVisual) {
+            JPanel controlsPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 2));
+            controlsPanel.setOpaque(false);
+
+            controlsPanel.add(new JLabel("Resolution:"));
+            List<MediaResolution> resList = new ArrayList<>();
+            resList.add(null);
+            resList.addAll(Arrays.asList(MediaResolution.values()));
+            JComboBox<MediaResolution> resCombo = new JComboBox<>(resList.toArray(new MediaResolution[0]));
+            resCombo.setRenderer(new DisplayableListCellRenderer(() -> {
+                MediaResolution def = agiPanel.getAgi().getRequestConfig().getMediaResolution();
+                return "Agi default (" + (def != null ? def.getDisplayValue() : "Unspecified") + ")";
+            }));
+            resCombo.setSelectedItem(attachment.getMediaResolution());
+            resCombo.addActionListener(e -> attachment.setMediaResolution((MediaResolution) resCombo.getSelectedItem()));
+            controlsPanel.add(resCombo);
+
+            new EdtPropertyChangeListener(this, agiPanel.getAgi().getRequestConfig(), "mediaResolution", evt -> resCombo.repaint());
+
+            if (isVideo) {
+                controlsPanel.add(new JLabel("Video Mode:"));
+                List<MediaProcessingMode> modeList = new ArrayList<>();
+                modeList.add(null);
+                modeList.addAll(Arrays.asList(MediaProcessingMode.values()));
+                JComboBox<MediaProcessingMode> modeCombo = new JComboBox<>(modeList.toArray(new MediaProcessingMode[0]));
+                modeCombo.setRenderer(new DisplayableListCellRenderer(() -> {
+                    MediaProcessingMode defMode = agiPanel.getAgi().getRequestConfig().getMediaProcessingMode();
+                    return "Agi default (" + (defMode != null ? defMode.getDisplayValue() : "Unspecified") + ")";
+                }));
+                modeCombo.setSelectedItem(attachment.getMediaProcessingMode());
+                modeCombo.addActionListener(e -> attachment.setMediaProcessingMode((MediaProcessingMode) modeCombo.getSelectedItem()));
+                controlsPanel.add(modeCombo);
+
+                new EdtPropertyChangeListener(this, agiPanel.getAgi().getRequestConfig(), "mediaProcessingMode", evt -> modeCombo.repaint());
+            }
+            itemPanel.add(controlsPanel, "growx, wrap");
+        }
 
         return itemPanel;
     }

@@ -141,6 +141,7 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
      * Constructs a new Swing ASI container.
      *
      * @param hostApplicationId The unique ID of the host application.
+     * @throws IOException If initializing directories fails.
      */
     public AbstractSwingAsiContainer(String hostApplicationId) throws IOException {
         super(hostApplicationId);
@@ -482,9 +483,10 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
      * @param mimeType The normalized MIME type (e.g. {@code "video/mp4"}).
      * @param displayName An optional human-readable display or file name.
      * @param sourceUri An optional source URI on disk or remote network.
+     * @param agiPanel The parent AgiPanel providing session and configuration context.
      * @return A host-provided {@link MediaViewerComponent}, or {@code null} to use default rendering.
      */
-    public MediaViewerComponent createHostMediaViewer(byte[] data, String mimeType, String displayName, URI sourceUri, AgiPanel agiPanel) {
+    public MediaViewerComponent createHostMediaViewer(byte[] data, String mimeType, String displayName, URI sourceUri, uno.anahata.asi.swing.agi.AgiPanel agiPanel) {
         return null;
     }
 
