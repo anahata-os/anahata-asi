@@ -10,8 +10,10 @@ import java.util.List;
 import java.util.Optional;
 import lombok.Getter;
 import lombok.NonNull;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.resource.handle.ResourceHandle;
+import uno.anahata.asi.ide.IdeAgiConfig;
 import uno.anahata.asi.ide.tools.hints.AbstractHints;
 import uno.anahata.asi.ide.tools.hints.HintInfo;
 import uno.anahata.asi.ide.tools.vcs.AbstractVCS;
@@ -51,6 +53,30 @@ public abstract class IdeHandle extends ResourceHandle implements Rebindable {
      */
     @Getter
     protected String path;
+
+    /**
+     * Optional per-resource annex granularity scope override.
+     */
+    @Getter
+    @Setter
+    protected IdeHandleAnnexScope annexScope;
+
+    /**
+     * Resolves the effective annex scope for this handle.
+     *
+     * @return The effective {@link IdeHandleAnnexScope}.
+     */
+    public IdeHandleAnnexScope getEffectiveAnnexScope() {
+        if (annexScope != null) {
+            return annexScope;
+        }
+        if (owner != null && owner.getAgi() != null && owner.getAgi().getConfig() instanceof IdeAgiConfig ideCfg) {
+            if (ideCfg.getDefaultAnnexScope() != null) {
+                return ideCfg.getDefaultAnnexScope();
+            }
+        }
+        return new IdeHandleAnnexScope();
+    }
 
     /**
      * Constructs a new IDE handle from a URI.
@@ -217,24 +243,31 @@ public abstract class IdeHandle extends ResourceHandle implements Rebindable {
     @Override
     public List<String> getAnnex() {
         List<String> annex = new ArrayList<>();
+        IdeHandleAnnexScope scope = getEffectiveAnnexScope();
         if (isTextual()) {
-            VcsDiff diff = getDiffToHead();
-            if (diff != null && diff.hasChanges() && !diff.isNewFile()) {
-                annex.add(diff.toMarkdown());
+            if (scope.isDiffToHead()) {
+                VcsDiff diff = getDiffToHead();
+                if (diff != null && diff.hasChanges() && !diff.isNewFile()) {
+                    annex.add(diff.toMarkdown());
+                }
             }
-            List<HintInfo> hints = getHints();
-            if (!hints.isEmpty()) {
-                String hintsMd = HintInfo.toMarkdown(hints);
-                if (hintsMd != null && !hintsMd.isBlank()) {
-                    annex.add(hintsMd);
+            if (scope.isIncludeHints()) {
+                List<HintInfo> hints = getHints();
+                if (!hints.isEmpty()) {
+                    String hintsMd = HintInfo.toMarkdown(hints);
+                    if (hintsMd != null && !hintsMd.isBlank()) {
+                        annex.add(hintsMd);
+                    }
                 }
             }
         }
-        List<HistoryEntry> history = getHistory(10);
-        if (history != null && !history.isEmpty()) {
-            String md = HistoryEntry.toMarkdownTable(getName(), history);
-            if (md != null && !md.isBlank()) {
-                annex.add("### Recent History (`" + getName() + "`):\n" + md);
+        if (scope.getHistoryItems() > 0) {
+            List<HistoryEntry> history = getHistory(scope.getHistoryItems());
+            if (history != null && !history.isEmpty()) {
+                String md = HistoryEntry.toMarkdownTable(getName(), history);
+                if (md != null && !md.isBlank()) {
+                    annex.add("### Recent History (`" + getName() + "`):\n" + md);
+                }
             }
         }
         return annex;
