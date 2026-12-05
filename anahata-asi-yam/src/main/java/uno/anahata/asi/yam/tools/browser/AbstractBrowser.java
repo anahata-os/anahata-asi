@@ -153,7 +153,7 @@ public abstract class AbstractBrowser extends AnahataToolkit implements Rebindab
         File destFile = new File(screenshotDir, name + ".png");
 
         Files.copy(srcFile.toPath(), destFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        addAttachment(destFile);
+        addAttachment(destFile.toPath());
 
         return "Screenshot '" + name + "' attached to session for drone: " + droneId;
     }
