@@ -816,6 +816,7 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
     private synchronized void syncProjects() {
         Project[] openProjects = OpenProjects.getDefault().getOpenProjects();
         List<String> currentPaths = new ArrayList<>();
+        boolean modified = false;
         for (Project p : openProjects) {
             String path = getCanonicalPath(p.getProjectDirectory());
             currentPaths.add(path);
@@ -823,9 +824,10 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
                 NbProjectContextProvider gpcp = new NbProjectContextProvider(this, p);
                 childrenProviders.add(gpcp);
                 log.info("Added NbProjectContextProvider for: {}", gpcp.getName());
+                modified = true;
             }
         }
-        childrenProviders.removeIf(cp -> {
+        boolean removed = childrenProviders.removeIf(cp -> {
             if (cp instanceof NbProjectContextProvider gpcp) {
                 if (!currentPaths.contains(gpcp.getProjectPath())) {
                     log.info("Removing NbProjectContextProvider for closed project at: {}", gpcp.getProjectPath());
@@ -835,6 +837,10 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
             }
             return false;
         });
+
+        if (modified || removed) {
+            propertyChangeSupport.firePropertyChange("childrenProviders", null, childrenProviders);
+        }
     }
 
     /**
