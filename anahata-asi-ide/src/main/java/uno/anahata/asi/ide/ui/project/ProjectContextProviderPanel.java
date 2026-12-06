@@ -12,7 +12,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.context.ContextProvider;
-import uno.anahata.asi.swing.agi.context.AbstractContextProviderRenderer;
+import uno.anahata.asi.swing.agi.context.AbstractContextProviderPanel;
 import uno.anahata.asi.ide.tools.project.context.AbstractProjectContextProvider;
 import uno.anahata.asi.ide.tools.project.ProjectStructureScope;
 
@@ -28,7 +28,7 @@ import uno.anahata.asi.ide.tools.project.ProjectStructureScope;
  * @author anahata
  */
 @Slf4j
-public class ProjectContextProviderPanel extends AbstractContextProviderRenderer<AbstractProjectContextProvider> {
+public class ProjectContextProviderPanel extends AbstractContextProviderPanel<AbstractProjectContextProvider> {
 
     /**
      * Display label for the inherited scope mode.
