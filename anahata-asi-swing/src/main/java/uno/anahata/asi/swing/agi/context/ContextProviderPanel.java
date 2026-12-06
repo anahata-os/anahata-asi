@@ -4,20 +4,14 @@
 package uno.anahata.asi.swing.agi.context;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.util.List;
 import java.util.Optional;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
-import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import uno.anahata.asi.agi.event.PropertyChangeSource;
 import uno.anahata.asi.swing.components.AdjustingTabPane;
 import uno.anahata.asi.swing.components.ScrollablePanel;

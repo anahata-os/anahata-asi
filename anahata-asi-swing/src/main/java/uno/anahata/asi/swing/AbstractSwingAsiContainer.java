@@ -64,7 +64,6 @@ import uno.anahata.asi.swing.provider.OllamaAiProviderPanel;
 import uno.anahata.asi.swing.provider.OpenAiChatCompletionsProviderPanel;
 import uno.anahata.asi.swing.provider.OpenAiResponsesProviderPanel;
 import uno.anahata.asi.swing.settings.AsiContainerSettingsFrame;
-import uno.anahata.asi.swing.toolkit.radio.RadioRenderer;
 import uno.anahata.asi.swing.toolkit.radio.RadioUI;
 import uno.anahata.asi.swing.toolkit.render.ToolkitUiRegistry;
 import uno.anahata.asi.toolkit.java.AgiClassSource;
