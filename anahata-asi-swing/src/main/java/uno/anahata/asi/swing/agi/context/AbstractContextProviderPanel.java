@@ -20,7 +20,7 @@ import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
  * @param <T> The specific context provider type.
  * @author anahata
  */
-public abstract class AbstractContextProviderRenderer<T extends ContextProvider> extends JPanel implements PropertyChangeListener {
+public abstract class AbstractContextProviderPanel<T extends ContextProvider> extends JPanel implements PropertyChangeListener {
 
     /** The bound context provider instance. */
     @Getter
@@ -36,7 +36,7 @@ public abstract class AbstractContextProviderRenderer<T extends ContextProvider>
     /**
      * Constructs a new AbstractContextProviderRenderer with BorderLayout.
      */
-    protected AbstractContextProviderRenderer() {
+    protected AbstractContextProviderPanel() {
         setLayout(new BorderLayout());
     }
 

@@ -39,8 +39,10 @@ import uno.anahata.asi.ollama.OllamaAiProvider;
 import uno.anahata.asi.openrouter.OpenRouterAiProvider;
 import uno.anahata.asi.openai.OpenAiResponsesProvider;
 import uno.anahata.asi.openai.compatible.OpenAiChatCompletionsProvider;
+import uno.anahata.asi.agi.resource.DirectoryTreeContextProvider;
 import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.agi.context.ContextProviderUiRegistry;
+import uno.anahata.asi.swing.agi.context.DirectoryTreeContextProviderUI;
 import uno.anahata.asi.swing.agi.message.part.tool.param.AgiClassSourceParameterRenderer;
 import uno.anahata.asi.swing.agi.message.part.tool.param.FullTextFileCreateRenderer;
 import uno.anahata.asi.swing.agi.message.part.tool.param.ParameterRendererFactory;
@@ -85,6 +87,9 @@ import uno.anahata.asi.yam.tools.Radio;
 public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
 
     static {
+        // Context Provider UIs
+        ContextProviderUiRegistry.getInstance().register(DirectoryTreeContextProvider.class, new DirectoryTreeContextProviderUI());
+
         //Legengary Radio toolkit
         ToolkitUiRegistry.getInstance().register(Radio.class, new RadioUI());
 

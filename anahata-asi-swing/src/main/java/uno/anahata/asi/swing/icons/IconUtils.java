@@ -326,7 +326,7 @@ public class IconUtils {
             case IMAGE ->
                 new ImageModalityIcon(size);
             case AUDIO ->
-                new SpeakerIcon(size);
+                new AudioModalityIcon(size);
             case VIDEO ->
                 new VideoModalityIcon(size);
         };

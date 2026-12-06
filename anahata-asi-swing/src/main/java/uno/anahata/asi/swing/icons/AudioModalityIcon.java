@@ -19,14 +19,14 @@ import java.awt.geom.GeneralPath;
  * 
  * @author anahata
  */
-public class SpeakerIcon extends AbstractAnahataIcon {
+public class AudioModalityIcon extends AbstractAnahataIcon {
 
     /**
      * Constructs a new SpeakerIcon with the specified square dimensions.
      * 
      * @param size The width and height in pixels.
      */
-    public SpeakerIcon(int size) {
+    public AudioModalityIcon(int size) {
         super(size);
     }
 

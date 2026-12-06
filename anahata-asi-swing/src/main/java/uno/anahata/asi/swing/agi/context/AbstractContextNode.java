@@ -3,6 +3,7 @@
  */
 package uno.anahata.asi.swing.agi.context;
 
+import java.beans.PropertyChangeEvent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -12,15 +13,16 @@ import java.util.stream.Collectors;
 import javax.swing.Icon;
 import javax.swing.tree.TreePath;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.agi.context.ContextProvider;
+import uno.anahata.asi.agi.event.PropertyChangeSource;
 import uno.anahata.asi.agi.tool.spi.AbstractTool;
 import uno.anahata.asi.agi.tool.spi.AbstractToolkit;
 import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.agi.SwingAgiConfig;
 import uno.anahata.asi.swing.icons.IconProvider;
+import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
 
 /**
  * The base class for all nodes in the hierarchical context tree.
@@ -39,7 +41,6 @@ import uno.anahata.asi.swing.icons.IconProvider;
  * @param <T> The type of the underlying domain object wrapped by this node.
  */
 @Getter
-@RequiredArgsConstructor
 public abstract class AbstractContextNode<T> {
 
     /**
@@ -51,6 +52,48 @@ public abstract class AbstractContextNode<T> {
      * The underlying domain object.
      */
     protected final T userObject;
+
+    /**
+     * Constructs a new AbstractContextNode and automatically binds to domain object events if applicable.
+     *
+     * @param agiPanel The parent agi panel.
+     * @param userObject The underlying domain object.
+     */
+    public AbstractContextNode(AgiPanel agiPanel, T userObject) {
+        this.agiPanel = agiPanel;
+        this.userObject = userObject;
+        bindToUserObjectEvents();
+    }
+
+    /**
+     * Automatically binds an EDT-safe property change listener to the wrapped domain object
+     * if it implements {@link PropertyChangeSource}.
+     */
+    public void bindToUserObjectEvents() {
+        if (userObject instanceof PropertyChangeSource pcs) {
+            new EdtPropertyChangeListener(agiPanel, pcs, null, this::onUserObjectPropertyChange);
+        }
+    }
+
+    /**
+     * Reacts to property changes fired on the wrapped domain object.
+     * <p>
+     * Default implementation refreshes the child structure if {@code "childrenProviders"}
+     * changed, updates local status and token counts, and bubbles totals up through ancestors.
+     * </p>
+     *
+     * @param evt The property change event from the domain object.
+     */
+    protected void onUserObjectPropertyChange(PropertyChangeEvent evt) {
+        if ("childrenProviders".equals(evt.getPropertyName())) {
+            refresh();
+            ContextTreeTableModel model = (ContextTreeTableModel) agiPanel.getContextPanel().getTreeTable().getTreeTableModel();
+            model.refreshBranch(this);
+        }
+        updateStatus();
+        bubbleUpTotals();
+        agiPanel.getContextPanel().getTreeTable().repaint();
+    }
 
     /**
      * The parent node in the context tree hierarchy.
