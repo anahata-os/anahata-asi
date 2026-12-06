@@ -44,7 +44,7 @@ public class CodeRefiner extends AnahataToolkit {
                 + "\n"
                 + "CodeRefiner: Maintenance toolkit for Java source files.\n"
                 + "- **addImports**: Structurally adds new imports to the file.\n"
-                + "- **optimizeImports**: Removes unused imports and converts FQNs to simple names where possible.\n"
+                + "- **optimizeImports**: Removes unused imports and adds missing imports where unambiguous.\n"
                 + "- **reformat**: Applies IDE formatting rules to the file (requires the file to be open in the editor).");
     }
 
@@ -99,7 +99,7 @@ public class CodeRefiner extends AnahataToolkit {
      * @return a success message
      * @throws Exception if optimization fails
      */
-    @AgiTool("Optimizes imports (converts FQNs to simple names, removes unused and adds missing if not ambiguous).")
+    @AgiTool("Optimizes imports by removing unused imports and automatically adding missing imports where unambiguous.")
     public String optimizeImports(
             @AgiToolParam(value = "The absolute path of the Java file.", rendererId = "path") String filePath,
             @AgiToolParam(value = "Whether to remove unused imports.", required = false) Boolean removeUnused,

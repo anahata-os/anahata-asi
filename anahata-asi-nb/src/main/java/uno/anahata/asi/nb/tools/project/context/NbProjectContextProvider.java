@@ -3,7 +3,6 @@ package uno.anahata.asi.nb.tools.project.context;
 
 import java.io.File;
 import java.nio.file.Path;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectManager;
