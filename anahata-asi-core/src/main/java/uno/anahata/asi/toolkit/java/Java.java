@@ -1656,6 +1656,8 @@ public class Java extends AnahataToolkit {
             totalBytecodeBytes += agiClass.getTotalBytecodeSize();
         }
 
+        propertyChangeSupport.firePropertyChange("childrenProviders", null, getChildrenProviders());
+
         if (extraClassPath != null && !extraClassPath.isBlank()) {
             getOrCreateAgiClassLoader().addExtraClassPath(extraClassPath);
         }
@@ -1781,6 +1783,7 @@ public class Java extends AnahataToolkit {
 
         log("Removed " + removed.size() + " classes. Resetting AgiClassLoader to unload purged classes from JVM metaspace.");
         resetAgiClassLoader();
+        propertyChangeSupport.firePropertyChange("childrenProviders", null, getChildrenProviders());
 
         return "Removed " + removed.size() + " classes: " + removed + ". Remaining active classes: " + agiCompiledClasses.keySet();
     }
@@ -1796,6 +1799,7 @@ public class Java extends AnahataToolkit {
         agiCompiledClasses.clear();
         log("Cleared all " + count + " compiled classes. Resetting AgiClassLoader.");
         resetAgiClassLoader();
+        propertyChangeSupport.firePropertyChange("childrenProviders", null, getChildrenProviders());
         return "Cleared all " + count + " in-memory compiled classes from active AGI registry.";
     }
 }

@@ -5,23 +5,19 @@ package uno.anahata.asi.agi.resource;
 
 import java.io.IOException;
 import java.nio.file.FileSystems;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.Getter;
 import lombok.NonNull;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.context.BasicContextProvider;
 import uno.anahata.asi.agi.context.ContextProvider;
@@ -45,7 +41,6 @@ import uno.anahata.asi.internal.TimeUtils;
  */
 @Slf4j
 @Getter
-@Setter
 public class DirectoryTreeContextProvider extends BasicContextProvider {
 
     /** Default directories to ignore during tree traversal to prevent noise and runaway memory consumption. */
@@ -62,6 +57,32 @@ public class DirectoryTreeContextProvider extends BasicContextProvider {
 
     /** An optional glob pattern filter for files (e.g. "*.pdf", "*.{java,xml}"). Null means all files. */
     private String globFilter;
+
+    /**
+     * Sets the maximum directory recursion depth and fires a {@code "maxDepth"} property change event.
+     *
+     * @param maxDepth The maximum recursion depth (must be greater than 0, defaults to 6).
+     */
+    public void setMaxDepth(int maxDepth) {
+        int old = this.maxDepth;
+        this.maxDepth = maxDepth > 0 ? maxDepth : 6;
+        if (old != this.maxDepth) {
+            propertyChangeSupport.firePropertyChange("maxDepth", old, this.maxDepth);
+        }
+    }
+
+    /**
+     * Sets the file glob filter and fires a {@code "globFilter"} property change event.
+     *
+     * @param globFilter An optional glob filter pattern string (e.g. {@code "*.pdf"}), or null to match all files.
+     */
+    public void setGlobFilter(String globFilter) {
+        String old = this.globFilter;
+        this.globFilter = (globFilter != null && !globFilter.isBlank()) ? globFilter.trim() : null;
+        if (!Objects.equals(old, this.globFilter)) {
+            propertyChangeSupport.firePropertyChange("globFilter", old, this.globFilter);
+        }
+    }
 
     /** Prompt zone preference. Defaults to AUTO so stable directories promote to Zone 1. */
     private PromptZonePreference promptZonePreference = PromptZonePreference.AUTO;
