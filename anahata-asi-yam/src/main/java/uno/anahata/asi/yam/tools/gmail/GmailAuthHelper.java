@@ -60,6 +60,16 @@ public class GmailAuthHelper {
     public static final String GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 
     /**
+     * Space-delimited OAuth scope required for creating drafts and sending emails.
+     */
+    public static final String GMAIL_COMPOSE_SCOPE = "https://www.googleapis.com/auth/gmail.compose";
+
+    /**
+     * Combined OAuth scopes requested during authorization.
+     */
+    public static final String GMAIL_SCOPES = GMAIL_READONLY_SCOPE + " " + GMAIL_COMPOSE_SCOPE;
+
+    /**
      * Default official Anahata ASI Desktop Google Cloud OAuth 2.0 Client ID.
      */
     public static final String DEFAULT_CLIENT_ID = new String(
@@ -89,12 +99,47 @@ public class GmailAuthHelper {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /**
-     * Shared HTTP client configured with a 20-second timeout for OAuth operations.
+     * Cached HTTP client configured with a 20-second timeout for OAuth operations.
      */
-    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_2)
-            .connectTimeout(Duration.ofSeconds(20))
-            .build();
+    private static HttpClient httpClient;
+
+    /**
+     * Obtains or lazily initializes the static HTTP client for OAuth operations.
+     *
+     * @return The active {@link HttpClient}.
+     */
+    private static synchronized HttpClient getHttpClient() {
+        if (httpClient == null) {
+            httpClient = HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_2)
+                    .connectTimeout(Duration.ofSeconds(20))
+                    .build();
+        }
+        return httpClient;
+    }
+
+    /**
+     * Sends an OAuth HTTP request, automatically recreating the HTTP client if its selector manager was closed.
+     *
+     * @param request The HTTP request to send.
+     * @return The HTTP response.
+     * @throws IOException If transmission fails.
+     * @throws InterruptedException If interrupted.
+     */
+    private static HttpResponse<String> sendWithRetry(HttpRequest request) throws IOException, InterruptedException {
+        try {
+            return getHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (IOException e) {
+            if (e.getMessage() != null && e.getMessage().contains("selector manager closed")) {
+                log.warn("OAuth HttpClient selector closed. Recreating HTTP client and retrying...");
+                synchronized (GmailAuthHelper.class) {
+                    httpClient = null;
+                }
+                return getHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+            }
+            throw e;
+        }
+    }
 
     /**
      * Cached in-memory bearer access token.
@@ -145,7 +190,7 @@ public class GmailAuthHelper {
                 .build();
 
         try {
-            HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = sendWithRetry(request);
             if (response.statusCode() != 200) {
                 log.error("Failed to refresh Gmail token: HTTP {} - {}", response.statusCode(), response.body());
                 throw new IOException("Failed to refresh Gmail access token: HTTP " + response.statusCode() + " - " + response.body());
@@ -242,7 +287,7 @@ public class GmailAuthHelper {
                     + "?client_id=" + URLEncoder.encode(effectiveClientId, StandardCharsets.UTF_8)
                     + "&redirect_uri=" + URLEncoder.encode(redirectUri, StandardCharsets.UTF_8)
                     + "&response_type=code"
-                    + "&scope=" + URLEncoder.encode(GMAIL_READONLY_SCOPE, StandardCharsets.UTF_8)
+                    + "&scope=" + URLEncoder.encode(GMAIL_SCOPES, StandardCharsets.UTF_8)
                     + "&access_type=offline"
                     + "&prompt=consent";
 
@@ -268,7 +313,7 @@ public class GmailAuthHelper {
                     .POST(HttpRequest.BodyPublishers.ofString(formBody))
                     .build();
 
-            HttpResponse<String> tokenResponse = HTTP_CLIENT.send(tokenRequest, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> tokenResponse = sendWithRetry(tokenRequest);
             if (tokenResponse.statusCode() != 200) {
                 log.error("Token exchange failed: HTTP {} - {}", tokenResponse.statusCode(), tokenResponse.body());
                 throw new AgiToolException("Token exchange failed: HTTP " + tokenResponse.statusCode() + " - " + tokenResponse.body());
@@ -318,7 +363,7 @@ public class GmailAuthHelper {
                     .GET()
                     .build();
 
-            HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = sendWithRetry(request);
             if (response.statusCode() == 200) {
                 JsonNode profile = MAPPER.readTree(response.body());
                 return profile.path("emailAddress").asText(null);

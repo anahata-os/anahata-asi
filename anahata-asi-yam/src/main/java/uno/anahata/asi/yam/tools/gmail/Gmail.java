@@ -5,6 +5,7 @@ package uno.anahata.asi.yam.tools.gmail;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -59,12 +60,10 @@ public class Gmail extends AnahataToolkit {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /**
-     * Shared HTTP client configured with a 30-second timeout and HTTP/2 support.
+     * Instance HTTP client configured with a 30-second timeout and HTTP/2 support.
+     * Marked transient so it is excluded from Kryo session serialization.
      */
-    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_2)
-            .connectTimeout(Duration.ofSeconds(30))
-            .build();
+    private transient HttpClient httpClient;
 
     /**
      * The last search query executed during this session.
@@ -80,6 +79,62 @@ public class Gmail extends AnahataToolkit {
      * Default constructor for the Gmail toolkit.
      */
     public Gmail() {
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Clears the transient HTTP client reference so it is cleanly re-initialized
+     * after session deserialization.
+     * </p>
+     */
+    @Override
+    public void rebind() {
+        super.rebind();
+        synchronized (this) {
+            this.httpClient = null;
+        }
+    }
+
+    /**
+     * Obtains or lazily initializes the instance HTTP client.
+     *
+     * @return The active {@link HttpClient}.
+     */
+    private synchronized HttpClient getHttpClient() {
+        if (httpClient == null) {
+            httpClient = HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_2)
+                    .connectTimeout(Duration.ofSeconds(30))
+                    .build();
+        }
+        return httpClient;
+    }
+
+    /**
+     * Sends an HTTP request, automatically recovering and recreating the HTTP client
+     * if the underlying selector manager was closed.
+     *
+     * @param <T> The response body type.
+     * @param request The HTTP request to send.
+     * @param responseBodyHandler The response body handler.
+     * @return The HTTP response.
+     * @throws IOException If network transmission fails.
+     * @throws InterruptedException If the operation is interrupted.
+     */
+    private <T> HttpResponse<T> sendWithRetry(HttpRequest request, HttpResponse.BodyHandler<T> responseBodyHandler) throws IOException, InterruptedException {
+        try {
+            return getHttpClient().send(request, responseBodyHandler);
+        } catch (IOException e) {
+            if (e.getMessage() != null && e.getMessage().contains("selector manager closed")) {
+                log.warn("Gmail HttpClient selector manager closed. Recreating instance HTTP client and retrying request...");
+                synchronized (this) {
+                    this.httpClient = null;
+                }
+                return getHttpClient().send(request, responseBodyHandler);
+            }
+            throw e;
+        }
     }
 
     /**
@@ -121,7 +176,7 @@ public class Gmail extends AnahataToolkit {
                     .GET()
                     .build();
 
-            HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = sendWithRetry(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 200) {
                 JsonNode profile = MAPPER.readTree(response.body());
                 String email = profile.path("emailAddress").asText(credentials.emailAddress());
@@ -289,7 +344,7 @@ public class Gmail extends AnahataToolkit {
                 .GET()
                 .build();
 
-        HttpResponse<String> listRes = HTTP_CLIENT.send(listReq, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> listRes = sendWithRetry(listReq, HttpResponse.BodyHandlers.ofString());
         if (listRes.statusCode() != 200) {
             throw new AgiToolException("Gmail search failed: HTTP " + listRes.statusCode() + " - " + listRes.body());
         }
@@ -316,7 +371,7 @@ public class Gmail extends AnahataToolkit {
                         .GET()
                         .build();
 
-                HttpResponse<String> metaRes = HTTP_CLIENT.send(metaReq, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<String> metaRes = sendWithRetry(metaReq, HttpResponse.BodyHandlers.ofString());
                 if (metaRes.statusCode() == 200) {
                     JsonNode msgJson = MAPPER.readTree(metaRes.body());
                     JsonNode headers = msgJson.path("payload").path("headers");
@@ -379,7 +434,7 @@ public class Gmail extends AnahataToolkit {
                 .GET()
                 .build();
 
-        HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = sendWithRetry(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
             throw new AgiToolException("Failed to get email details: HTTP " + response.statusCode() + " - " + response.body());
         }
@@ -504,7 +559,7 @@ public class Gmail extends AnahataToolkit {
                 .GET()
                 .build();
 
-        HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = sendWithRetry(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
             throw new AgiToolException("Failed to retrieve thread: HTTP " + response.statusCode() + " - " + response.body());
         }
@@ -657,7 +712,7 @@ public class Gmail extends AnahataToolkit {
                     .GET()
                     .build();
 
-            HttpResponse<String> listRes = HTTP_CLIENT.send(listReq, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> listRes = sendWithRetry(listReq, HttpResponse.BodyHandlers.ofString());
             if (listRes.statusCode() != 200) {
                 throw new AgiToolException("Failed to list messages: HTTP " + listRes.statusCode() + " - " + listRes.body());
             }
@@ -694,7 +749,7 @@ public class Gmail extends AnahataToolkit {
                 // 1. Fetch raw RFC 822 for EML preservation
                 String rawUrl = GMAIL_BASE_URL + "/messages/" + msgId + "?format=raw";
                 HttpRequest rawReq = HttpRequest.newBuilder().uri(URI.create(rawUrl)).header("Authorization", "Bearer " + accessToken).GET().build();
-                HttpResponse<String> rawRes = HTTP_CLIENT.send(rawReq, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<String> rawRes = sendWithRetry(rawReq, HttpResponse.BodyHandlers.ofString());
 
                 if (rawRes.statusCode() == 200) {
                     JsonNode rawJson = MAPPER.readTree(rawRes.body());
@@ -783,6 +838,211 @@ public class Gmail extends AnahataToolkit {
     }
 
     /**
+     * Creates a new email draft in Gmail.
+     * <p>
+     * Can optionally be linked to an existing conversation thread by providing its thread ID.
+     * </p>
+     *
+     * @param to The recipient email address(es), comma-separated.
+     * @param subject The email subject line.
+     * @param body The plain text body content of the email.
+     * @param cc Optional CC recipient email address(es).
+     * @param bcc Optional BCC recipient email address(es).
+     * @param threadId Optional Gmail thread ID to attach this draft as a reply in an existing conversation thread.
+     * @return Confirmation message with the created draft ID.
+     * @throws Exception If creating the draft fails.
+     */
+    @AgiTool(value = "Creates a new email draft in Gmail. Can optionally be attached to an existing thread as a reply.", permission = ToolPermission.APPROVE_ALWAYS)
+    public String createDraft(
+            @AgiToolParam("The recipient email address(es), comma-separated.") String to,
+            @AgiToolParam("The email subject line.") String subject,
+            @AgiToolParam("The plain text body content of the email.") String body,
+            @AgiToolParam(value = "Optional CC recipient email address(es).", required = false) String cc,
+            @AgiToolParam(value = "Optional BCC recipient email address(es).", required = false) String bcc,
+            @AgiToolParam(value = "Optional Gmail thread ID to attach this draft as a reply in an existing conversation thread.", required = false) String threadId) throws Exception {
+        if (to == null || to.isBlank()) {
+            throw new AgiToolException("Recipient 'to' address cannot be empty.");
+        }
+
+        GmailCredentials credentials = GmailCredentials.load();
+        String accessToken = GmailAuthHelper.getValidAccessToken(credentials);
+
+        String rawMime = createMimeMessage(credentials.emailAddress(), to, cc, bcc, subject, body);
+
+        ObjectNode root = MAPPER.createObjectNode();
+        ObjectNode messageNode = MAPPER.createObjectNode();
+        messageNode.put("raw", rawMime);
+        if (threadId != null && !threadId.isBlank()) {
+            messageNode.put("threadId", threadId.trim());
+        }
+        root.set("message", messageNode);
+
+        String jsonPayload = MAPPER.writeValueAsString(root);
+        String url = GMAIL_BASE_URL + "/drafts";
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("Authorization", "Bearer " + accessToken)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                .build();
+
+        log("Creating email draft to: " + to + " (Subject: \"" + subject + "\")...");
+        HttpResponse<String> response = sendWithRetry(request, HttpResponse.BodyHandlers.ofString());
+
+        if (response.statusCode() != 200) {
+            throw new AgiToolException("Failed to create draft: HTTP " + response.statusCode() + " - " + response.body());
+        }
+
+        JsonNode responseJson = MAPPER.readTree(response.body());
+        String draftId = responseJson.path("id").asText();
+        String createdThreadId = responseJson.path("message").path("threadId").asText(threadId);
+
+        log("Draft created successfully with ID: " + draftId + " (Thread ID: " + createdThreadId + ")");
+        return "Email draft created successfully!\n- **Draft ID**: `" + draftId + "`\n- **Thread ID**: `" + createdThreadId + "`\n- **To**: " + to + "\n- **Subject**: " + subject;
+    }
+
+    /**
+     * Sends an email directly via the Gmail API.
+     * <p>
+     * Can optionally be sent as a reply within an existing conversation thread by providing its thread ID.
+     * </p>
+     *
+     * @param to The recipient email address(es), comma-separated.
+     * @param subject The email subject line.
+     * @param body The plain text body content of the email.
+     * @param cc Optional CC recipient email address(es).
+     * @param bcc Optional BCC recipient email address(es).
+     * @param threadId Optional Gmail thread ID to send this message as a reply in an existing conversation thread.
+     * @return Confirmation message with the sent message ID and thread ID.
+     * @throws Exception If sending fails.
+     */
+    @AgiTool(value = "Sends an email directly via the Gmail API.", permission = ToolPermission.PROMPT)
+    public String sendEmail(
+            @AgiToolParam("The recipient email address(es), comma-separated.") String to,
+            @AgiToolParam("The email subject line.") String subject,
+            @AgiToolParam("The plain text body content of the email.") String body,
+            @AgiToolParam(value = "Optional CC recipient email address(es).", required = false) String cc,
+            @AgiToolParam(value = "Optional BCC recipient email address(es).", required = false) String bcc,
+            @AgiToolParam(value = "Optional Gmail thread ID to send this message as a reply in an existing conversation thread.", required = false) String threadId) throws Exception {
+        if (to == null || to.isBlank()) {
+            throw new AgiToolException("Recipient 'to' address cannot be empty.");
+        }
+
+        GmailCredentials credentials = GmailCredentials.load();
+        String accessToken = GmailAuthHelper.getValidAccessToken(credentials);
+
+        String rawMime = createMimeMessage(credentials.emailAddress(), to, cc, bcc, subject, body);
+
+        ObjectNode messageNode = MAPPER.createObjectNode();
+        messageNode.put("raw", rawMime);
+        if (threadId != null && !threadId.isBlank()) {
+            messageNode.put("threadId", threadId.trim());
+        }
+
+        String jsonPayload = MAPPER.writeValueAsString(messageNode);
+        String url = GMAIL_BASE_URL + "/messages/send";
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("Authorization", "Bearer " + accessToken)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                .build();
+
+        log("Sending email to: " + to + " (Subject: \"" + subject + "\")...");
+        HttpResponse<String> response = sendWithRetry(request, HttpResponse.BodyHandlers.ofString());
+
+        if (response.statusCode() != 200) {
+            throw new AgiToolException("Failed to send email: HTTP " + response.statusCode() + " - " + response.body());
+        }
+
+        JsonNode responseJson = MAPPER.readTree(response.body());
+        String messageId = responseJson.path("id").asText();
+        String sentThreadId = responseJson.path("threadId").asText(threadId);
+
+        log("Email sent successfully with message ID: " + messageId + " (Thread ID: " + sentThreadId + ")");
+        return "Email sent successfully!\n- **Message ID**: `" + messageId + "`\n- **Thread ID**: `" + sentThreadId + "`\n- **To**: " + to + "\n- **Subject**: " + subject;
+    }
+
+    /**
+     * Sends an existing Gmail draft by its draft ID.
+     *
+     * @param draftId The unique ID of the draft to send.
+     * @return Confirmation message with the sent message ID.
+     * @throws Exception If sending the draft fails.
+     */
+    @AgiTool(value = "Sends an existing Gmail draft by its draft ID.", permission = ToolPermission.PROMPT)
+    public String sendDraft(
+            @AgiToolParam("The unique ID of the draft to send.") String draftId) throws Exception {
+        if (draftId == null || draftId.isBlank()) {
+            throw new AgiToolException("Draft ID cannot be empty.");
+        }
+
+        GmailCredentials credentials = GmailCredentials.load();
+        String accessToken = GmailAuthHelper.getValidAccessToken(credentials);
+
+        ObjectNode root = MAPPER.createObjectNode();
+        root.put("id", draftId.trim());
+
+        String jsonPayload = MAPPER.writeValueAsString(root);
+        String url = GMAIL_BASE_URL + "/drafts/send";
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("Authorization", "Bearer " + accessToken)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                .build();
+
+        log("Sending draft ID: " + draftId + "...");
+        HttpResponse<String> response = sendWithRetry(request, HttpResponse.BodyHandlers.ofString());
+
+        if (response.statusCode() != 200) {
+            throw new AgiToolException("Failed to send draft: HTTP " + response.statusCode() + " - " + response.body());
+        }
+
+        JsonNode responseJson = MAPPER.readTree(response.body());
+        String messageId = responseJson.path("id").asText();
+        String sentThreadId = responseJson.path("threadId").asText("");
+
+        log("Draft sent successfully as message ID: " + messageId);
+        return "Draft sent successfully!\n- **Message ID**: `" + messageId + "`\n- **Thread ID**: `" + sentThreadId + "`";
+    }
+
+    /**
+     * Constructs a standard RFC 2822 MIME message and encodes it as base64url without padding.
+     *
+     * @param from The sender email address.
+     * @param to The recipient email address(es).
+     * @param cc Optional CC recipient email address(es).
+     * @param bcc Optional BCC recipient email address(es).
+     * @param subject The email subject line.
+     * @param body The email plain text body.
+     * @return The base64url-encoded RFC 2822 string.
+     */
+    private static String createMimeMessage(String from, String to, String cc, String bcc, String subject, String body) {
+        StringBuilder sb = new StringBuilder();
+        if (from != null && !from.isBlank()) {
+            sb.append("From: ").append(from.trim()).append("\r\n");
+        }
+        sb.append("To: ").append(to.trim()).append("\r\n");
+        if (cc != null && !cc.isBlank()) {
+            sb.append("Cc: ").append(cc.trim()).append("\r\n");
+        }
+        if (bcc != null && !bcc.isBlank()) {
+            sb.append("Bcc: ").append(bcc.trim()).append("\r\n");
+        }
+        sb.append("Subject: ").append(subject != null ? subject : "").append("\r\n");
+        sb.append("Content-Type: text/plain; charset=UTF-8\r\n");
+        sb.append("MIME-Version: 1.0\r\n\r\n");
+        if (body != null) {
+            sb.append(body);
+        }
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(sb.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
      * Downloads an individual attachment binary from Gmail and writes it to disk.
      *
      * @param accessToken The OAuth2 access token.
@@ -799,7 +1059,7 @@ public class Gmail extends AnahataToolkit {
                 .GET()
                 .build();
 
-        HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = sendWithRetry(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() == 200) {
             JsonNode json = MAPPER.readTree(response.body());
             String data = json.path("data").asText("").replaceAll("\\s+", "");
