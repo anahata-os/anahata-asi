@@ -1578,13 +1578,53 @@ public class NbVCS extends AbstractVCS {
                         ? active.getTrackedBranch().getName()
                         : null;
 
-                sb.append("## Live Version Control: Git [Branch: `").append(activeBranch).append("`");
+                int aheadCount = 0;
+                int behindCount = 0;
+                if (active != null && active.getTrackedBranch() != null && tracking != null) {
+                    try {
+                        SearchCriteria aheadCrit = new SearchCriteria();
+                        aheadCrit.setRevisionFrom(tracking);
+                        aheadCrit.setRevisionTo(active.getName());
+                        GitRevisionInfo[] ahead = client.log(aheadCrit, false, monitor);
+                        aheadCount = (ahead != null) ? ahead.length : 0;
+
+                        SearchCriteria behindCrit = new SearchCriteria();
+                        behindCrit.setRevisionFrom(active.getName());
+                        behindCrit.setRevisionTo(tracking);
+                        GitRevisionInfo[] behind = client.log(behindCrit, false, monitor);
+                        behindCount = (behind != null) ? behind.length : 0;
+                    } catch (Exception ex) {
+                        log.debug("Could not calculate ahead/behind commit counts: {}", ex.getMessage());
+                    }
+                }
+
+                sb.append("## Live Version Control: Git [Branch: `").append(activeBranch);
+                if (aheadCount > 0) {
+                    sb.append(" ↑").append(aheadCount);
+                }
+                if (behindCount > 0) {
+                    sb.append(" ↓").append(behindCount);
+                }
+                sb.append("`");
                 if (tracking != null) {
                     sb.append(" (tracks `").append(tracking).append("`)");
                 }
                 sb.append("]\n");
                 sb.append("> [!NOTE]\n");
                 sb.append("> This is the live repository status generated JIT for this turn. Do not call `VCS.gitStatus` to re-query.\n\n");
+                if (aheadCount > 0 || behindCount > 0) {
+                    sb.append("  - **Sync Status**: ");
+                    if (aheadCount > 0) {
+                        sb.append(aheadCount).append(" commit(s) ahead of upstream (to push: ↑").append(aheadCount).append(")");
+                    }
+                    if (behindCount > 0) {
+                        if (aheadCount > 0) {
+                            sb.append(", ");
+                        }
+                        sb.append(behindCount).append(" commit(s) behind upstream (to pull: ↓").append(behindCount).append(")");
+                    }
+                    sb.append("\n");
+                }
 
                 Map<String, GitRemoteConfig> remotes = client.getRemotes(monitor);
                 if (!remotes.isEmpty()) {

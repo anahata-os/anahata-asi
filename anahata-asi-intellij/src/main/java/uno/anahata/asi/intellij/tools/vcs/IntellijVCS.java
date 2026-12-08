@@ -599,25 +599,10 @@ public class IntellijVCS extends AbstractVCS {
                         ? repo.getBranchTrackInfo(repo.getCurrentBranch().getName()).getRemoteBranch().getNameForLocalOperations()
                         : null;
 
-                sb.append("## Live Version Control: Git [Branch: `").append(currentBranch != null ? currentBranch : "HEAD").append("`");
-                if (trackedBranch != null) {
-                    sb.append(" (tracks `").append(trackedBranch).append("`)");
-                }
-                sb.append("]\n");
-                sb.append("> [!NOTE]\n");
-                sb.append("> This is the live repository status generated JIT for this turn. Do not call `VCS.gitStatus` to re-query.\n\n");
-
-                Collection<GitRemote> remotes = repo.getRemotes();
-                if (!remotes.isEmpty()) {
-                    sb.append("  - **Remotes**:\n");
-                    for (GitRemote r : remotes) {
-                        String url = r.getUrls().isEmpty() ? "-" : r.getUrls().get(0);
-                        sb.append("    * `").append(r.getName()).append("`: ").append(url).append("\n");
-                    }
-                }
-
+                int aheadCount = 0;
+                int behindCount = 0;
                 GitLineHandler handler = new GitLineHandler(project, repo.getRoot(), GitCommand.STATUS);
-                handler.addParameters("--porcelain=v1");
+                handler.addParameters("--porcelain=v1", "--branch");
                 GitCommandResult statusRes = Git.getInstance().runCommand(handler);
                 List<String> statusLines = statusRes.getOutput();
                 int modifiedCount = 0;
@@ -626,11 +611,77 @@ public class IntellijVCS extends AbstractVCS {
                 table.append("  | :--- | :--- |\n");
 
                 for (String line : statusLines) {
-                    if (line.length() >= 3) {
+                    if (line.startsWith("## ")) {
+                        int aheadIdx = line.indexOf("ahead ");
+                        if (aheadIdx != -1) {
+                            int start = aheadIdx + 6;
+                            int end = start;
+                            while (end < line.length() && Character.isDigit(line.charAt(end))) {
+                                end++;
+                            }
+                            if (end > start) {
+                                try {
+                                    aheadCount = Integer.parseInt(line.substring(start, end));
+                                } catch (NumberFormatException ignored) {
+                                }
+                            }
+                        }
+                        int behindIdx = line.indexOf("behind ");
+                        if (behindIdx != -1) {
+                            int start = behindIdx + 7;
+                            int end = start;
+                            while (end < line.length() && Character.isDigit(line.charAt(end))) {
+                                end++;
+                            }
+                            if (end > start) {
+                                try {
+                                    behindCount = Integer.parseInt(line.substring(start, end));
+                                } catch (NumberFormatException ignored) {
+                                }
+                            }
+                        }
+                    } else if (line.length() >= 3) {
                         String code = line.substring(0, 2);
                         String f = line.substring(3).trim();
                         table.append("  | `").append(code).append("` | `").append(f).append("` |\n");
                         modifiedCount++;
+                    }
+                }
+
+                sb.append("## Live Version Control: Git [Branch: `").append(currentBranch != null ? currentBranch : "HEAD");
+                if (aheadCount > 0) {
+                    sb.append(" ↑").append(aheadCount);
+                }
+                if (behindCount > 0) {
+                    sb.append(" ↓").append(behindCount);
+                }
+                sb.append("`");
+                if (trackedBranch != null) {
+                    sb.append(" (tracks `").append(trackedBranch).append("`)");
+                }
+                sb.append("]\n");
+                sb.append("> [!NOTE]\n");
+                sb.append("> This is the live repository status generated JIT for this turn. Do not call `VCS.gitStatus` to re-query.\n\n");
+                if (aheadCount > 0 || behindCount > 0) {
+                    sb.append("  - **Sync Status**: ");
+                    if (aheadCount > 0) {
+                        sb.append(aheadCount).append(" commit(s) ahead of upstream (to push: ↑").append(aheadCount).append(")");
+                    }
+                    if (behindCount > 0) {
+                        if (aheadCount > 0) {
+                            sb.append(", ");
+                        }
+                        sb.append(behindCount).append(" commit(s) behind upstream (to pull: ↓").append(behindCount).append(")");
+                    }
+                    sb.append("\n");
+                }
+
+                Collection<GitRemote> remotes = repo.getRemotes();
+                if (!remotes.isEmpty()) {
+                    sb.append("  - **Remotes**:\n");
+                    for (GitRemote r : remotes) {
+                        String url = r.getUrls().isEmpty() ? "-" : r.getUrls().get(0);
+                        sb.append("    * `").append(r.getName()).append("`: ").append(url).append("\n");
                     }
                 }
 
