@@ -18,6 +18,7 @@ import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.tool.AgiToolException;
 import uno.anahata.asi.agi.tool.AnahataToolkit;
+import uno.anahata.asi.agi.resource.RefreshPolicy;
 import uno.anahata.asi.agi.resource.Resource;
 import uno.anahata.asi.agi.resource.ResourceManager;
 import uno.anahata.asi.agi.resource.DirectoryTreeContextProvider;
@@ -104,13 +105,19 @@ public class Resources extends AnahataToolkit {
      *
      * @param uriStrings The URIs to load.
      * @param initialSettings Optional initial viewport configuration.
+     * @param refreshPolicy Optional refresh policy (LIVE or SNAPSHOT). Defaults to LIVE.
+     * @param mediaResolution Optional media resolution override for visual media resources.
+     * @param mediaProcessingMode Optional video processing mode for video resources.
      * @return The list of unique resource identifiers.
      * @throws Exception if loading fails.
      */
     @AgiTool(value = "Loads multiple resources into the context by their URIs.", permission = ToolPermission.APPROVE_ALWAYS)
     public List<String> loadResources(
             @AgiToolParam(value = "The full URIs of the resources.", rendererId = "uri") List<String> uriStrings,
-            @AgiToolParam(value = "Initial viewport settings for text resources. If not provided, it uses the system default viewport (0-128K chars, 1024 chars col width incluedLines=true)", required = false) TextViewportSettings initialSettings) throws Exception {
+            @AgiToolParam(value = "Initial viewport settings for text resources. If not provided, it uses the system default viewport (0-128K chars, 1024 chars col width incluedLines=true)", required = false) TextViewportSettings initialSettings,
+            @AgiToolParam(value = "Optional refresh policy for loaded resources (LIVE or SNAPSHOT). If not provided, defaults to LIVE.", required = false) RefreshPolicy refreshPolicy,
+            @AgiToolParam(value = "Optional media resolution override for visual media resources (images, PDFs, videos). If not provided, inherits session default.", required = false) MediaResolution mediaResolution,
+            @AgiToolParam(value = "Optional video processing mode for video media resources. If not provided, inherits session default.", required = false) MediaProcessingMode mediaProcessingMode) throws Exception {
 
         List<Resource> toRegister = new ArrayList<>();
         List<String> toSetProvidingToTrue = new ArrayList<>();
@@ -126,6 +133,17 @@ public class Resources extends AnahataToolkit {
                     log("  Updating viewport for already registered resource with given Viewport settings for " + existing.get().getName());
                     tv.getViewport().setSettings(initialSettings.copy());
                 } 
+                if (refreshPolicy != null) {
+                    existing.get().setRefreshPolicy(refreshPolicy);
+                }
+                if (existing.get().getView() instanceof MediaView mv) {
+                    if (mediaResolution != null) {
+                        mv.setMediaResolution(mediaResolution);
+                    }
+                    if (mediaProcessingMode != null) {
+                        mv.setMediaProcessingMode(mediaProcessingMode);
+                    }
+                }
                 if (!existing.get().isProviding()) {
                     log("  Updating providing state to true for already registered resource");
                     toSetProvidingToTrue.add(existing.get().getId());
@@ -143,8 +161,19 @@ public class Resources extends AnahataToolkit {
             }
             log("Created handle " + handle);
             Resource resource = new Resource(handle);
+            if (refreshPolicy != null) {
+                resource.setRefreshPolicy(refreshPolicy);
+            }
             if (initialSettings != null && handle.isTextual()) {
                 resource.setView(new TextView(resource, initialSettings.copy()));
+            }
+            if (resource.getView() instanceof MediaView mv) {
+                if (mediaResolution != null) {
+                    mv.setMediaResolution(mediaResolution);
+                }
+                if (mediaProcessingMode != null) {
+                    mv.setMediaProcessingMode(mediaProcessingMode);
+                }
             }
 
             toRegister.add(resource);
