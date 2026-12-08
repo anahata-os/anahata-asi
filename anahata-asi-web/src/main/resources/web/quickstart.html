@@ -61,8 +61,25 @@
                 <p>This guide will walk you through setting up an ASI Container, registering an AI provider, creating a custom tool, and running your very first agentic loop.</p>
                 <div class="info-box" style="border-left-color: var(--barca-gold); background: rgba(237, 187, 0, 0.08);">
                     <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-robot" style="color: var(--barca-gold);"></i> Building Anahata Toolkits or Context Providers?</h4>
-                    <p style="margin-bottom: 0.5rem;">If you or your AI agent are developing custom toolkits or context providers, load our authoritative, compiler-grade specification directly into your active AGI session as a managed URL resource:</p>
-                    <code style="color: var(--primary-light); background: rgba(0,0,0,0.4); padding: 4px 8px; border-radius: 4px; font-family: monospace; display: inline-block;">Resources.loadResources(["https://asi.anahata.uno/anahata-skills.md"]);</code>
+                    <p style="margin-bottom: 0.8rem;">If you or your AI agent are developing custom toolkits or context providers, load our authoritative, compiler-grade skills specification directly into your active AGI session as a managed URL resource:</p>
+                    
+                    <div style="background: rgba(0,0,0,0.5); border: 1px solid rgba(237, 187, 0, 0.3); padding: 0.75rem 1rem; border-radius: 6px; font-family: monospace; font-size: 0.95rem; color: var(--primary-light); display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+                        <span id="skills-url-text">https://asi.anahata.uno/anahata-skills.md</span>
+                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                            <button onclick="navigator.clipboard.writeText('https://asi.anahata.uno/anahata-skills.md'); this.innerHTML='<i class=\'fas fa-check\'></i> Copied!'; setTimeout(() => this.innerHTML='<i class=\'far fa-copy\'></i> Copy URL', 2000);" style="background: rgba(237, 187, 0, 0.2); border: 1px solid var(--barca-gold); color: var(--barca-gold); padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 0.85rem; display: flex; align-items: center; gap: 0.4rem; font-weight: 600;">
+                                <i class="far fa-copy"></i> Copy URL
+                            </button>
+                            <a href="https://asi.anahata.uno/anahata-skills.md" target="_blank" style="color: var(--text-muted); text-decoration: none; font-size: 0.85rem; display: flex; align-items: center; gap: 0.3rem;"><i class="fas fa-external-link-alt"></i> Open</a>
+                        </div>
+                    </div>
+
+                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0.6rem;">
+                        In the Anahata chat toolbar, click the purple <strong>Add URL Resource</strong> link button and paste the URL:
+                    </p>
+                    <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-top: 0.5rem;">
+                        <img src="assets/add-url-resource-button.png" alt="Add URL Resource Link Button" style="border-radius: 6px; border: 1px solid rgba(255,255,255,0.15); max-height: 52px; object-fit: contain;">
+                        <img src="assets/add-url-resource-dialog.png" alt="Add URL Resource Dialog" style="border-radius: 6px; border: 1px solid rgba(255,255,255,0.15); max-height: 120px; object-fit: contain;">
+                    </div>
                 </div>
                 <div class="info-box">
                     <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-check-circle" style="color: var(--verified-green);"></i> Requirements</h4>
@@ -471,7 +488,6 @@ public class AdvancedEnterpriseToolkit extends AnahataToolkit {
     private String currentAuditId = "INIT-AUDIT";
 
     // Transient fields: Skipped by Kryo, must be recovered manually
-    private transient PropertyChangeSupport propertyChangeSupport;
     private transient MyDatabaseConnection dbConnection;
 
     // --- 1. Deserialization & Lifecycle Recovery ---
@@ -479,8 +495,8 @@ public class AdvancedEnterpriseToolkit extends AnahataToolkit {
     @Override
     public void rebind() {
         super.rebind(); // CRITICAL: Always invoke parent rebind first!
-        log.debug("Early stage: Recreating transient PropertyChangeSupport");
-        this.propertyChangeSupport = new PropertyChangeSupport(this);
+        // Note: super.rebind() already re-instantiates propertyChangeSupport automatically!
+        // Reset only your own custom transient fields here (e.g. this.httpClient = null;):
     }
 
     @Override
