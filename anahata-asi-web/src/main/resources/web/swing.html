@@ -39,7 +39,9 @@
                     <li><a href="#agipanel">AgiPanel</a></li>
                     <li><a href="#orchestration">Host Orchestration</a></li>
                     <li><a href="#toolkit-renderers">Toolkit Dashboards</a></li>
+                    <li><a href="#context-provider-ui">Context Provider Panels</a></li>
                     <li><a href="#param-renderers">Tool Parameters</a></li>
+                    <li><a href="#provider-panels">AI Provider Panels</a></li>
                     <li><a href="#tool-approval">Tool Approval</a></li>
                     <li><a href="#multimodal-audio">Multimodal & Audio</a></li>
                     <li><a href="#input-composition">Input Composition</a></li>
@@ -58,6 +60,12 @@
                 <h1>AgiPanel: The visual host</h1>
                 <p>The <code>AgiPanel</code> is the primary visual container for an individual AGI session. It manages the reactive flow between the chat history, the input compositor, and session observability.</p>
                 
+                <div class="info-box" style="border-left-color: var(--barca-gold); background: rgba(237, 187, 0, 0.08); padding: 1.5rem; border-radius: 8px; margin: 2rem 0; border-left: 4px solid var(--barca-gold);">
+                    <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-robot" style="color: var(--barca-gold);"></i> Building Anahata Toolkits or UI Extensions?</h4>
+                    <p style="margin-bottom: 0.5rem;">If you or your AI agent are developing custom toolkits, context providers, or UI renderers, load our authoritative, compiler-grade specification directly into your active AGI session as a managed URL resource:</p>
+                    <code style="color: var(--primary-light); background: rgba(0,0,0,0.4); padding: 4px 8px; border-radius: 4px; font-family: monospace; display: inline-block;">Resources.loadResources(["https://asi.anahata.uno/anahata-skills.md"]);</code>
+                </div>
+
                 <div class="nb-card" style="border-top-color: var(--barca-gold);">
                     <h5 style="color: var(--white); margin-top: 0;">Unified Workspace Bridge</h5>
                     <p style="font-size: 0.9rem; opacity: 0.8;">The <code>AgiTransferHandler</code> provides deep drag-and-drop integration. Dragging files into any part of the <code>AgiPanel</code> (including the status bar) automatically triggers the V2 Resource registration workflow, ensuring context is always just a drop away.</p>
@@ -122,62 +130,92 @@ AbstractAsiContainerPanel <|-- AsiTableContainerPanel
             </section>
 
             <section id="toolkit-renderers">
-                <h2>Toolkit Dashboards</h2>
-                <p>Create specialized visual panels for your toolkits by implementing the <code>ToolkitRenderer</code> interface. Register renderers in the <code>ToolkitUiRegistry</code> for per-session instantiation.</p>
+                <h2>Toolkit Dashboards (ToolkitUI)</h2>
+                <p>Provide dedicated Swing management consoles for your toolkits when selected in the <b>Context Explorer TreeTable</b>. Implement <code>ToolkitUI&lt;T&gt;</code> and extend <code>AbstractToolkitRenderer&lt;T&gt;</code>. Register your strategy in the <code>ToolkitUiRegistry</code>.</p>
                 
                 <div class="nb-card" style="border-top-color: var(--barca-gold);">
-                    <h5 style="color: var(--white); margin-top: 0;">The Visual Handshake</h5>
-                    <p style="font-size: 0.9rem; opacity: 0.8;">The <code>createToolkitPanel()</code> method is your visual handshake. It connects your Swing component to a live toolkit instance. This is separate from Core <code>rebind()</code>, which handles metabolic recovery after serialization.</p>
+                    <h5 style="color: var(--white); margin-top: 0;">The Decoupled Strategy Pattern</h5>
+                    <p style="font-size: 0.9rem; opacity: 0.8;">The <code>ToolkitUI&lt;T&gt;</code> factory creates a fresh <code>ToolkitRenderer&lt;T&gt;</code> when a toolkit node is selected in the UI. <code>AbstractToolkitRenderer&lt;T&gt;</code> automatically attaches an EDT-safe <code>PropertyChangeListener</code> to the domain toolkit, keeping controls synchronized with zero boilerplate.</p>
                 </div>
 
-                <div class="mermaid-card" onclick="this.classList.toggle('expanded')">
-                    <div class="code-header">Toolkit Rendering SPI</div>
-                    <div class="mermaid">
-classDiagram
-class ToolkitRenderer {
-createToolkitPanel
-}
-class AbstractToolkitRenderer {
-onBind
-propertyChange
-}
-class ToolkitUiRegistry {
-register
-createRenderer
-}
-ToolkitRenderer <|.. AbstractToolkitRenderer
-ToolkitUiRegistry --> ToolkitRenderer
-                    </div>
-                </div>
+                <div class="code-header">Example: Building & Registering a Toolkit UI</div>
+                <pre><code class="language-java">// 1. Extend AbstractToolkitRenderer for automatic EDT property change dispatch
+public class RadioRenderer extends AbstractToolkitRenderer&lt;Radio&gt; {
+    public RadioRenderer(Radio radio) {
+        super(radio);
+        setLayout(new BorderLayout());
+        add(new JLabel("Station: " + radio.getCurrentStationUrl()), BorderLayout.CENTER);
+    }
 
-                <div class="code-header">Example: Building a Dashboard</div>
-                <pre><code class="language-java">// 1. Extend the base for automatic EDT-safe binding
-public class MyToolkitRenderer extends AbstractToolkitRenderer&lt;MyToolkit&gt; {
     @Override
-    protected void onBind() {
-        // Build your layout here (called by createToolkitPanel())
-        add(new JLabel("Status: " + getAnahataToolkit().getStatus()));
+    public void propertyChange(PropertyChangeEvent evt) {
+        // Automatically dispatched on EDT when toolkit fires changes!
+        if ("playing".equals(evt.getPropertyName())) {
+            updatePlayState((Boolean) evt.getNewValue());
+        }
     }
 }
 
-// 2. Register mapping in your host application
-ToolkitUiRegistry.getInstance().register(MyToolkit.class, MyToolkitRenderer.class);</code></pre>
+// 2. Implement ToolkitUI factory
+public class RadioUI implements ToolkitUI&lt;Radio&gt; {
+    @Override
+    public ToolkitRenderer&lt;Radio&gt; createRenderer(Radio radio) {
+        return new RadioRenderer(radio);
+    }
+}
+
+// 3. Register in your container's static initializer
+ToolkitUiRegistry.getInstance().register(Radio.class, new RadioUI());</code></pre>
+            </section>
+
+            <section id="context-provider-ui">
+                <h2>Context Provider Panels (ContextProviderUI)</h2>
+                <p>Provide customized inspector panels for any custom <code>ContextProvider</code> in the Context Explorer TreeTable. Implement <code>ContextProviderUI&lt;T&gt;</code> and extend <code>AbstractContextProviderPanel&lt;T&gt;</code>. Register your strategy in <code>ContextProviderUiRegistry</code>.</p>
+                
+                <div class="nb-card" style="border-top-color: var(--barca-blue);">
+                    <h5 style="color: var(--white); margin-top: 0;">Interactive Telemetry Controls</h5>
+                    <p style="font-size: 0.9rem; opacity: 0.8;">The <code>DirectoryTreeContextProviderPanel</code> provides live <code>JSpinner</code> recursion depth spinners and glob pattern text fields. When adjusted by the user, the component updates the provider directly and fires domain events to refresh the tree live.</p>
+                </div>
+
+                <div class="code-header">Example: Context Provider UI Registration</div>
+                <pre><code class="language-java">ContextProviderUiRegistry.getInstance().register(
+    DirectoryTreeContextProvider.class, 
+    new DirectoryTreeContextProviderUI()
+);</code></pre>
             </section>
 
             <section id="param-renderers">
-                <h2>Tool Parameters</h2>
-                <p>Create specialized visualizers for <code>@AgiToolParam</code> arguments. Renderers are resolved based on the Java type or an explicit <code>rendererId</code> hint in the annotation.</p>
+                <h2>Tool Parameters (ParameterRendererFactory)</h2>
+                <p>Transform raw JSON tool call arguments inside chat cards into rich, interactive Swing components using <code>ParameterRendererFactory</code>. Register renderers by parameter class type or by explicit <code>rendererId</code>.</p>
                 
                 <div class="nb-card" style="border-top-color: var(--barca-gold);">
-                    <h5 style="color: var(--white); margin-top: 0;">Representational Fidelity</h5>
-                    <p style="font-size: 0.9rem; opacity: 0.8;">The <code>updateContent()</code> method allows your UI to reflect changes in parameter values as they are being streamed or refined by the model bit-by-bit.</p>
+                    <h5 style="color: var(--white); margin-top: 0;">Built-in Parameter Renderers</h5>
+                    <ul style="font-size: 0.85rem; columns: 2; margin-top: 10px; line-height: 1.6;">
+                        <li><b>FullTextResourceUpdate:</b> Side-by-side graphical diff with line comment bubbles.</li>
+                        <li><b>TextResourceReplacements:</b> Surgical replacement diff viewer.</li>
+                        <li><b>CodeRefinementBatch:</b> AST structural refinement diff viewer.</li>
+                        <li><b>JavaCodeParameterRenderer:</b> Java script editor with classpath resolution.</li>
+                        <li><b>Chip Renderers:</b> <code>"resource"</code>, <code>"uri"</code>, <code>"path"</code> interactive pills.</li>
+                        <li><b>List Layouts:</b> <code>"tabs"</code> (AdjustingTabPane), <code>"vbox"</code>, <code>"wrap"</code>.</li>
+                    </ul>
                 </div>
 
-                <div class="code-header">Example: Custom UI via Hint</div>
-                <pre><code class="language-java">@AgiTool("Performs a specialized operation")
-public void myTool(
-    @AgiToolParam(value = "Input", rendererId = "json") String input
-) { ... }</code></pre>
+                <div class="code-header">Example: Registering a Custom Parameter Renderer</div>
+                <pre><code class="language-java">// Register by Java DTO class
+ParameterRendererFactory.register(FullTextResourceUpdate.class, FullTextResourceUpdateRenderer.class);
+
+// Register by custom rendererId string
+ParameterRendererFactory.registerById("customChip", MyChipParameterRenderer.class);</code></pre>
+            </section>
+
+            <section id="provider-panels">
+                <h2>AI Provider Configuration Panels</h2>
+                <p>Customize the master-detail provider configuration view in the <b>Settings Command Center</b> by registering implementations of <code>AbstractAiProviderPanel&lt;T&gt;</code> in <code>AiProviderUiRegistry</code>.</p>
+                
+                <div class="nb-card" style="border-top-color: var(--primary-light);">
+                    <h5 style="color: var(--white); margin-top: 0;">Hardware & Network Telemetry</h5>
+                    <p style="font-size: 0.9rem; opacity: 0.8;">The <code>OllamaAiProviderPanel</code> renders a real-time model pulling progress bar with byte counts, remote tags exploration, and a live GPU VRAM allocation meter. <code>GeminiAiProviderPanel</code> and <code>OpenAiResponsesProviderPanel</code> manage dynamic API key pools and tool toggles.</p>
+                </div>
             </section>
 
             <section id="tool-approval">

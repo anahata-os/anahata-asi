@@ -44,10 +44,14 @@
                 <h4>Yam Toolkits</h4>
                 <ul>
                     <li><a href="#overview" class="active">Overview</a></li>
+                    <li><a href="#gmail">Gmail API</a></li>
+                    <li><a href="#youtube">YouTube Data API</a></li>
                     <li><a href="#chrome">Chrome Automation</a></li>
                     <li><a href="#firefox">Firefox Automation</a></li>
                     <li><a href="#radio">Internet Radio</a></li>
                     <li><a href="#speech">Speech Synthesis</a></li>
+                    <li><a href="#screenrecorder">Screen Recording</a></li>
+                    <li><a href="#benchmarks">Benchmarks Suite</a></li>
                     <li><a href="#experimental">Experimental Lab</a></li>
                 </ul>
             </div>
@@ -58,6 +62,12 @@
                 <h1>Anahata <span style="color: var(--barca-gold)">Yam</span></h1>
                 <p class="tagline" style="text-align: left;">"Yet Another Module" - The creative and experimental laboratory for multimodal agentic tools.</p>
                 
+                <div class="info-box" style="border-left-color: var(--barca-gold); background: rgba(237, 187, 0, 0.08); padding: 1.5rem; border-radius: 8px; margin: 2rem 0; border-left: 4px solid var(--barca-gold);">
+                    <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-robot" style="color: var(--barca-gold);"></i> Building Anahata Toolkits or Context Providers?</h4>
+                    <p style="margin-bottom: 0.5rem;">If you or your AI agent are developing custom toolkits or context providers, load our authoritative, compiler-grade specification directly into your active AGI session as a managed URL resource:</p>
+                    <code style="color: var(--primary-light); background: rgba(0,0,0,0.4); padding: 4px 8px; border-radius: 4px; font-family: monospace; display: inline-block;">Resources.loadResources(["https://asi.anahata.uno/anahata-skills.md"]);</code>
+                </div>
+
                 <p>Yam provides specialized toolkits that extend the ASI's reach into external environments, from web automation to hardware interaction. It acts as an incubator for next-generation tools.</p>
             </section>
 
@@ -143,6 +153,58 @@
                 <div class="tool-grid">
                     <div class="tool-card"><span class="tool-sig">speak(text)</span><p class="tool-desc">Speaks the given text using the internal pure-Java TTS engine.</p></div>
                 </div>
+            </section>
+
+            <section id="gmail">
+                <h2>Gmail API (10 Tools)</h2>
+                <p>The <code>Gmail</code> toolkit provides direct, pure-Java integration with Google's Gmail REST API v1 using standard <code>HttpClient</code> without external Google client libraries. It supports forensic email search, RFC 822 MIME parsing, thread export to Markdown, bulk EML harvesting, and autonomous drafting and sending.</p>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin: 2rem 0;">
+                    <div class="toolkit-card" style="margin: 0;">
+                        <h4>Autonomous Drafting & Sending</h4>
+                        <p>Constructs RFC 2822 MIME messages and connects directly to Gmail endpoints. Supports threading, CC/BCC recipients, and safe human-in-the-loop review via <code>ToolPermission.PROMPT</code>.</p>
+                    </div>
+                    <div class="toolkit-card" style="margin: 0; border-top: 4px solid var(--barca-gold);">
+                        <h4>Forensic Email Harvesting</h4>
+                        <p>The <code>bulkExportQuery</code> tool downloads matching emails, generates sanitized Markdown summaries, preserves raw <code>.eml</code> artifacts, downloads attachments, and builds a comprehensive <code>INDEX.md</code> catalog.</p>
+                    </div>
+                </div>
+
+                <div class="tool-grid">
+                    <div class="tool-card"><span class="tool-sig">searchEmails(query, maxResults)</span><p class="tool-desc">Executes standard Gmail search queries and returns structured email summaries.</p></div>
+                    <div class="tool-card"><span class="tool-sig">getEmailDetails(messageId)</span><p class="tool-desc">Retrieves full RFC 822 details: headers, plain/HTML bodies, and attachments.</p></div>
+                    <div class="tool-card"><span class="tool-sig">createDraft(to, subject, body, cc, bcc, threadId)</span><p class="tool-desc">Creates a new email draft in Gmail or attaches a reply draft to an existing thread.</p></div>
+                    <div class="tool-card"><span class="tool-sig">sendEmail(to, subject, body, cc, bcc, threadId)</span><p class="tool-desc">Sends an email directly via the Gmail API (governed by PROMPT permission).</p></div>
+                    <div class="tool-card"><span class="tool-sig">sendDraft(draftId)</span><p class="tool-desc">Sends an existing Gmail draft by its draft ID.</p></div>
+                    <div class="tool-card"><span class="tool-sig">exportThreadToMarkdown(threadId, dir)</span><p class="tool-desc">Dumps an entire email conversation thread chronologically into Markdown.</p></div>
+                    <div class="tool-card"><span class="tool-sig">downloadAttachment(msgId, attId, dest)</span><p class="tool-desc">Downloads an individual email attachment to disk on demand.</p></div>
+                    <div class="tool-card"><span class="tool-sig">bulkExportQuery(query, dir, attachments)</span><p class="tool-desc">Batch exports matching emails as EML and Markdown with INDEX catalog.</p></div>
+                    <div class="tool-card"><span class="tool-sig">login() / loginInteractive()</span><p class="tool-desc">1-click browser OAuth 2.0 loopback login with automatic token refresh.</p></div>
+                </div>
+            </section>
+
+            <section id="youtube">
+                <h2>YouTube Data API v3 (13 Tools)</h2>
+                <p>The <code>YouTube</code> toolkit delivers autonomous video publishing, channel analytics, and playlist management using pure Java and Google OAuth 2.0.</p>
+                
+                <div class="tool-grid">
+                    <div class="tool-card"><span class="tool-sig">uploadVideo(request)</span><p class="tool-desc">Uploads a video with title, description, tags, privacy status, and playlist.</p></div>
+                    <div class="tool-card"><span class="tool-sig">updateVideoMetadata(id, title, desc, ...)</span><p class="tool-desc">Updates title, description, tags, and status of an existing video.</p></div>
+                    <div class="tool-card"><span class="tool-sig">setThumbnail(videoId, imagePath)</span><p class="tool-desc">Sets a custom thumbnail image for an uploaded video.</p></div>
+                    <div class="tool-card"><span class="tool-sig">getVideoStats(videoId)</span><p class="tool-desc">Retrieves views, likes, comments, and engagement telemetry.</p></div>
+                    <div class="tool-card"><span class="tool-sig">listPlaylists() / createPlaylist(title, desc)</span><p class="tool-desc">Manages playlists owned by the authenticated channel.</p></div>
+                    <div class="tool-card"><span class="tool-sig">startScreenRecording(...)</span><p class="tool-desc">Launches screen recording and automatically publishes the result to YouTube.</p></div>
+                </div>
+            </section>
+
+            <section id="screenrecorder">
+                <h2>Universal Screen Recorder</h2>
+                <p>The <code>ScreenRecorder</code> engine combines native FFmpeg process control with a floating Swing overlay (<code>ScreenRecordingOverlay</code>) to provide hardware-accelerated desktop recording across Linux, Windows, and macOS.</p>
+            </section>
+
+            <section id="benchmarks">
+                <h2>Benchmarks Orchestrator (10 Tools)</h2>
+                <p>The <code>Benchmarks</code> toolkit orchestrates the official <b>Anahata-AGI-1</b> benchmark catalog, sequentially executing standardized coding, reasoning, and tool-calling challenges across competing AI models and recording verifiable JSON scorecards.</p>
             </section>
 
             <section id="experimental">

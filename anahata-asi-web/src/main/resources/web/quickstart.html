@@ -59,6 +59,11 @@
                 <h1>Developer <span style="color: var(--barca-gold)">Quick Start</span></h1>
                 <p class="tagline" style="font-size: 1.4rem; color: var(--text-muted); margin-top: 0;">From zero to Artificial Super Intelligence in 5 minutes.</p>
                 <p>This guide will walk you through setting up an ASI Container, registering an AI provider, creating a custom tool, and running your very first agentic loop.</p>
+                <div class="info-box" style="border-left-color: var(--barca-gold); background: rgba(237, 187, 0, 0.08);">
+                    <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-robot" style="color: var(--barca-gold);"></i> Building Anahata Toolkits or Context Providers?</h4>
+                    <p style="margin-bottom: 0.5rem;">If you or your AI agent are developing custom toolkits or context providers, load our authoritative, compiler-grade specification directly into your active AGI session as a managed URL resource:</p>
+                    <code style="color: var(--primary-light); background: rgba(0,0,0,0.4); padding: 4px 8px; border-radius: 4px; font-family: monospace; display: inline-block;">Resources.loadResources(["https://asi.anahata.uno/anahata-skills.md"]);</code>
+                </div>
                 <div class="info-box">
                     <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-check-circle" style="color: var(--verified-green);"></i> Requirements</h4>
                     <p style="margin-bottom: 0;">Java 21 or higher, Maven, and an API key for a supported provider (e.g., Google Gemini, OpenAI, Anthropic, or any other model with an Anthropic or OpenAI compatible endpoint, local or remote).</p>
@@ -83,12 +88,12 @@
     &lt;dependency&gt;
         &lt;groupId&gt;uno.anahata&lt;/groupId&gt;
         &lt;artifactId&gt;anahata-asi-core&lt;/artifactId&gt;
-        &lt;version&gt;1.0.0&lt;/version&gt;
+        &lt;version&gt;1.6.0-SNAPSHOT&lt;/version&gt;
     &lt;/dependency&gt;
     &lt;dependency&gt;
         &lt;groupId&gt;uno.anahata&lt;/groupId&gt;
         &lt;artifactId&gt;anahata-asi-gemini&lt;/artifactId&gt;
-        &lt;version&gt;1.0.0&lt;/version&gt;
+        &lt;version&gt;1.6.0-SNAPSHOT&lt;/version&gt;
     &lt;/dependency&gt;
 &lt;/dependencies&gt;</code></pre>
 
@@ -102,7 +107,7 @@ public class MyAppAgiConfig extends AgiConfig {
     public MyAppAgiConfig(AbstractAsiContainer container) {
         super(container);
         setSelectedProviderUuid("Gemini");
-        setSelectedModelId("models/gemini-3.5-flash");
+        setSelectedModelId("models/gemini-flash-latest");
         
         // Register your custom toolkit!
         getToolClasses().add(EnterpriseToolkit.class);
@@ -165,7 +170,7 @@ public class Main {
                         <pre><code class="language-xml">    &lt;dependency&gt;
         &lt;groupId&gt;uno.anahata&lt;/groupId&gt;
         &lt;artifactId&gt;anahata-asi-swing&lt;/artifactId&gt;
-        &lt;version&gt;1.0.0&lt;/version&gt;
+        &lt;version&gt;1.6.0-SNAPSHOT&lt;/version&gt;
     &lt;/dependency&gt;</code></pre>
                         
                         <h3 style="margin-top: 2rem; color: var(--white);">Embedded Configuration & Toolkits</h3>
@@ -263,13 +268,13 @@ public class EmbeddedSwingAppAsiContainer extends AbstractSwingAsiContainer {
                         <pre><code class="language-xml">    &lt;dependency&gt;
         &lt;groupId&gt;uno.anahata&lt;/groupId&gt;
         &lt;artifactId&gt;anahata-asi-desktop&lt;/artifactId&gt;
-        &lt;version&gt;1.0.0&lt;/version&gt;
+        &lt;version&gt;1.6.0-SNAPSHOT&lt;/version&gt;
     &lt;/dependency&gt;</code></pre>
 
                         <h3 style="margin-top: 2rem; color: var(--white);">2. Container & Config</h3>
                         <p>Extend <code>AsiDesktopAsiContainer</code> and define your custom default providers and configuration.</p>
                         <div class="code-header" style="text-transform: none;">MyAsiContainer.java</div>
-                        <pre><code class="language-java">import uno.anahata.asi.destkop.swing.AsiDesktopAsiContainer;
+                        <pre><code class="language-java">import uno.anahata.asi.desktop.swing.AsiDesktopAsiContainer;
 import uno.anahata.asi.agi.AgiConfig;
 
 public class MyAsiContainer extends AsiDesktopAsiContainer {
@@ -287,7 +292,7 @@ public class MyAsiContainer extends AsiDesktopAsiContainer {
                         <h3 style="margin-top: 2rem; color: var(--white);">3. Main Panel (Dashboard)</h3>
                         <p>Extend <code>AsiDesktopMainPanel</code> to inject your own application-specific tabs alongside the AI container.</p>
                         <div class="code-header" style="text-transform: none;">MyMainPanel.java</div>
-                        <pre><code class="language-java">import uno.anahata.asi.destkop.swing.AsiDesktopMainPanel;
+                        <pre><code class="language-java">import uno.anahata.asi.desktop.swing.AsiDesktopMainPanel;
 
 public class MyMainPanel extends AsiDesktopMainPanel {
     public MyMainPanel(MyAsiContainer container) {
@@ -343,21 +348,46 @@ public class Main {
                         <pre><code class="language-xml">&lt;dependency&gt;
     &lt;groupId&gt;uno.anahata&lt;/groupId&gt;
     &lt;artifactId&gt;anahata-asi-nb&lt;/artifactId&gt;
-    &lt;version&gt;1.0.0&lt;/version&gt;
+    &lt;version&gt;1.6.0-SNAPSHOT&lt;/version&gt;
     &lt;type&gt;nbm&lt;/type&gt;
 &lt;/dependency&gt;</code></pre>
                         
-                        <h3 style="margin-top: 2rem; color: var(--white);">Module Installer</h3>
-                        <div class="code-header" style="text-transform: none;">MyModuleInstaller.java</div>
-                        <pre><code class="language-java">import org.openide.modules.ModuleInstall;
+                        <h3 style="margin-top: 2rem; color: var(--white);">Custom NetBeans AGI Configuration</h3>
+                        <p>Extend <code>NetBeansAgiConfig</code> to add your custom domain toolkits to the starting tool classes:</p>
+                        <div class="code-header" style="text-transform: none;">MyNetBeansAgiConfig.java</div>
+                        <pre><code class="language-java">import uno.anahata.asi.AbstractAsiContainer;
+import uno.anahata.asi.nb.NetBeansAgiConfig;
+
+public class MyNetBeansAgiConfig extends NetBeansAgiConfig {
+    public MyNetBeansAgiConfig(AbstractAsiContainer container) {
+        super(container);
+        // Register your custom domain toolkit
+        getToolClasses().add(MyCustomToolkit.class);
+    }
+}</code></pre>
+
+                        <h3 style="margin-top: 2rem; color: var(--white);">Opening the Assistant Window</h3>
+                        <p>Open or dock the AI assistant in your NetBeans window system using <code>AgiTopComponent</code>:</p>
+                        <div class="code-header" style="text-transform: none;">OpenAssistantAction.java</div>
+                        <pre><code class="language-java">import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import org.openide.awt.ActionID;
+import org.openide.awt.ActionReference;
+import org.openide.awt.ActionRegistration;
+import uno.anahata.asi.agi.Agi;
+import uno.anahata.asi.nb.AgiTopComponent;
 import uno.anahata.asi.nb.AnahataInstaller;
 
-public class MyModuleInstaller extends ModuleInstall {
+@ActionID(category = "Window", id = "com.mycompany.OpenAssistantAction")
+@ActionRegistration(displayName = "Open AI Assistant")
+@ActionReference(path = "Menu/Window", position = 300)
+public class OpenAssistantAction implements ActionListener {
     @Override
-    public void restored() {
-        // Register your custom toolkit into the global ASI environment templates
-        AnahataInstaller.getContainer().getPreferences()
-            .getAgiTemplate().getToolClasses().add(MyCustomToolkit.class);
+    public void actionPerformed(ActionEvent e) {
+        Agi agi = AnahataInstaller.getContainer().createNewAgi();
+        AgiTopComponent tc = new AgiTopComponent(agi);
+        tc.open();
+        tc.requestActive();
     }
 }</code></pre>
                     </div>
