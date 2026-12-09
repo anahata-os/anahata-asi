@@ -30,7 +30,7 @@ public class CodeRefinementBatchTest {
         String uri = "file:///home/pablo/NetBeansProjects/anahata-asi-parent/anahata-asi-nb/src/main/java/uno/anahata/asi/nb/tools/java/coderefiner/SmallTestClass.java";
         Resources resTk = agi.getToolManager().getToolkitInstance(Resources.class).orElse(null);
         if (resTk != null) {
-            resTk.loadResources(List.of(uri), null);
+            resTk.loadResources(List.of(uri), null, null, null, null);
         }
         Optional<Resource> found = agi.getResourceManager().findByUri(uri);
         if (found.isEmpty()) {

@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import javax.swing.JTextArea;
 import lombok.extern.slf4j.Slf4j;
 import org.netbeans.libs.git.GitBlameResult;
@@ -1581,20 +1582,25 @@ public class NbVCS extends AbstractVCS {
                 int aheadCount = 0;
                 int behindCount = 0;
                 if (active != null && active.getTrackedBranch() != null && tracking != null) {
-                    try {
-                        SearchCriteria aheadCrit = new SearchCriteria();
-                        aheadCrit.setRevisionFrom(tracking);
-                        aheadCrit.setRevisionTo(active.getName());
-                        GitRevisionInfo[] ahead = client.log(aheadCrit, false, monitor);
-                        aheadCount = (ahead != null) ? ahead.length : 0;
+                    if (Objects.equals(active.getId(), active.getTrackedBranch().getId())) {
+                        aheadCount = 0;
+                        behindCount = 0;
+                    } else {
+                        try {
+                            SearchCriteria aheadCrit = new SearchCriteria();
+                            aheadCrit.setRevisionFrom(tracking);
+                            aheadCrit.setRevisionTo(active.getName());
+                            GitRevisionInfo[] ahead = client.log(aheadCrit, false, monitor);
+                            aheadCount = (ahead != null && ahead.length > 1) ? ahead.length - 1 : (ahead != null && ahead.length == 1 && !ahead[0].getRevision().equals(active.getTrackedBranch().getId()) ? 1 : 0);
 
-                        SearchCriteria behindCrit = new SearchCriteria();
-                        behindCrit.setRevisionFrom(active.getName());
-                        behindCrit.setRevisionTo(tracking);
-                        GitRevisionInfo[] behind = client.log(behindCrit, false, monitor);
-                        behindCount = (behind != null) ? behind.length : 0;
-                    } catch (Exception ex) {
-                        log.debug("Could not calculate ahead/behind commit counts: {}", ex.getMessage());
+                            SearchCriteria behindCrit = new SearchCriteria();
+                            behindCrit.setRevisionFrom(active.getName());
+                            behindCrit.setRevisionTo(tracking);
+                            GitRevisionInfo[] behind = client.log(behindCrit, false, monitor);
+                            behindCount = (behind != null && behind.length > 1) ? behind.length - 1 : (behind != null && behind.length == 1 && !behind[0].getRevision().equals(active.getId()) ? 1 : 0);
+                        } catch (Exception ex) {
+                            log.debug("Could not calculate ahead/behind commit counts: {}", ex.getMessage());
+                        }
                     }
                 }
 
