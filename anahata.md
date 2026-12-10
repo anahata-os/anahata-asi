@@ -86,6 +86,8 @@ This project uses a set of key documents to guide development. For detailed info
     6. Private implementation details (internal private methods )
 
 - **No second turn to add javadocs**: Javadocs should be given when the method or field or class is created, not later in a second turn. I.e. no java code should be written in the codebase without javadoc.
+- **Surgical, Component-Scoped Git Commits (Zero Multi-File History Pollution)**:
+    Never create monolithic multi-file commits that lump unrelated files (e.g. `tasks.md`, documentation, core entities, and provider adapters) into a single commit with a laundry list of bullet points. In Anahata, every text resource loaded in context automatically displays its 10 most recent commits in its resource footer (`### Recent History (fileName)`). Monolithic commits pollute the history tables of all touched files with irrelevant noise, burning prompt tokens across turns and obscuring each component's true semantic evolution. Every commit must be surgical, atomic, and strictly scoped to related files, with a concise commit message describing what changed in those specific files.
 
 ## 5. Javadoc Standards
 
