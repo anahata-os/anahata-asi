@@ -25,6 +25,9 @@ public class MediaView extends AbstractResourceView {
     /** Cached binary data. */
     private transient byte[] cachedData;
 
+    /** Cached MIME type detected during last successful load. */
+    private String cachedMimeType;
+
     /** Optional per-item media resolution override. If null, inherits from session RequestConfig. */
     private MediaResolution mediaResolution;
 
@@ -76,6 +79,7 @@ public class MediaView extends AbstractResourceView {
         log.debug("Reloading MediaView for: {}", handle.getUri());
         try (InputStream is = handle.openStream()) {
             this.cachedData = is.readAllBytes();
+            this.cachedMimeType = handle.getMimeType();
             if (cachedData.length > 10 * 1024 * 1024) {
                  log.warn("Media resource exceeds 10MB limit: {} ({} bytes)", handle.getUri(), cachedData.length);
             }
@@ -89,8 +93,9 @@ public class MediaView extends AbstractResourceView {
     @Override
     public void populateRag(RagMessage ragMessage) throws Exception {
         byte[] data = getData();
-        if (data != null && data.length > 0) {
-            BlobPart part = ragMessage.addBlobPart(owner.getHandle().getMimeType(), data);
+        String mime = cachedMimeType != null ? cachedMimeType : owner.getHandle().getMimeType();
+        if (data != null && data.length > 0 && mime != null && !mime.isBlank() && !mime.equals("application/octet-stream")) {
+            BlobPart part = ragMessage.addBlobPart(mime, data);
             if (mediaResolution != null) {
                 part.setMediaResolution(mediaResolution);
             }

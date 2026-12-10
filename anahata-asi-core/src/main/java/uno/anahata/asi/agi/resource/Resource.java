@@ -329,10 +329,13 @@ public class Resource extends BasicPropertyChangeSource implements Rebindable, C
     @Override
     public void populateMessage(RagMessage ragMessage) throws Exception {
         if (role == ResourceRole.WORKSPACE_CONTEXT) {
+            if (!handle.exists() && !view.hasContent()) {
+                return;
+            }
             reloadIfNeeded();
             view.populateRag(ragMessage);
 
-            if (handle != null) {
+            if (handle.exists()) {
                 for (String part : handle.getAnnex()) {
                     if (part != null && !part.isBlank()) {
                         ragMessage.addTextPart(part);
@@ -439,7 +442,7 @@ public class Resource extends BasicPropertyChangeSource implements Rebindable, C
      * @return The timestamp in epoch milliseconds.
      */
     public long getLastModified() {
-        return handle != null ? handle.getLastModified() : 0L;
+        return handle.getLastModified();
     }
 
     /**
@@ -513,7 +516,9 @@ public class Resource extends BasicPropertyChangeSource implements Rebindable, C
         sb.append("Resource Role: ").append(getRole()).append("\n");
         sb.append("Prompt Zone: ").append(getPromptZonePreference()).append("\n");
 
-        if (!providing) {
+        if (!handle.exists()) {
+            sb.append("Status: **OFFLINE / NOT FOUND ON DISK** (Underlying resource does not exist at URI: ").append(handle.getUri()).append(")\n");
+        } else if (!providing) {
             sb.append("Status: **DISABLED / NOT PROVIDING** (Content is hidden from context to save tokens. Use Resources.setProviding([\"").append(uuid).append("\"], true) to view content)\n");
         } else {
             sb.append(view.getHeader()).append("\n");
@@ -614,7 +619,7 @@ public class Resource extends BasicPropertyChangeSource implements Rebindable, C
             return 0;
         }
         int headerTokens = model.countTokens(getHeader());
-        int viewTokens = (isEffectivelyProviding() && role == ResourceRole.WORKSPACE_CONTEXT) ? view.getTokenCount() : 0;
+        int viewTokens = (isEffectivelyProviding() && role == ResourceRole.WORKSPACE_CONTEXT && view.hasContent()) ? view.getTokenCount() : 0;
         return headerTokens + viewTokens;
     }
 

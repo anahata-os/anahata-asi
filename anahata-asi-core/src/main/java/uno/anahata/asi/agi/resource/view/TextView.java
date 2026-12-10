@@ -81,7 +81,9 @@ public class TextView extends AbstractResourceView {
     @Override
     public void populateRag(RagMessage ragMessage) throws Exception {
         String content = viewport.getVisibleContent();
-        ragMessage.addTextPart("```\n" + (content != null ? content : "") + "\n```");
+        if (content != null && !content.isBlank()) {
+            ragMessage.addTextPart("```\n" + content + "\n```");
+        }
     }
 
     /**
@@ -92,7 +94,10 @@ public class TextView extends AbstractResourceView {
     @Override
     public List<String> getInstructions() throws Exception {
         String content = viewport.getVisibleContent();
-        return Collections.singletonList("```\n" + (content != null ? content : "") + "\n```");
+        if (content != null && !content.isBlank()) {
+            return Collections.singletonList("```\n" + content + "\n```");
+        }
+        return Collections.emptyList();
     }
 
     @Override
