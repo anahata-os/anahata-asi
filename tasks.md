@@ -7,6 +7,10 @@ This file tracks the actionable tasks and tactical goals for the Anahata ASI (V2
 
 - [ ] **[CORE] Generic "TOO LARGE" Response Handling**: Implement a mechanism to detect when a `JavaMethodToolResponse` (including logs, errors, and result) exceeds a safe token/size threshold. If too large, the status should be set to `TOO_LARGE` and it should dump the json represntation of the JavaMethodToolResponse to a text file and registered as a resource with the default viewport so the model can paginate on it if its worth it. Large responses even crash the ToolCallPanel's result text area exhausting the EDT thread in line wrapping calculations. So bad.
 
+- [ ] **[TOOLKIT/RESOURCES] Clarify that loadDirectoryTree refreshes on every turn**: The `@AgiTool` description for `loadDirectoryTree` and the `Resources` toolkit system instructions should explicitly state that a loaded directory tree is a live context provider that updates automatically on every turn, avoiding redundant tool re-invocations.
+
+- [ ] **[CORE/RESOURCES] Offline / Deleted Resource Handling in RAG**: When a resource file is deleted or moved on disk (reporting OFFLINE in UI), prevent the resource from attempting to send an empty `BlobPart` with `application/octet-stream` into RAG. Handle offline/missing handles cleanly in `Resource.populateMessage()` / `MediaView.populateRag()`.
+
 - [] [ ]  **[SWING] Resources and Toolkits or Context Providers in context should be shown in status bar or intput bar**: 
 - [] [ ]  **[SWING] Staged message should show above input text area, not below** and sending a message when there is already a staged message should maybe just append more parts to the staged message or turn the staged message into a list of staged messages: 
 - [] [ ]  **[TOKENS] Show tokens (according to the selecte model) on message headers and partformat**: make it in headers in square brackets [108] **: 
