@@ -80,7 +80,7 @@ public class Gmail extends AnahataToolkit {
     /**
      * Whether to include live mailbox telemetry (email headers) in the RAG message.
      */
-    private boolean includeHeadersInRag = true;
+    private boolean includeHeadersInRag = false;
 
     /**
      * Gmail search query used for live RAG mailbox telemetry.
