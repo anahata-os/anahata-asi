@@ -25,6 +25,7 @@ import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.provider.AbstractModel;
+import uno.anahata.asi.agi.provider.MediaResolution;
 import uno.anahata.asi.internal.TokenizerUtils;
 import uno.anahata.asi.agi.provider.RequestConfig;
 import uno.anahata.asi.agi.provider.ThinkingLevel;
@@ -117,6 +118,15 @@ public final class RequestConfigAdapter {
         if (requestConfig.getCandidateCount() != null) {
             builder.candidateCount(requestConfig.getCandidateCount());
         }
+
+        MediaResolution ourResolution = requestConfig.getMediaResolution();
+        com.google.genai.types.MediaResolution.Known googleRes = switch (ourResolution) {
+            case MEDIA_RESOLUTION_UNSPECIFIED -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_UNSPECIFIED;
+            case LOW -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_LOW;
+            case MEDIUM -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_MEDIUM;
+            case HIGH, ULTRA_HIGH -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_HIGH;
+        };
+        builder.mediaResolution(googleRes);
 
         List<? extends AbstractTool> localTools = requestConfig.getLocalTools();
         if (localTools != null && !localTools.isEmpty()) {

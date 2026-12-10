@@ -8,6 +8,7 @@ import com.google.genai.types.FunctionResponse;
 import com.google.genai.types.FunctionResponsePart;
 import com.google.genai.types.Language;
 import com.google.genai.types.Outcome;
+import com.google.genai.types.MediaProcessing;
 import com.google.genai.types.Part;
 import com.google.genai.types.PartMediaResolution;
 import com.google.genai.types.PartMediaResolutionLevel;
@@ -25,6 +26,7 @@ import uno.anahata.asi.agi.message.code.HostedCodeExecutionResultPart;
 import uno.anahata.asi.agi.message.ModelTextPart;
 import uno.anahata.asi.agi.message.TextPart;
 import uno.anahata.asi.agi.message.ThoughtSignature;
+import uno.anahata.asi.agi.provider.MediaProcessingMode;
 import uno.anahata.asi.agi.provider.MediaResolution;
 import uno.anahata.asi.agi.tool.spi.AbstractToolCall;
 import uno.anahata.asi.agi.tool.spi.AbstractToolResponse;
@@ -112,6 +114,7 @@ public class GeminiPartAdapter {
                 .mimeType(modelBlob.getMimeType())
                 .build());
             applyMediaResolution(partBuilder, modelBlob);
+            applyMediaProcessing(partBuilder, modelBlob);
             return partBuilder.build();
         }
         if (anahataPart instanceof BlobPart) {
@@ -121,6 +124,7 @@ public class GeminiPartAdapter {
                 .mimeType(blob.getMimeType())
                 .build());
             applyMediaResolution(partBuilder, blob);
+            applyMediaProcessing(partBuilder, blob);
             return partBuilder.build();
         }
         if (anahataPart instanceof AbstractToolCall) {
@@ -146,22 +150,66 @@ public class GeminiPartAdapter {
 
     /**
      * Maps an Anahata MediaResolution setting from a BlobPart onto a Google Part.Builder.
+     * <p>
+     * If the part has no explicit override, inherits the default from the session RequestConfig.
+     * If the resolved resolution is ULTRA_HIGH on a non-image resource (such as a PDF),
+     * safely clamps to HIGH per Google GenAI API specifications.
+     * </p>
      *
      * @param partBuilder The Google Part builder.
      * @param blob The source BlobPart.
      */
     private static void applyMediaResolution(Part.Builder partBuilder, BlobPart blob) {
         MediaResolution res = blob.getMediaResolution();
+        if ((res == null || res == MediaResolution.MEDIA_RESOLUTION_UNSPECIFIED)
+                && blob.getMessage() != null && blob.getMessage().getAgi() != null) {
+            res = blob.getMessage().getAgi().getRequestConfig().getMediaResolution();
+        }
+
         if (res != null && res != MediaResolution.MEDIA_RESOLUTION_UNSPECIFIED) {
+            boolean isImage = blob.getMimeType() != null && blob.getMimeType().toLowerCase().startsWith("image/");
             PartMediaResolutionLevel.Known level = switch (res) {
                 case LOW -> PartMediaResolutionLevel.Known.MEDIA_RESOLUTION_LOW;
                 case MEDIUM -> PartMediaResolutionLevel.Known.MEDIA_RESOLUTION_MEDIUM;
                 case HIGH -> PartMediaResolutionLevel.Known.MEDIA_RESOLUTION_HIGH;
-                case ULTRA_HIGH -> PartMediaResolutionLevel.Known.MEDIA_RESOLUTION_ULTRA_HIGH;
+                case ULTRA_HIGH -> isImage
+                        ? PartMediaResolutionLevel.Known.MEDIA_RESOLUTION_ULTRA_HIGH
+                        : PartMediaResolutionLevel.Known.MEDIA_RESOLUTION_HIGH;
                 default -> null;
             };
             if (level != null) {
                 partBuilder.mediaResolution(PartMediaResolution.builder().level(level).build());
+            }
+        }
+    }
+
+    /**
+     * Maps an Anahata MediaProcessingMode setting from a video BlobPart onto a Google Part.Builder.
+     * <p>
+     * If the part has no explicit override, inherits the default from the session RequestConfig.
+     * Only applies to video MIME types per Google GenAI API specifications.
+     * </p>
+     *
+     * @param partBuilder The Google Part builder.
+     * @param blob The source BlobPart.
+     */
+    private static void applyMediaProcessing(Part.Builder partBuilder, BlobPart blob) {
+        if (blob.getMimeType() != null && blob.getMimeType().toLowerCase().startsWith("video/")) {
+            MediaProcessingMode mode = blob.getMediaProcessingMode();
+            if ((mode == null || mode == MediaProcessingMode.MEDIA_PROCESSING_MODE_UNSPECIFIED)
+                    && blob.getMessage() != null && blob.getMessage().getAgi() != null) {
+                mode = blob.getMessage().getAgi().getRequestConfig().getMediaProcessingMode();
+            }
+
+            if (mode != null && mode != MediaProcessingMode.MEDIA_PROCESSING_MODE_UNSPECIFIED) {
+                MediaProcessing.Known googleMode = switch (mode) {
+                    case STATIC -> MediaProcessing.Known.STATIC;
+                    case AGENTIC -> MediaProcessing.Known.AGENTIC;
+                    default -> null;
+                };
+                if (googleMode != null) {
+                    partBuilder.mediaProcessing(googleMode);
+                }
             }
         }
     }
