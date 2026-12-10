@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import uno.anahata.asi.agi.message.BlobPart;
 import uno.anahata.asi.agi.message.RagMessage;
 import uno.anahata.asi.agi.provider.AbstractModel;
 import uno.anahata.asi.agi.provider.MediaProcessingMode;
@@ -89,7 +90,13 @@ public class MediaView extends AbstractResourceView {
     public void populateRag(RagMessage ragMessage) throws Exception {
         byte[] data = getData();
         if (data != null && data.length > 0) {
-            ragMessage.addBlobPart(owner.getHandle().getMimeType(), data);
+            BlobPart part = ragMessage.addBlobPart(owner.getHandle().getMimeType(), data);
+            if (mediaResolution != null) {
+                part.setMediaResolution(mediaResolution);
+            }
+            if (mediaProcessingMode != null) {
+                part.setMediaProcessingMode(mediaProcessingMode);
+            }
         }
     }
 
