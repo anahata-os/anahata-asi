@@ -471,9 +471,11 @@ jobs:
             find _site/intellij -name "*.xml" -exec gzip -9 -f -k {} \;
           fi
 
-          # 5. Prune obsolete development snapshot Javadocs and auto-index version list
+          # 5. Prune obsolete development snapshot Javadocs, auto-index Core/NB/IntelliJ version lists, and generate sitemap-apidocs.xml
           python3 -c '
           import os, re, shutil
+          from xml.sax.saxutils import escape
+
           apidocs_dir = "_site/apidocs"
           all_dirs = [d for d in os.listdir(apidocs_dir) if os.path.isdir(os.path.join(apidocs_dir, d)) and not d.startswith(".") and d[0].isdigit()]
 
@@ -497,22 +499,67 @@ jobs:
 
           final_versions = ([active_snapshot] if active_snapshot else []) + stables
 
-          li_html = ""
-          for v in final_versions:
+          def make_badge(v):
               if "SNAPSHOT" in v:
-                  badge = " <span class=\"badge\" style=\"background: var(--primary-light); color: white; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;\">Dev Snapshot</span>"
-              elif stables and v == stables[0]:
-                  badge = " <span class=\"badge\" style=\"background: var(--barca-gold); color: black; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;\">Latest Stable</span>"
-              else:
-                  badge = ""
-              li_html += f"            <li class=\"version-item\"><a href=\"{v}/apidocs/index.html\" class=\"version-link\" data-version=\"{v}\">{v}{badge}</a></li>\n"
+                  return " <span class=\"badge\" style=\"background: var(--primary-light); color: white; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;\">Dev Snapshot</span>"
+              if stables and v == stables[0]:
+                  return " <span class=\"badge\" style=\"background: var(--barca-gold); color: black; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;\">Latest Stable</span>"
+              return ""
+
+          core_li_html = ""
+          nb_li_html = ""
+          ij_li_html = ""
+          for v in final_versions:
+              badge = make_badge(v)
+              core_li_html += f"                        <li class=\"version-item\"><a href=\"{v}/apidocs/index.html\" class=\"version-link\" data-version=\"{v}\" data-scope=\"Platform Core\">{v}{badge}</a></li>\n"
+              if os.path.isfile(os.path.join(apidocs_dir, v, "nb", "index.html")):
+                  nb_li_html += f"                        <li class=\"version-item\"><a href=\"{v}/nb/index.html\" class=\"version-link\" data-version=\"{v}\" data-scope=\"NetBeans Studio\" data-fallback=\"{v}/apidocs/index.html\"><span>{v}</span>{badge}</a></li>\n"
+              if os.path.isfile(os.path.join(apidocs_dir, v, "intellij", "index.html")):
+                  ij_li_html += f"                        <li class=\"version-item\"><a href=\"{v}/intellij/index.html\" class=\"version-link\" data-version=\"{v}\" data-scope=\"IntelliJ Studio\" data-fallback=\"{v}/apidocs/index.html\"><span>{v}</span>{badge}</a></li>\n"
 
           index_path = os.path.join(apidocs_dir, "index.html")
           with open(index_path, "r") as f:
               html = f.read()
-          new_html = re.sub(r"<ul class=\"version-list\">.*?</ul>", f"<ul class=\"version-list\">\n{li_html}        </ul>", html, flags=re.DOTALL)
+          html = re.sub(r"<ul class=\"version-list\">.*?</ul>", f"<ul class=\"version-list\">\n{core_li_html}                    </ul>", html, flags=re.DOTALL)
+          html = re.sub(r"<ul class=\"nb-version-list\" id=\"version-list-nb\">.*?</ul>", f"<ul class=\"nb-version-list\" id=\"version-list-nb\">\n{nb_li_html}                    </ul>", html, flags=re.DOTALL)
+          html = re.sub(r"<ul class=\"ij-version-list\" id=\"version-list-intellij\">.*?</ul>", f"<ul class=\"ij-version-list\" id=\"version-list-intellij\">\n{ij_li_html}                    </ul>", html, flags=re.DOTALL)
           with open(index_path, "w") as f:
-              f.write(new_html)
+              f.write(html)
+
+          # Generate sitemap-apidocs.xml for latest stable & active snapshot across Core, NetBeans, and IntelliJ
+          index_versions = []
+          for candidate in ([stables[0]] if stables else []) + ([active_snapshot] if active_snapshot else []):
+              if candidate and candidate not in index_versions:
+                  index_versions.append(candidate)
+
+          skip_files = {
+              "search.html", "help-doc.html", "deprecated-list.html", "constant-values.html",
+              "serialized-form.html", "allclasses-index.html", "allpackages-index.html",
+              "index-all.html", "overview-tree.html", "package-tree.html", "package-use.html"
+          }
+          skip_dirs = {"class-use", "script-dir", "resources", "doc-files", "META-INF"}
+
+          urls = ["https://asi.anahata.uno/apidocs/index.html"]
+          for v in index_versions:
+              for mod in ("apidocs", "nb", "intellij"):
+                  mod_dir = os.path.join(apidocs_dir, v, mod)
+                  if not os.path.isdir(mod_dir):
+                      continue
+                  for root, dirs, files in os.walk(mod_dir):
+                      dirs[:] = sorted(d for d in dirs if d not in skip_dirs)
+                      for fname in sorted(files):
+                          if not fname.endswith(".html") or fname in skip_files:
+                              continue
+                          rel = os.path.relpath(os.path.join(root, fname), "_site").replace(os.sep, "/")
+                          urls.append(f"https://asi.anahata.uno/{rel}")
+
+          sitemap_lines = ["<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">"]
+          for u in urls:
+              sitemap_lines.append(f"  <url><loc>{escape(u)}</loc></url>")
+          sitemap_lines.append("</urlset>")
+          with open("_site/sitemap-apidocs.xml", "w") as f:
+              f.write("\n".join(sitemap_lines) + "\n")
+          print(f"[INFO] Generated _site/sitemap-apidocs.xml with {len(urls)} URLs across versions: {index_versions}")
           '
 
           # 6. Index Debian packages for static GitHub Pages APT Repository
@@ -702,35 +749,107 @@ jobs:
           path: all-binaries
           merge-multiple: true
 
-      - name: Purge Old Snapshot Release Assets
-        if: github.ref == 'refs/heads/main'
-        run: |
-          assets=$(gh release view latest-snapshot --json assets -q '.assets[].name' || true)
-          for asset in $assets; do
-            echo "Deleting stale snapshot asset: $asset"
-            gh release delete-asset latest-snapshot "$asset" -y || true
-          done
+      - name: Publish Official GitHub Release (Retry-Hardened)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
 
-      - name: Publish Official GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest-snapshot' }}
-          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'Latest Snapshot' }}
-          body: |
-            ${{ startsWith(github.ref, 'refs/tags/') && 'Official Stable GA Release' || '🚀 This is an automated rolling snapshot of the main branch. Use with caution!' }}
-          files: |
+          retry() {
+            local max_attempts=4
+            local delay=5
+            local attempt=1
+            while true; do
+              if "$@"; then
+                return 0
+              fi
+              if [ "$attempt" -ge "$max_attempts" ]; then
+                echo "[ERROR] Command failed after $attempt attempts: $*"
+                return 1
+              fi
+              echo "[WARN] Attempt $attempt failed ($*). Retrying in ${delay}s..."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              delay=$((delay * 2))
+            done
+          }
+
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG_NAME="${{ github.ref_name }}"
+            REL_NAME="${{ github.ref_name }}"
+            REL_BODY="Official Stable GA Release"
+            IS_TAG="true"
+          else
+            TAG_NAME="latest-snapshot"
+            REL_NAME="Latest Snapshot"
+            REL_BODY="🚀 This is an automated rolling snapshot of the main branch. Use with caution!"
+            IS_TAG="false"
+          fi
+
+          # Probe release existence with retry, distinguishing missing (404) from transient network errors
+          release_exists="false"
+          attempt=1
+          delay=5
+          while true; do
+            set +e
+            view_out=$(gh release view "$TAG_NAME" --json id 2>&1)
+            rc=$?
+            set -e
+            if [ "$rc" -eq 0 ]; then
+              release_exists="true"
+              break
+            elif echo "$view_out" | grep -qi "release not found"; then
+              release_exists="false"
+              break
+            elif [ "$attempt" -ge 4 ]; then
+              echo "[ERROR] Failed querying release $TAG_NAME after $attempt attempts: $view_out"
+              exit 1
+            else
+              echo "[WARN] Transient error querying release $TAG_NAME (attempt $attempt): $view_out. Retrying in ${delay}s..."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              delay=$((delay * 2))
+            fi
+          done
+
+          if [ "$release_exists" == "true" ]; then
+            if [ "$IS_TAG" == "true" ]; then
+              retry gh release edit "$TAG_NAME" --title "$REL_NAME" --notes "$REL_BODY" --draft=false --prerelease=false --latest=true
+            else
+              retry gh release edit "$TAG_NAME" --title "$REL_NAME" --notes "$REL_BODY" --draft=false --prerelease=true --latest=false
+            fi
+          else
+            if [ "$IS_TAG" == "true" ]; then
+              retry gh release create "$TAG_NAME" --target "${{ github.sha }}" --title "$REL_NAME" --notes "$REL_BODY" --latest
+            else
+              retry gh release create "$TAG_NAME" --target "${{ github.sha }}" --title "$REL_NAME" --notes "$REL_BODY" --prerelease
+            fi
+          fi
+
+          if [ "${{ github.ref }}" == "refs/heads/main" ]; then
+            assets=$(retry gh release view latest-snapshot --json assets -q '.assets[].name' || true)
+            for asset in $assets; do
+              echo "Deleting stale snapshot asset: $asset"
+              retry gh release delete-asset latest-snapshot "$asset" -y || true
+            done
+          fi
+
+          shopt -s globstar nullglob
+          files=(
             all-binaries/**/*.nbm
             all-binaries/**/*.zip
             all-binaries/**/*.tar.gz
             all-binaries/**/*.deb
             all-binaries/**/*.AppImage
-          draft: false
-          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
-          make_latest: ${{ startsWith(github.ref, 'refs/tags/') }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          )
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "[ERROR] No release assets found under all-binaries/"
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            echo "[INFO] Uploading release asset: $f"
+            retry gh release upload "$TAG_NAME" "$f" --clobber
+          done
 
       - name: Trigger Downstream Snapshot Build for Main
         if: startsWith(github.ref, 'refs/tags/v')
