@@ -26,6 +26,7 @@
     <meta name="twitter:description" content="Official Javadoc API reference portal for Anahata ASI Core, NetBeans ASI Studio, and IntelliJ ASI Studio.">
     <meta name="twitter:image" content="https://asi.anahata.uno/assets/architecture-pro.png">
     <link rel="icon" type="image/png" href="../assets/favicon.png">
+    <link rel="sitemap" type="application/xml" href="/sitemap-apidocs.xml">
     <link rel="stylesheet" href="../style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
@@ -428,31 +429,41 @@
 
             <!-- Scrollable List of Versions -->
             <div class="sidebar-content">
-                <!-- Tab Pane 1: Core Platform Javadoc (Populated by build3.yml python script) -->
+                <!-- Tab Pane 1: Core Platform Javadoc (Populated statically by build3.yml python script) -->
                 <div class="tab-pane active" id="pane-core">
                     <div class="section-label">Platform Core &amp; Providers</div>
                     <ul class="version-list">
                         <li class="version-item">
-                            <a href="1.0.0-SNAPSHOT/apidocs/index.html" class="version-link" data-version="1.0.0-SNAPSHOT">
+                            <a href="1.0.0-SNAPSHOT/apidocs/index.html" class="version-link" data-version="1.0.0-SNAPSHOT" data-scope="Platform Core">
                                 1.0.0-SNAPSHOT <span class="badge" style="background: var(--primary-light); color: white;">Dev Snapshot</span>
                             </a>
                         </li>
                     </ul>
                 </div>
 
-                <!-- Tab Pane 2: NetBeans Plugin API -->
+                <!-- Tab Pane 2: NetBeans Plugin API (Populated statically by build3.yml python script) -->
                 <div class="tab-pane" id="pane-nb" style="display: none;">
                     <div class="section-label">NetBeans Studio Plugin API</div>
                     <ul class="nb-version-list" id="version-list-nb">
-                        <!-- Populated dynamically via JavaScript -->
+                        <li class="version-item">
+                            <a href="1.0.0-SNAPSHOT/nb/index.html" class="version-link" data-version="1.0.0-SNAPSHOT" data-scope="NetBeans Studio" data-fallback="1.0.0-SNAPSHOT/apidocs/index.html">
+                                <span>1.0.0-SNAPSHOT</span>
+                                <span class="badge" style="background: var(--primary-light); color: white;">Dev Snapshot</span>
+                            </a>
+                        </li>
                     </ul>
                 </div>
 
-                <!-- Tab Pane 3: IntelliJ Plugin API -->
+                <!-- Tab Pane 3: IntelliJ Plugin API (Populated statically by build3.yml python script) -->
                 <div class="tab-pane" id="pane-intellij" style="display: none;">
                     <div class="section-label">IntelliJ Studio Plugin API</div>
                     <ul class="ij-version-list" id="version-list-intellij">
-                        <!-- Populated dynamically via JavaScript -->
+                        <li class="version-item">
+                            <a href="1.0.0-SNAPSHOT/intellij/index.html" class="version-link" data-version="1.0.0-SNAPSHOT" data-scope="IntelliJ Studio" data-fallback="1.0.0-SNAPSHOT/apidocs/index.html">
+                                <span>1.0.0-SNAPSHOT</span>
+                                <span class="badge" style="background: var(--primary-light); color: white;">Dev Snapshot</span>
+                            </a>
+                        </li>
                     </ul>
                 </div>
             </div>
@@ -522,7 +533,7 @@
                 });
             }
 
-            // 2. Populate NetBeans & IntelliJ Lists from Core versions
+            // 2. Populate NetBeans & IntelliJ Lists from Core versions only if not statically populated at build time
             function populateSubmoduleLists() {
                 const coreLinks = document.querySelectorAll('.version-list .version-link');
                 const nbList = document.getElementById('version-list-nb');
@@ -530,30 +541,36 @@
 
                 if (coreLinks.length === 0 || !nbList || !ijList) return;
 
-                nbList.innerHTML = '';
-                ijList.innerHTML = '';
+                const needNb = nbList.querySelectorAll('.version-link').length === 0;
+                const needIj = ijList.querySelectorAll('.version-link').length === 0;
+                if (!needNb && !needIj) return;
+
+                if (needNb) nbList.innerHTML = '';
+                if (needIj) ijList.innerHTML = '';
 
                 coreLinks.forEach(coreLink => {
                     const rawVer = coreLink.dataset.version || coreLink.childNodes[0].textContent.trim();
                     const badgeHtml = coreLink.querySelector('.badge') ? coreLink.querySelector('.badge').outerHTML : '';
 
-                    // NetBeans item pointing directly to nb/ subfolder
-                    const nbItem = document.createElement('li');
-                    nbItem.className = 'version-item';
-                    nbItem.innerHTML = `<a href="${rawVer}/nb/index.html" class="version-link" data-version="${rawVer}" data-scope="NetBeans Studio" data-fallback="${rawVer}/apidocs/index.html">
-                        <span>${rawVer}</span>
-                        ${badgeHtml}
-                    </a>`;
-                    nbList.appendChild(nbItem);
+                    if (needNb) {
+                        const nbItem = document.createElement('li');
+                        nbItem.className = 'version-item';
+                        nbItem.innerHTML = `<a href="${rawVer}/nb/index.html" class="version-link" data-version="${rawVer}" data-scope="NetBeans Studio" data-fallback="${rawVer}/apidocs/index.html">
+                            <span>${rawVer}</span>
+                            ${badgeHtml}
+                        </a>`;
+                        nbList.appendChild(nbItem);
+                    }
 
-                    // IntelliJ item pointing directly to intellij/ subfolder
-                    const ijItem = document.createElement('li');
-                    ijItem.className = 'version-item';
-                    ijItem.innerHTML = `<a href="${rawVer}/intellij/index.html" class="version-link" data-version="${rawVer}" data-scope="IntelliJ Studio" data-fallback="${rawVer}/apidocs/index.html">
-                        <span>${rawVer}</span>
-                        ${badgeHtml}
-                    </a>`;
-                    ijList.appendChild(ijItem);
+                    if (needIj) {
+                        const ijItem = document.createElement('li');
+                        ijItem.className = 'version-item';
+                        ijItem.innerHTML = `<a href="${rawVer}/intellij/index.html" class="version-link" data-version="${rawVer}" data-scope="IntelliJ Studio" data-fallback="${rawVer}/apidocs/index.html">
+                            <span>${rawVer}</span>
+                            ${badgeHtml}
+                        </a>`;
+                        ijList.appendChild(ijItem);
+                    }
                 });
             }
 

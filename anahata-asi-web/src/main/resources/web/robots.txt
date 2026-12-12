@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://asi.anahata.uno/sitemap.xml
+Sitemap: https://asi.anahata.uno/sitemap-apidocs.xml
