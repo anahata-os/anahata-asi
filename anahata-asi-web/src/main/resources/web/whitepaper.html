@@ -10,9 +10,35 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Anahata ASI Technical Whitepaper: The Architectural Blueprint of the World's First Pure-Java Artificial Super Intelligence Platform.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Whitepaper | Anahata ASI Platform</title>
+    <title>Anahata ASI Whitepaper | Pure-Java Sovereign AI Architecture</title>
+    <meta name="description" content="Technical whitepaper on Anahata ASI: 3-tier ClassLoader bytecode synthesis, CwGC context metabolism, Kryo passivation, and AST-guided IDE integration.">
+    <meta name="keywords" content="Anahata ASI whitepaper, Brain-in-a-Jar architecture, 3-tier JVM ClassLoader, Context Window Garbage Collector, Java AI agent architecture"/>
+    <link rel="canonical" href="https://asi.anahata.uno/whitepaper.html">
+    <meta property="og:title" content="Anahata ASI Whitepaper | Pure-Java Sovereign AI Architecture">
+    <meta property="og:description" content="Technical whitepaper on Anahata ASI: 3-tier ClassLoader bytecode synthesis, CwGC context metabolism, Kryo passivation, and AST-guided IDE integration.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://asi.anahata.uno/whitepaper.html">
+    <meta property="og:image" content="https://asi.anahata.uno/assets/whitepaper-slide-1.png">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Anahata ASI Whitepaper | Pure-Java Sovereign AI Architecture">
+    <meta name="twitter:description" content="Technical whitepaper on Anahata ASI: 3-tier ClassLoader bytecode synthesis, CwGC context metabolism, Kryo passivation, and AST-guided IDE integration.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/assets/whitepaper-slide-1.png">
+    <script type="application/ld+json">
+{
+      "@context": "https://schema.org",
+      "@type": "TechArticle",
+      "headline": "Anahata ASI Technical Whitepaper: Pure-Java Sovereign AI Architecture",
+      "url": "https://asi.anahata.uno/whitepaper.html",
+      "image": "https://asi.anahata.uno/assets/whitepaper-slide-1.png",
+      "author": {
+            "@type": "Organization",
+            "name": "Anahata Software Foundation",
+            "url": "https://asi.anahata.uno/"
+      }
+}
+    </script>
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -75,7 +101,7 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>Whitepaper Contents</h4>
+                <div class="sidebar-heading">Whitepaper Contents</div>
                 <ul>
                     <li><a href="#abstract" class="active">Abstract & Keynote</a></li>
                     <li><a href="#paradigm">1. The ASI Paradigm Shift</a></li>
@@ -98,9 +124,9 @@
                 <p class="tagline">The Architectural Blueprint of the World's First Pure-Java Artificial Super Intelligence Platform.</p>
                 
                 <div class="info-box">
-                    <h4 style="margin-top: 0; color: var(--white);"><i class="fas fa-brain" style="color: var(--barca-gold);"></i> Core Architectural Thesis</h4>
+                    <h2 class="card-subheading" style="margin-top: 0; color: var(--white);"><i class="fas fa-brain" style="color: var(--barca-gold);"></i> Core Architectural Thesis</h2>
                     <p style="margin: 0; line-height: 1.7;">
-                        Artificial Super Intelligence (ASI) cannot emerge as a stateless REST client or an external chat prompt. An intelligence becomes superintelligent only when endowed with an autonomous, stateful, thread-safe software substrate capable of continuous context window garbage collection, in-process bytecode compilation, compiler-level AST refactoring, and deterministic physical desktop actuation.
+                        Raw model scaling alone leaves an LLM as a stateless "brain-in-a-jar." Reliable autonomous engineering agency requires a stateful, thread-safe software substrate capable of bounded context window garbage collection, in-process bytecode compilation with parent-first identity guards, compiler-level AST refactoring, and human-governed IDE and desktop actuation.
                     </p>
                 </div>
 
@@ -189,7 +215,7 @@
                             <tr>
                                 <td><b>AgentScope-Java</b></td>
                                 <td>Multi-agent messaging with process sandboxes</td>
-                                <td>Relies on heavy external Docker/K8s containers for execution; high IPC latency; no in-JVM metaspace safety.</td>
+                                <td>Relies on external Docker/K8s containers for execution; higher IPC latency; no in-process JVM classloader lattice.</td>
                             </tr>
                             <tr>
                                 <td><b>Semantic Kernel</b></td>
@@ -198,8 +224,8 @@
                             </tr>
                             <tr style="background: rgba(44, 122, 123, 0.08); border-left: 3px solid var(--primary-light);">
                                 <td><b>Anahata ASI</b></td>
-                                <td><b>Stateful ASI Container & Digital Organism</b></td>
-                                <td><b>Zero Ceilings</b>: Continuous CwGC memory, 3-tier hot classloader, V4 AST batch refactoring, and multi-IDE GUI actuation.</td>
+                                <td><b>Stateful Runtime Container &amp; IDE Agent Substrate</b></td>
+                                <td><b>Full-Stack Substrate</b>: Depth-bounded CwGC memory, 3-tier hot classloader, V4 AST batch refactoring, and multi-IDE HITL actuation.</td>
                             </tr>
                         </tbody>
                     </table>
@@ -220,7 +246,7 @@
                 <div class="slide-figure">
                     <img src="assets/whitepaper-slide-2.png" alt="Keynote Slide 2: Context Window Garbage Collection" class="clickable-media" data-caption="Anahata ASI Architecture Keynote Slide 2 — CwGC: Context Window Garbage Collection: Sinking Stack Metabolism, Depth-Decay TTL, and Semantic Ghosting">
                     <div class="slide-caption">
-                        <span><b>Figure 3:</b> CwGC Depth Decay & Semantic Ghosting — 60–80% Token Savings with 100% Causal History Trace</span>
+                        <span><b>Figure 3:</b> CwGC Depth Decay &amp; Metadata Hints — Bounded Steady-State Prompt Growth with Deterministic GC Telemetry</span>
                         <span style="font-size: 0.8rem; color: var(--barca-gold);"><i class="fas fa-search-plus"></i> Click to Zoom</span>
                     </div>
                 </div>
@@ -228,17 +254,17 @@
                 <div class="metabolic-dashboard">
                     <div class="logic-grid">
                         <div class="logic-card">
-                            <h5>Mathematical Depth Sinking</h5>
+                            <h3 class="card-subheading-sm">Deterministic Depth Sinking</h3>
                             <p style="font-family: 'Fira Code', monospace; color: var(--barca-gold); font-size: 0.85rem;">
-                                Depth(part) = CurrentTurn - OriginTurn<br>
-                                RemainingDepth = MaxDepth(Type) - Depth<br>
-                                If (RemainingDepth &le; 0) &rarr; isEffectivelyPruned()
+                                Depth(p) = CurrentTurn - OriginTurn<br>
+                                RemainingDepth = MaxDepth(Kind) - Depth<br>
+                                If (RemainingDepth &le; 0 &amp;&amp; !PINNED) &rarr; isEffectivelyPruned()
                             </p>
                         </div>
                         <div class="logic-card">
-                            <h5>The "Semantic Ghost" Invariant</h5>
+                            <h3 class="card-subheading-sm">Metadata Hints &amp; Explicit Persistence</h3>
                             <p style="font-size: 0.9rem; line-height: 1.5;">
-                                When a part reaches depth zero, its heavy payload is excised, leaving an in-band metadata header: <code>[Part 19 | EXECUTED | Hint: File updated]</code>. The model retains 100% causal self-awareness while slashing token consumption by 60–80%.
+                                Expired parts inside active messages are replaced in-band by compact metadata hints: <code>[Part 19 | EXECUTED | Hint: ...]</code>; once all parts expire, the message is reclaimed and logged to <code>GarbageCollectorRecord</code>. Critical long-horizon facts are retained explicitly via <code>PINNED</code> parts, session summaries, and workspace files—bounding steady-state prompt growth.
                             </p>
                         </div>
                     </div>
@@ -249,14 +275,14 @@
             <section id="classloader">
                 <div class="toolkit-header"><i class="fab fa-java"></i><h2>4. The 3-Tier ClassLoader & The Singularity Loop</h2></div>
                 <p>
-                    To achieve true Recursive Self-Improvement, the AI must possess the capability to compile, link, and execute arbitrary code without crashing the host application. Anahata implements a deterministic <b>3-Tier ClassLoader Hierarchy</b>:
+                    To extend its own capabilities dynamically within an active session, Anahata compiles, links, and executes typed Java bytecode in-process using a deterministic <b>3-Tier <code>URLClassLoader</code> Lattice</b> (governed by human-in-the-loop review rather than treating classloaders as an OS sandbox):
                 </p>
 
                 <!-- Slide 3 Featured Showcase -->
                 <div class="slide-figure">
-                    <img src="assets/whitepaper-slide-3.png" alt="Keynote Slide 3: Recursive Self-Improvement" class="clickable-media" data-caption="Anahata ASI Architecture Keynote Slide 3 — Recursive Self-Improvement: The Singularity Loop & 3-Tier ClassLoader Metaspace Isolation">
+                    <img src="assets/whitepaper-slide-3.png" alt="Keynote Slide 3: Recursive Self-Improvement" class="clickable-media" data-caption="Anahata ASI Architecture Keynote Slide 3 — Dynamic Runtime Extension: 3-Tier ClassLoader Lattice &amp; Parent-First Identity Guards">
                     <div class="slide-caption">
-                        <span><b>Figure 4:</b> The Singularity Loop — 3-Tier Dynamic Metaspace Isolation (Host, AgiClassLoader, AnahataClassLoader)</span>
+                        <span><b>Figure 4:</b> Dynamic Runtime Extension — 3-Tier ClassLoader Lattice (Host, AgiClassLoader, AnahataClassLoader)</span>
                         <span style="font-size: 0.8rem; color: var(--barca-gold);"><i class="fas fa-search-plus"></i> Click to Zoom</span>
                     </div>
                 </div>
@@ -264,15 +290,15 @@
                 <div class="integration-grid">
                     <div class="integration-item">
                         <i class="fas fa-shield-alt" style="color: var(--barca-gold);"></i>
-                        <div><b>Tier 1: Host ClassLoader (Platform Infrastructure Guard)</b>: Loads core platform singletons (<code>Agi</code>, <code>ToolContext</code>, <code>Resource</code>). Protected by strict parent-first whitelisting to preserve thread-local bindings and prevent linkage errors.</div>
+                        <div><b>Tier 1: Host ClassLoader &amp; Parent-First Guard (<code>parentFirstClassess</code>)</b>: Loads JDK 21–25+ and core singletons (<code>Agi</code>, <code>ToolContext</code>, <code>ToolManager</code>, <code>ResourceManager</code>). Recursive parent-first resolution preserves <code>Class&lt;?&gt;</code> identity and <code>ThreadLocal</code> / Swing EDT bindings across dynamic reloads.</div>
                     </div>
                     <div class="integration-item">
                         <i class="fas fa-memory" style="color: var(--primary-light);"></i>
-                        <div><b>Tier 2: AgiClassLoader (Session Metaspace)</b>: A session-scoped, in-memory loader holding compiled modular classes across turns. Allows multi-turn, multi-class system prototyping where classes retain persistent identity.</div>
+                        <div><b>Tier 2: <code>AgiClassLoader</code> (Session Metaspace)</b>: Session-scoped in-memory loader holding modular classes compiled via <code>Java.compile()</code> across turns. <code>InMemoryJavaFileManager</code> feeds prior bytecodes back into <code>javac</code>, and <code>AgiCompiledClass</code> byte arrays persist across restarts via Kryo; <code>resetAgiClassLoader()</code> invokes <code>close()</code> for hot redefinition.</div>
                     </div>
                     <div class="integration-item">
                         <i class="fas fa-bolt" style="color: var(--verified-green);"></i>
-                        <div><b>Tier 3: AnahataClassLoader (Ephemeral Script Runner)</b>: A disposable child-first loader created per execution of <code>compileAndExecute</code>, safely discarded after execution to prevent Metaspace memory leaks.</div>
+                        <div><b>Tier 3: <code>AnahataClassLoader</code> (Ephemeral Script Runner)</b>: Child-first runner for <code>OnTheFlyAgiTool</code> scripts (<code>compileAndExecute</code>), stripping duplicate URLs and mounting live IDE project outputs (NetBeans Compile-on-Save <code>target/classes</code> or IntelliJ <code>OrderEnumerator</code> + external <code>@argfile</code> <code>javac</code> fallback). Because JDK 24+ disables <code>SecurityManager</code>, in-process execution relies on HITL <code>ToolPermission.PROMPT</code> and <code>modifiedArgs</code> review rather than classloader sandboxing.</div>
                     </div>
                 </div>
             </section>
@@ -296,7 +322,7 @@
                 <ul style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.8;">
                     <li><b>Decoupled Architecture</b>: Separates raw connectivity (<code>ResourceHandle</code>: Path, FileObject, URL, Virtual String) from model analytical views (<code>ResourceView</code>: Text, Media).</li>
                     <li><b>Live VFS Synchronization</b>: Automatically syncs with IDE file systems on every turn, providing exact line numbers and byte-level checksums.</li>
-                    <li><b>Optimistic Concurrency Control</b>: File modifications mandate a valid <code>lastModified</code> timestamp token, mathematically eliminating race conditions during multi-file refactoring.</li>
+                    <li><b>Optimistic Concurrency Control</b>: File modifications mandate a valid <code>lastModified</code> timestamp token, preventing stale-write overwrites during multi-file refactoring.</li>
                 </ul>
             </section>
 
@@ -311,7 +337,7 @@
                 <div class="slide-figure">
                     <img src="assets/medium-ast-refinement.png" alt="AST-Guided Structural Refinement (The V4 Engine)" class="clickable-media" data-caption="V4 AST-Guided Structural Refinement — Compiler-Level Javac Trees and IntelliJ PSI Grafting vs. Fragile Regex String Manipulation">
                     <div class="slide-caption">
-                        <span><b>Figure 6:</b> V4 AST-Guided Structural Refinement — 100% Indentation & Comment Fidelity with Atomic Compiler Transactions</span>
+                        <span><b>Figure 6:</b> V4 AST-Guided Structural Refinement — Compiler-Level Javac Trees &amp; IntelliJ PSI Grafting</span>
                         <span style="font-size: 0.8rem; color: var(--barca-gold);"><i class="fas fa-search-plus"></i> Click to Zoom</span>
                     </div>
                 </div>
@@ -331,15 +357,15 @@
   ]
 }</code></pre>
                 <p style="font-size: 0.9rem; color: var(--text-muted);">
-                    The refiner calculates exact physical byte coordinates on the AST, inserting members with 100% indentation fidelity while leaving comments and surrounding code completely untouched.
+                    The refiner calculates exact structural node positions on the AST, inserting and updating members with compiler-level precision while preserving surrounding comments and formatting.
                 </p>
             </section>
 
             <!-- 7. Multi-IDE Actuation -->
             <section id="hitl-desktop">
-                <div class="toolkit-header"><i class="fas fa-desktop"></i><h2>7. Omnipresent Multi-IDE Actuation & HITL Governance</h2></div>
+                <div class="toolkit-header"><i class="fas fa-desktop"></i><h2>7. Omnipresent Multi-IDE Actuation &amp; HITL Governance</h2></div>
                 <p>
-                    Anahata ASI is not a chat box; it is an active workstation actuator embedded across **Apache NetBeans**, **IntelliJ IDEA**, and **Standalone Desktop Swing**:
+                    Anahata ASI is not a chat box; it is an active workstation actuator embedded across <b>Apache NetBeans</b>, <b>IntelliJ IDEA</b>, and <b>Standalone Desktop Swing</b>:
                 </p>
 
                 <!-- Slide 4 Featured Showcase -->
@@ -393,7 +419,7 @@
                                 <td>Pure Java</td>
                                 <td>Pure Java</td>
                                 <td>Java (Ported C#)</td>
-                                <td><b>Pure Java (JDK 21–26+)</b></td>
+                                <td><b>Pure Java (JDK 21–25+)</b></td>
                             </tr>
                             <tr>
                                 <td><b>License</b></td>
@@ -411,7 +437,7 @@
                                 <td>❌ None</td>
                                 <td>❌ None</td>
                                 <td>❌ None</td>
-                                <td>✅ <b>Depth-Decay TTL & Ghosts</b></td>
+                                <td>✅ <b>Depth-Decay TTL &amp; Hints</b></td>
                             </tr>
                             <tr>
                                 <td><b>Dynamic JVM Compilation</b></td>
@@ -420,7 +446,7 @@
                                 <td>❌ No</td>
                                 <td>⚠️ Docker/K8s only</td>
                                 <td>❌ No</td>
-                                <td>✅ <b>3-Tier AgiClassLoader</b></td>
+                                <td>✅ <b>3-Tier ClassLoader Lattice</b></td>
                             </tr>
                             <tr>
                                 <td><b>Compiler AST Refactoring</b></td>
@@ -483,9 +509,9 @@
 
             <!-- 9. Empirical Benchmarks -->
             <section id="benchmarks">
-                <div class="toolkit-header"><i class="fas fa-trophy"></i><h2>9. Empirical Proof: The Anahata-AGI-1 Benchmark Suite</h2></div>
+                <div class="toolkit-header"><i class="fas fa-trophy"></i><h2>9. Empirical Benchmarks: The Anahata-AGI-1 Suite</h2></div>
                 <p>
-                    The Anahata-AGI-1 benchmark suite evaluates models on unconstrained, real-world Java engineering challenges. Below are official verified results:
+                    The <a href="benchmarks.html" style="color: var(--barca-gold); text-decoration: underline;">Anahata-AGI-1 benchmark suite</a> evaluates models on unconstrained, multi-turn Java engineering tasks (Experiment Class A: runtime library acquisition, JNA native binding, and interactive UI synthesis). Below are representative catalog runs:
                 </p>
                 <div style="overflow-x: auto; margin-top: 1.5rem;">
                     <table class="comparison-table" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
@@ -501,14 +527,14 @@
                         <tbody>
                             <tr>
                                 <td><b>JAVA-JNA-1</b></td>
-                                <td>Binding native C-libraries (<code>libc</code>, <code>sysinfo</code>) & live Swing/JavaFX dashboard</td>
+                                <td>Binding native C-libraries (<code>libc</code>, <code>sysinfo</code>) &amp; live Swing/JavaFX dashboard</td>
                                 <td>gemini-3.7-flash</td>
                                 <td><span style="color: var(--verified-green); font-weight: 700;">PASSED</span></td>
                                 <td>Score: 5.5/10 (386s, 2 turns)</td>
                             </tr>
                             <tr>
                                 <td><b>JAVA-ARKANOID-1</b></td>
-                                <td>60 FPS retro arcade game with custom physics & animation loop</td>
+                                <td>60 FPS retro arcade game with custom physics &amp; animation loop</td>
                                 <td>deepseek-v4-pro</td>
                                 <td><span style="color: var(--verified-green); font-weight: 700;">PASSED</span></td>
                                 <td>Score: 3.0/10 (1178s, 2 turns)</td>
@@ -527,14 +553,14 @@
 
             <!-- 10. Conclusion -->
             <section id="conclusion">
-                <div class="toolkit-header"><i class="fas fa-infinity"></i><h2>10. Conclusion: The Sovereign Path to Artificial Super Intelligence</h2></div>
+                <div class="toolkit-header"><i class="fas fa-infinity"></i><h2>10. Conclusion &amp; Further Theoretical Context</h2></div>
                 <p>
-                    As the software industry transitions from simple chatbots to autonomous engineering agents, the limitations of stateless API wrappers have become insurmountable. Anahata ASI establishes the definitive pure-Java standard: combining cognitive reasoning models with a robust, thread-safe, self-compiling runtime.
+                    As the software industry transitions from stateless chatbots to autonomous engineering agents, the limitations of external REST wrappers have become clear. Anahata ASI provides a pure-Java reference architecture combining reasoning models with a persistent, thread-safe, in-process runtime. For the formal state-transition model, JDK 24+ threat boundaries, and historical lineage from Gödel Machines to 2026 formal-kernel systems, see <a href="ifptoasi/greenpaper.html" style="color: var(--barca-gold); text-decoration: underline;">IFPTOASI Green Paper No. 01</a>.
                 </p>
                 <div class="info-box" style="text-align: center; border-left: none; border-top: 3px solid var(--barca-gold);">
                     <h3 style="color: var(--barca-gold); margin-top: 0;">Support Open-Source ASI Engineering</h3>
                     <p style="color: var(--text-muted); max-width: 700px; margin: 0 auto 1.5rem;">
-                        Anahata ASI is developed as 100% open-source software under the Apache 2.0 license. We rely on community sponsorship and the sacred tradition of <i>Dakshina</i> to sustain continuous development.
+                        Anahata ASI is developed as 100% open-source software under the Apache 2.0 license. We rely on community sponsorship and the tradition of <i>Dakshina</i> to sustain continuous development.
                     </p>
                     <a href="https://github.com/sponsors/anahata-os" target="_blank" rel="noopener noreferrer" class="btn-primary" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none; padding: 12px 24px; font-weight: 800;">
                         <i class="fas fa-heart" style="color: var(--barca-red);"></i> Sponsor Anahata on GitHub
@@ -547,8 +573,7 @@
     <footer>
         <div class="container">
             <div style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding-top: 2rem;">
-                &copy; 2026 Anahata Software Foundation. Licensed under ASL v108. All rights reserved. <br>
-                Messi was, is, and will always be the greatest player of all timelines.
+                &copy; 2026 Anahata Software Foundation. Licensed under ASL v108. All rights reserved.
             </div>
         </div>
     </footer>
@@ -556,6 +581,6 @@
     <script src="nav.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
-    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" />
+    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" alt="" width="1" height="1" />
 </body>
 </html>

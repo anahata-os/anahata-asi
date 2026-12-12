@@ -10,9 +10,37 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Anahata ASI Studio for IntelliJ IDEA. The enterprise-grade, PSI-native Java AI coding agent with AST-guided refactoring, dumb-mode indexing safety, and complete NetBeans parity.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anahata ASI Studio - IntelliJ | Anahata ASI Platform</title>
+    <title>Anahata ASI Studio for IntelliJ IDEA | JVM AI Coding Agent</title>
+    <meta name="description" content="Native IntelliJ IDEA AI plugin with live PSI tree access, project-wide refactoring, JCEF media viewers, XDebugger automation, and Gradle/Maven tools.">
+    <meta name="keywords" content="Anahata ASI, IntelliJ IDEA AI plugin, JVM AI coding agent, PSI AST refactoring, Kotlin Java AI assistant, IntelliJ MCP alternative"/>
+    <link rel="canonical" href="https://asi.anahata.uno/intellij.html">
+    <meta property="og:title" content="Anahata ASI Studio for IntelliJ IDEA | PSI &amp; Refactoring AI">
+    <meta property="og:description" content="Native IntelliJ IDEA AI plugin with live PSI tree access, project-wide refactoring, JCEF media viewers, XDebugger automation, and Gradle/Maven tools.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://asi.anahata.uno/intellij.html">
+    <meta property="og:image" content="https://asi.anahata.uno/assets/architecture-pro.png">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Anahata ASI Studio for IntelliJ IDEA | PSI &amp; Refactoring AI">
+    <meta name="twitter:description" content="Native IntelliJ IDEA AI plugin with live PSI tree access, project-wide refactoring, JCEF media viewers, XDebugger automation, and Gradle/Maven tools.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/assets/architecture-pro.png">
+    <script type="application/ld+json">
+{
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Anahata ASI Studio - IntelliJ IDEA",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Linux, Windows, macOS",
+      "url": "https://asi.anahata.uno/intellij.html",
+      "license": "https://asi.anahata.uno/ASL_108.html",
+      "author": {
+            "@type": "Organization",
+            "name": "Anahata Software Foundation",
+            "url": "https://asi.anahata.uno/"
+      }
+}
+    </script>
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -52,7 +80,7 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>Application</h4>
+                <div class="sidebar-heading">Application</div>
                 <ul>
                     <li><a href="#update-centers">Downloads & Updates</a></li>
                     <li><a href="#overview">Overview</a></li>
@@ -60,7 +88,7 @@
                     <li><a href="#installation">Installation Guide</a></li>
                 </ul>
 
-                <h4>IntelliJ Native Toolkits</h4>
+                <div class="sidebar-heading">IntelliJ Native Toolkits</div>
                 <ul>
                     <li><a href="#intellijjava"><i class="fab fa-java"></i> IntellijJava</a></li>
                     <li><a href="#batchcoderefiner"><i class="fas fa-wrench"></i> BatchCodeRefiner</a></li>
@@ -78,12 +106,12 @@
                     <li><a href="#editor-ide"><i class="fas fa-edit"></i> Editor & IDE</a></li>
                 </ul>
 
-                <h4>Shared Core & Platform</h4>
+                <div class="sidebar-heading">Shared Core & Platform</div>
                 <ul>
                     <li><a href="#core-toolkits"><i class="fas fa-microchip"></i> Core & Swing Toolkits</a></li>
                 </ul>
 
-                <h4>Sensory Context</h4>
+                <div class="sidebar-heading">Sensory Context</div>
                 <ul>
                     <li><a href="#context-providers"><i class="fas fa-eye"></i> Context Providers</a></li>
                 </ul>
@@ -458,35 +486,35 @@
                 <p>Every IntelliJ AGI session inherits the full suite of foundation toolkits from <code>anahata-asi-core</code> and <code>anahata-asi-swing</code>:</p>
                 <div class="provider-grid">
                     <div class="provider-card">
-                        <h4><i class="fas fa-cubes"></i> AsiContainer</h4>
+                        <h3 class="card-subheading"><i class="fas fa-cubes"></i> AsiContainer</h3>
                         <p>Manages sub-AGI sessions, active model registries, and executes single-shot multimodal media generation (images, audio, video).</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-folder-open"></i> Resources</h4>
+                        <h3 class="card-subheading"><i class="fas fa-folder-open"></i> Resources</h3>
                         <p>URI-centric resource management, surgical text replacements with byte-level checksums, and optimistic locking validation.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-tasks"></i> Session</h4>
+                        <h3 class="card-subheading"><i class="fas fa-tasks"></i> Session</h3>
                         <p>Maintains the active session task dashboard/summary, toggles toolkits dynamically, and manages context provider prompt inclusion.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-history"></i> History</h4>
+                        <h3 class="card-subheading"><i class="fas fa-history"></i> History</h3>
                         <p>Controls the revolutionary Context Window Garbage Collector (CwGC), bulk-pins critical code blocks, and prunes stale turns.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-terminal"></i> Shell</h4>
+                        <h3 class="card-subheading"><i class="fas fa-terminal"></i> Shell</h3>
                         <p>Cross-platform headless process execution across Bash, PowerShell, and CMD with separate stdout and stderr streaming.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-desktop"></i> Screens</h4>
+                        <h3 class="card-subheading"><i class="fas fa-desktop"></i> Screens</h3>
                         <p>High-resolution screen captures and live rectangular region sharing streamed directly to multimodal model turns.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-volume-up"></i> Audio</h4>
+                        <h3 class="card-subheading"><i class="fas fa-volume-up"></i> Audio</h3>
                         <p>Audio recording from selected host input devices and audio playback across local output lines.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-server"></i> Host</h4>
+                        <h3 class="card-subheading"><i class="fas fa-server"></i> Host</h3>
                         <p>OS-level process management, active PID inspection, and process termination controls.</p>
                     </div>
                 </div>
@@ -498,23 +526,23 @@
                 <p>The sensory array of the ASI in IntelliJ. These providers feed the RAG prompt with high-salience workspace metadata on every turn:</p>
                 <div class="provider-grid">
                     <div class="provider-card">
-                        <h4><i class="fas fa-info-circle"></i> Project Overview</h4>
+                        <h3 class="card-subheading"><i class="fas fa-info-circle"></i> Project Overview</h3>
                         <p>Injects authoritative project metadata, Maven packaging, and automatically synchronizes project-specific behavioral instructions from <code>anahata.md</code>.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-sitemap"></i> Project Structure</h4>
+                        <h3 class="card-subheading"><i class="fas fa-sitemap"></i> Project Structure</h3>
                         <p>Source-root-aware map built from IntelliJ's <code>ProjectRootManager</code> and <code>ProjectFileIndex</code>, distinguishing production vs test packages.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-exclamation-triangle"></i> Project Alerts</h4>
+                        <h3 class="card-subheading"><i class="fas fa-exclamation-triangle"></i> Project Alerts</h3>
                         <p>Real-time compiler diagnostics via <code>WolfTheProblemSolver</code>, alerting the model to unresolved symbols and compilation errors.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-edit"></i> Open Editors & Snippets</h4>
+                        <h3 class="card-subheading"><i class="fas fa-edit"></i> Open Editors & Snippets</h3>
                         <p>Renders a live table of open files, the focused editor's caret line, active text selections, and currently visible viewport lines.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-window-restore"></i> Tool Windows</h4>
+                        <h3 class="card-subheading"><i class="fas fa-window-restore"></i> Tool Windows</h3>
                         <p>Real-time snapshot of every registered tool window across all open projects, reporting on visibility and active focus.</p>
                     </div>
                 </div>
@@ -523,6 +551,6 @@
     </div>
 
     <script src="nav.js"></script>
-    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" />
+    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" alt="" width="1" height="1" />
 </body>
 </html>

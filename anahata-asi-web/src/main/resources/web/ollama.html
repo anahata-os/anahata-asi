@@ -10,9 +10,20 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Anahata ASI Ollama Provider. Air-gapped, zero cloud dependency, sovereign local intelligence with live GPU VRAM monitoring and 1-click model pulling.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Local Ollama | Anahata ASI Platform</title>
+    <title>Local Ollama Java Integration | Air-Gapped LLMs in Anahata ASI</title>
+    <meta name="description" content="Run sovereign, air-gapped local LLMs with Anahata ASI Ollama integration, live GPU VRAM telemetry, model pulling, and zero cloud egress.">
+    <link rel="canonical" href="https://asi.anahata.uno/ollama.html">
+    <meta property="og:title" content="Local Ollama Java Integration | Air-Gapped LLMs in Anahata ASI">
+    <meta property="og:description" content="Run sovereign, air-gapped local LLMs with Anahata ASI Ollama integration, live GPU VRAM telemetry, model pulling, and zero cloud egress.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://asi.anahata.uno/ollama.html">
+    <meta property="og:image" content="https://asi.anahata.uno/assets/logos/uno.anahata.asi.ollama.OllamaAiProvider.png">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Local Ollama Java Integration | Air-Gapped LLMs in Anahata ASI">
+    <meta name="twitter:description" content="Run sovereign, air-gapped local LLMs with Anahata ASI Ollama integration, live GPU VRAM telemetry, model pulling, and zero cloud egress.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/assets/logos/uno.anahata.asi.ollama.OllamaAiProvider.png">
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -51,7 +62,7 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>Ollama Provider</h4>
+                <div class="sidebar-heading">Ollama Provider</div>
                 <ul>
                     <li><a href="#overview" class="active">Overview</a></li>
                     <li><a href="#vram-monitor">GPU VRAM Monitor</a></li>
@@ -93,12 +104,12 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1.5rem 0;">
                     <div class="adapter-box" style="margin: 0; border-top: 4px solid var(--barca-gold);">
                         <i class="fas fa-microchip" style="color: var(--barca-gold); font-size: 1.4rem; margin-bottom: 0.8rem; display: block;"></i>
-                        <h4>Native <code>/api/ps</code> Inspection</h4>
+                        <h3 class="card-subheading">Native <code>/api/ps</code> Inspection</h3>
                         <p>Monitors exactly which models are loaded in host RAM and dedicated GPU VRAM, along with active context length, parameter count, and quantization level (e.g. <code>Q4_K_M</code>).</p>
                     </div>
                     <div class="adapter-box" style="margin: 0; border-top: 4px solid var(--verified-green);">
                         <i class="fas fa-trash-arrow-up" style="color: var(--verified-green); font-size: 1.4rem; margin-bottom: 0.8rem; display: block;"></i>
-                        <h4>Instant GPU Memory Unloading</h4>
+                        <h3 class="card-subheading">Instant GPU Memory Unloading</h3>
                         <p>Need GPU memory for gaming, training, or switching models? The <b>"Unload from Memory"</b> button sends an atomic <code>keep_alive: 0</code> call to release dedicated VRAM instantly without killing the server process.</p>
                     </div>
                 </div>
@@ -153,6 +164,6 @@
     </div>
 
     <script src="nav.js"></script>
-    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" />
+    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" alt="" width="1" height="1" />
 </body>
 </html>

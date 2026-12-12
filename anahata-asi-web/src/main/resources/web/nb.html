@@ -11,9 +11,40 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Anahata ASI Studio for NetBeans. The ultimate enterprise Java coding agent with AST-guided refactoring, strict security, and JIT compilation.">
+    <meta name="description" content="Anahata ASI Studio for Apache NetBeans: autonomous Java IDE agent with AST-guided refactoring, human-in-the-loop governance, and live JVM execution.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anahata ASI Studio - NetBeans | Anahata ASI Platform</title>
+    <title>Anahata ASI Studio for NetBeans | Java AI Coding Agent &amp; Plugin</title>
+    <meta name="keywords" content="Anahata ASI, NetBeans AI plugin, Java AI coding agent, Apache NetBeans LLM, AST refactoring, BatchCodeRefiner, NbJava, OpenJDK AI"/>
+    <link rel="canonical" href="https://asi.anahata.uno/nb.html">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://asi.anahata.uno/nb.html">
+    <meta property="og:title" content="Anahata ASI Studio - NetBeans | Anahata ASI Platform">
+    <meta property="og:description" content="Autonomous Java IDE agent for Apache NetBeans with AST-guided refactoring, human-in-the-loop diff governance, and live JVM execution.">
+    <meta property="og:image" content="https://asi.anahata.uno/screenshots/netbeans/NbJava.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Anahata ASI Studio - NetBeans | Anahata ASI Platform">
+    <meta name="twitter:description" content="Autonomous Java IDE agent for Apache NetBeans with AST-guided refactoring, human-in-the-loop diff governance, and live JVM execution.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/screenshots/netbeans/NbJava.png">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Anahata ASI Studio - NetBeans",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Linux, Windows, macOS",
+      "softwareRequirements": "Apache NetBeans 28+, JDK 21+",
+      "url": "https://asi.anahata.uno/nb.html",
+      "image": "https://asi.anahata.uno/screenshots/netbeans/NbJava.png",
+      "license": "https://asi.anahata.uno/ASL_108.html",
+      "author": {
+        "@type": "Organization",
+        "name": "Anahata Software Foundation",
+        "url": "https://asi.anahata.uno/"
+      },
+      "description": "Autonomous Java IDE agent for Apache NetBeans with AST-guided refactoring, human-in-the-loop governance, and live JVM execution."
+    }
+    </script>
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -74,7 +105,7 @@
         .provider-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; margin-top: 2rem; }
         .provider-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 10px; padding: 1.5rem; transition: var(--transition); border-top: 3px solid var(--barca-gold); }
         .provider-card:hover { background: rgba(255,255,255,0.04); border-color: var(--primary-light); transform: translateY(-3px); }
-        .provider-card h4 { color: var(--white); margin: 0 0 0.8rem; font-size: 1.1rem; display: flex; align-items: center; gap: 0.6rem; }
+        .provider-card h3 { color: var(--white); margin: 0 0 0.8rem; font-size: 1.1rem; display: flex; align-items: center; gap: 0.6rem; }
         .provider-card p { color: var(--text-muted); font-size: 0.85rem; line-height: 1.5; margin: 0; }
 
         /* Tabbed Pane Styles */
@@ -94,7 +125,7 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>Application</h4>
+                <div class="sidebar-heading">Application</div>
                 <ul>
                     <li><a href="#update-centers">Downloads & Updates</a></li>
                     <li><a href="#overview">Overview</a></li>
@@ -102,7 +133,7 @@
                     <li><a href="#comparison">Industry Comparison</a></li>
                 </ul>
                 
-                <h4>NetBeans Toolkits</h4>
+                <div class="sidebar-heading">NetBeans Toolkits</div>
                 <ul>
                     <li><a href="#nbjava"><i class="fab fa-java"></i> NbJava</a></li>
                     <li><a href="#refactor"><i class="fas fa-magic"></i> Refactor</a></li>
@@ -117,12 +148,12 @@
                     <li><a href="#nbterminal"><i class="fas fa-terminal"></i> NbTerminal</a></li>
                 </ul>
 
-                <h4>Core Toolkits</h4>
+                <div class="sidebar-heading">Core Toolkits</div>
                 <ul>
                     <li><a href="#core-toolkits-matrix"><i class="fas fa-cube"></i> Core Registry</a></li>
                 </ul>
 
-                <h4>Sensory Context</h4>
+                <div class="sidebar-heading">Sensory Context</div>
                 <ul>
                     <li><a href="#context-providers"><i class="fas fa-eye"></i> Context Providers</a></li>
                 </ul>
@@ -363,7 +394,7 @@
                         <p class="subtitle">Anahata ASI Container Reference Implementation and SDK for developing custom Anahata ASI Containers</p>
                         <div class="usp-list">
                             <div class="usp-item"><i class="fas fa-check-circle"></i> Stateful, Persistent, Multimodal, Annotation driven AGI Toolkits with built-in EJB/Servlet style context propagation and prompt augmentation. Request / Session / Application attribute Maps. Lifecycle Management. Hierarchical Context Providers.</div>
-                            <div class="usp-item"><i class="fas fa-check-circle"></i> Fully Autonomous, Fully Observable, Fully Auditable JVM Agent with per-tool security. Flight Recorder, Autobackups. Editable, reviewable, re-runnable tool calls.</div>
+                            <div class="usp-item"><i class="fas fa-check-circle"></i> Fully Autonomous, Fully Observable, Fully Auditable JVM Agent with per-tool permission governance. Flight Recorder, Autobackups. Editable, reviewable, re-runnable tool calls.</div>
                             <div class="usp-item"><i class="fas fa-check-circle"></i> CwGC - Two-stage Context Window Garbage Collector with configurable, fine grained, depth based reclamation: per part type, toolkit or tool. Both model and user can Prune (Soft delete) / Unprune or Pin any item in the history, check the Garbage Collection Logs for infinitely running sessions.</div>
                             <div class="usp-item"><i class="fas fa-check-circle"></i> Custom ResourceHandle (NbHandle) to treat FileObjects like any other Anahata ASI resource. Custom ResourceUI for netbeans syntax highlighting, open in editor, select in projects. Custom ParameterRenderers for netbeans native diff viewer. Custom Context Window Event Listeners to highlight resources in context in the NetBeans</div>
                         </div>
@@ -377,59 +408,59 @@
                         <div class="carousel-caption">Real-time visual context awareness — files light up in the Projects view the moment the agent loads them or you add them to context.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/NetBeansLiveScreenSharingAdrianaLima.png" alt="Live Screen Sharing" class="clickable-media" data-caption="Live Screen Sharing - Share your screen, individual monitors, or custom regions with the ASI for multimodal visual feedback.">
+                        <img src="screenshots/netbeans/NetBeansLiveScreenSharingAdrianaLima.png" alt="Live Screen Sharing" loading="lazy" class="clickable-media" data-caption="Live Screen Sharing - Share your screen, individual monitors, or custom regions with the ASI for multimodal visual feedback.">
                         <div class="carousel-caption">Live Screen Sharing - Share your screen, individual monitors, or custom regions with the ASI for multimodal visual feedback.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/NbJava.png" alt="NbJava JIT Compiler" class="clickable-media" data-caption="Singularity Engine - JIT compilation and execution of LLM generated code.">
+                        <img src="screenshots/netbeans/NbJava.png" alt="NbJava JIT Compiler" loading="lazy" class="clickable-media" data-caption="Singularity Engine - JIT compilation and execution of LLM generated code.">
                         <div class="carousel-caption">Run, Edit, Re-Run LLM generated Java code against your project sources with Anahata's JIT Compiler</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/NetBeansBundledLWJGL.png" alt="High-Fidelity 3D Prototyping" class="clickable-media" data-caption="High-Fidelity 3D Prototyping - Bundled LWJGL & OpenGL support for raw, real-time 3D engineering directly on the JVM.">
+                        <img src="screenshots/netbeans/NetBeansBundledLWJGL.png" alt="High-Fidelity 3D Prototyping" loading="lazy" class="clickable-media" data-caption="High-Fidelity 3D Prototyping - Bundled LWJGL & OpenGL support for raw, real-time 3D engineering directly on the JVM.">
                         <div class="carousel-caption">High-Fidelity 3D Prototyping - Bundled LWJGL & OpenGL support for raw, real-time 3D engineering directly on the JVM.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/InlineAIAnnotations.png" alt="Inline AI Annotations" class="clickable-media" data-caption="Agentic Feedback - Real-time AI suggestions and diagnostics painted directly onto source code lines.">
+                        <img src="screenshots/netbeans/InlineAIAnnotations.png" alt="Inline AI Annotations" loading="lazy" class="clickable-media" data-caption="Agentic Feedback - Real-time AI suggestions and diagnostics painted directly onto source code lines.">
                         <div class="carousel-caption">Agentic Feedback - Real-time inlined AI explanations overlayed over intended changes.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/NbHandleForFileObjectIntegration.png" alt="Custom FileObject Resource Adapter" class="clickable-media" data-caption="Custom FileObject Resource adapter for tracking changes to resources in context">
+                        <img src="screenshots/netbeans/NbHandleForFileObjectIntegration.png" alt="Custom FileObject Resource Adapter" loading="lazy" class="clickable-media" data-caption="Custom FileObject Resource adapter for tracking changes to resources in context">
                         <div class="carousel-caption">Custom FileObject Resource adapter for synching file changes to resources in context</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/ProjectStructureContextProvider.png" alt="Project Structure" class="clickable-media" data-caption="Directory Tree for NetBeans Source Groups with element kinds, versioning info and inner classess">
+                        <img src="screenshots/netbeans/ProjectStructureContextProvider.png" alt="Project Structure" loading="lazy" class="clickable-media" data-caption="Directory Tree for NetBeans Source Groups with element kinds, versioning info and inner classess">
                         <div class="carousel-caption">Directory Tree for all Project Source Groups with element kinds, inner types, versioning info and file sizes.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/ProjectAlertsContextProvider.png" alt="Project Alerts" class="clickable-media" data-caption="Metabolic Diagnostics - Monitoring compiler errors and project health via context providers.">
+                        <img src="screenshots/netbeans/ProjectAlertsContextProvider.png" alt="Project Alerts" loading="lazy" class="clickable-media" data-caption="Metabolic Diagnostics - Monitoring compiler errors and project health via context providers.">
                         <div class="carousel-caption">Instant Diagnostics - Monitoring compiler errors and project health via context providers.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/RadioTool.png" alt="Radio Toolkit" class="clickable-media" data-caption="Focused Development - The integrated Radio toolkit providing the soundtrack for Tiki-Taka coding.">
+                        <img src="screenshots/netbeans/RadioTool.png" alt="Radio Toolkit" loading="lazy" class="clickable-media" data-caption="Focused Development - The integrated Radio toolkit providing the soundtrack for Tiki-Taka coding.">
                         <div class="carousel-caption">Focused Development - The integrated Radio toolkit providing the soundtrack for Tiki-Taka coding.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/ContextWindowGarbageCollector.png" alt="Context Window GC" class="clickable-media" data-caption="Metabolic Intelligence - Real-time tracking of the context window garbage collector.">
+                        <img src="screenshots/netbeans/ContextWindowGarbageCollector.png" alt="Context Window GC" loading="lazy" class="clickable-media" data-caption="Metabolic Intelligence - Real-time tracking of the context window garbage collector.">
                         <div class="carousel-caption">Metabolic Intelligence - Real-time tracking of the context window garbage collector.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/editable-java-tool-calls-shl.png" alt="Editable Tool Calls" class="clickable-media" data-caption="Human-in-the-Loop - Edit tool parameters and Java payloads with syntax highlighting.">
+                        <img src="screenshots/netbeans/editable-java-tool-calls-shl.png" alt="Editable Tool Calls" loading="lazy" class="clickable-media" data-caption="Human-in-the-Loop - Edit tool parameters and Java payloads with syntax highlighting.">
                         <div class="carousel-caption">Human-in-the-Loop - Edit tool parameters and Java payloads with syntax highlighting before execution.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/tool-permissions-preferences.png" alt="Tool Permissions" class="clickable-media" data-caption="Security First - Manage granular Prompt, Always, or Never permissions for 148 tools.">
+                        <img src="screenshots/netbeans/tool-permissions-preferences.png" alt="Tool Permissions" loading="lazy" class="clickable-media" data-caption="Security First - Manage granular Prompt, Always, or Never permissions for 148 tools.">
                         <div class="carousel-caption">Security First - Manage granular Prompt, Always, or Never permissions for 148 tools.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/asi-container-preferences-ai-providers.png" alt="AI Provider Preferences" class="clickable-media" data-caption="Universal Hub - Configure multiple models and API keys to prevent vendor lock-in.">
+                        <img src="screenshots/netbeans/asi-container-preferences-ai-providers.png" alt="AI Provider Preferences" loading="lazy" class="clickable-media" data-caption="Universal Hub - Configure multiple models and API keys to prevent vendor lock-in.">
                         <div class="carousel-caption">Universal Hub - Configure multiple models and API keys to prevent vendor lock-in.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/ollamaaiproviderpanel.png" alt="Local Ollama AI Provider" class="clickable-media" data-caption="Local Ollama - Real-time GPU VRAM telemetry and 1-Click model pulling from ollama.com.">
+                        <img src="screenshots/ollamaaiproviderpanel.png" alt="Local Ollama AI Provider" loading="lazy" class="clickable-media" data-caption="Local Ollama - Real-time GPU VRAM telemetry and 1-Click model pulling from ollama.com.">
                         <div class="carousel-caption">Local Ollama - Real-time GPU VRAM Telemetry & 1-Click Model Pulling.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/netbeans/CollaborativeNetBeansTerminal.png" alt="Collaborative NetBeans Terminal" class="clickable-media" data-caption="Collaborative Terminal - Integrated NetBeans terminal tab shared interactively between the user and the model.">
+                        <img src="screenshots/netbeans/CollaborativeNetBeansTerminal.png" alt="Collaborative NetBeans Terminal" loading="lazy" class="clickable-media" data-caption="Collaborative Terminal - Integrated NetBeans terminal tab shared interactively between the user and the model.">
                         <div class="carousel-caption">Collaborative Terminal - Integrated NetBeans terminal tab shared interactively between the user and the model</div>
                     </div>
                     <a class="prev" onclick="plusSlides(-1)">&#10094;</a>
@@ -440,7 +471,7 @@
                     <div class="integration-item"><i class="fas fa-terminal"></i> Natural Language control of NetBeans - Open and close projects, open and close files, clean, build, shut down, select in projects, files or favourites, hundreds of NetBeans APIs available to the model.</div>
                     <div class="integration-item"><i class="fas fa-shield-alt"></i> NetBeans Problem Provider, Compiler Alerts and Hint Integration - Automatic, On-the-turn compiler alerts. If you see an error badge the model will get the detailed compile error, project warnings or problems. Fetch and fix editor hints like 'remove unused imports' across all files and projects.</div>
                     <div class="integration-item"><i class="fas fa-search"></i> NetBeans Maven index integration - Ultra fast artifact search across all public or private maven repositories listed in settings.xml</div>
-                    <div class="integration-item"><i class="fas fa-link"></i> Unified Resource Management - Multimodal Local And Remote Resources, Custom NbHandle for FileObject integration - Ctrol + O tools for the model to "Single-Shot" fetch any dependency sources.</div>
+                    <div class="integration-item"><i class="fas fa-link"></i> Unified Resource Management - Multimodal Local And Remote Resources, Custom NbHandle for FileObject integration - Ctrl + O tools for the model to "Single-Shot" fetch any dependency sources.</div>
                     <div class="integration-item"><i class="fas fa-history"></i> Autobackups - Context Window Flight Recorder - Fully Auditable Agentic Execution - Persists the AgiContainer on every turn and after each executed tool.</div>
                 </div>
 
@@ -565,7 +596,7 @@
                             '</tr>' +
                             '<tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">' +
                                 '<td style="padding: 1rem; font-weight: 700;">Context Window Metabolism</td>' +
-                                '<td style="padding: 1rem; background: rgba(44, 122, 123, 0.05); border-left: 2px solid rgba(44, 122, 123, 0.5);"><b>Context Window Garbage Collector (CwGC)</b> mathematically guarantees you never hit token limits by leaving \'Semantic Ghosts\' in the prompt.</td>' +
+                                '<td style="padding: 1rem; background: rgba(44, 122, 123, 0.05); border-left: 2px solid rgba(44, 122, 123, 0.5);"><b>Context Window Garbage Collector (CwGC)</b> keeps active prompt growth bounded via deterministic depth-TTL pruning, metadata hints, and manual pinning.</td>' +
                                 '<td style="padding: 1rem; border-left: 1px solid rgba(255,255,255,0.05); opacity: 0.8;">' + data.context + '</td>' +
                             '</tr>' +
                             '<tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">' +
@@ -674,7 +705,7 @@
                 <ul class="toolkit-highlights">
                     <li><b>Ctrl+O Mastery</b>: The model uses the same binary index as the IDE to find types across the entire project graph instantly.</li>
                     <li><b>Hierarchy Exploration</b>: Recursively build implementation and inheritance trees for any type in the classpath.</li>
-                    <li><b>Dependency Inspecter</b>: Fetch source code and Javadoc for project dependencies in a single shot without manual navigation.</li>
+                    <li><b>Dependency Inspector</b>: Fetch source code and Javadoc for project dependencies in a single shot without manual navigation.</li>
                 </ul>
                 <div class="tool-grid">
                     <div class="tool-card"><span class="tool-sig">findTypes(query, ...) <span class="badge-perm perm-always">Always</span></span><p class="tool-desc">Index-based search across all projects (Ctrl+O).</p></div>
@@ -807,27 +838,27 @@
                 <p>The sensory array of the ASI. These providers feed the RAG message with high-salience, real-time IDE metadata.</p>
                 <div class="provider-grid">
                     <div class="provider-card">
-                        <h4><i class="fas fa-info-circle"></i> Project Overview</h4>
+                        <h3><i class="fas fa-info-circle"></i> Project Overview</h3>
                         <p>Injects authoritative metadata, available actions, declared dependencies, and automatically synchronizes project-specific instructions from anahata.md.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-sitemap"></i> Project Structure</h4>
+                        <h3><i class="fas fa-sitemap"></i> Project Structure</h3>
                         <p>Provides a unified, architecturally-aware view of the project, including logical Java packages, physical resources, versioning info, and inner class hierarchies.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-folder-open"></i> Project Files</h4>
+                        <h3><i class="fas fa-folder-open"></i> Project Files</h3>
                         <p>Renders a real-time Markdown tree of the entire project directory, distinguishing between root files and source groups for precise surgical targeting.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-exclamation-triangle"></i> Project Alerts</h4>
+                        <h3><i class="fas fa-exclamation-triangle"></i> Project Alerts</h3>
                         <p>Continuous monitoring of Java compiler errors and project health, providing the ASI with metabolic awareness of broken code and workspace problems.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-window-restore"></i> Open Windows</h4>
+                        <h3><i class="fas fa-window-restore"></i> Open Windows</h3>
                         <p>Observability into the user's visual workspace, reporting on all active editor tabs, explorer views, and docked TopComponents.</p>
                     </div>
                     <div class="provider-card">
-                        <h4><i class="fas fa-terminal"></i> Output Monitor</h4>
+                        <h3><i class="fas fa-terminal"></i> Output Monitor</h3>
                         <p>Streaming build logs and process output from all active tabs in the NetBeans Output Window, enabling real-time debugging and feedback loops.</p>
                     </div>
                 </div>
@@ -917,7 +948,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
     <script src="nav.js"></script>
-    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" />
+    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" alt="" width="1" height="1" />
     
 </body>
 </html>

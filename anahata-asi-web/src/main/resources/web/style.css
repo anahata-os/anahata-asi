@@ -233,11 +233,14 @@ body {
     padding-right: 1.5rem; 
 }
 
-.sidebar-nav h4 { 
+.sidebar-nav h4,
+.sidebar-nav .sidebar-heading {
     color: var(--barca-gold); 
     text-transform: uppercase; 
     font-size: 0.7rem; 
+    font-weight: 700;
     letter-spacing: 2px; 
+    margin-top: 1.33em;
     margin-bottom: 1.5rem; 
     border-bottom: 1px solid rgba(237, 187, 0, 0.2); 
     padding-bottom: 8px; 
@@ -651,7 +654,8 @@ footer {
 }
 
 .footer-brand img { height: 45px; margin-bottom: 1.5rem; }
-.footer-links h4, .footer-legal h4 { margin-bottom: 2rem; font-size: 1.2rem; color: var(--white); }
+.footer-links h4, .footer-legal h4,
+.footer-links .footer-heading, .footer-legal .footer-heading { margin-bottom: 2rem; font-size: 1.2rem; color: var(--white); }
 .footer-links a, .footer-legal a {
     display: block;
     color: var(--text-muted);
@@ -668,4 +672,36 @@ footer {
     .footer-grid { grid-template-columns: 1fr; }
     .barca-flex { flex-direction: column; text-align: center; }
     .menu-toggle { display: block; }
+}
+
+/* Semantic Heading Normalization (preserves exact visual scale without skipping h1->h4/h5) */
+.main-content h2.card-subheading,
+.main-content h3.card-subheading,
+.callout-card h2.card-subheading,
+.feature-card h2.card-subheading,
+.feature-card h3.card-subheading {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.35;
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-top: 0;
+    margin-bottom: 0.75rem;
+    text-transform: none;
+}
+
+.main-content h3.card-subheading-sm,
+.main-content h4.card-subheading-sm,
+.feature-card h3.card-subheading-sm,
+.feature-card h4.card-subheading-sm,
+.spec-grid h3.card-subheading-sm,
+.spec-grid h4.card-subheading-sm {
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1.35;
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-top: 0;
+    margin-bottom: 0.5rem;
+    text-transform: none;
 }

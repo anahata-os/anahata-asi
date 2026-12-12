@@ -9,9 +9,20 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Anahata ASI OpenAI Adapter. Connects the Java ASI container to the modern Responses API for Native Web Search and Code Interpreter support.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anahata OpenAI | Anahata ASI Platform</title>
+    <title>OpenAI Responses API Java Adapter | Anahata ASI Provider</title>
+    <meta name="description" content="Native Java implementation of the OpenAI Responses API (/v1/responses) with item adaptation, reasoning tokens, and structured tool calling.">
+    <link rel="canonical" href="https://asi.anahata.uno/openai.html">
+    <meta property="og:title" content="OpenAI Responses API Java Adapter | Anahata ASI Provider">
+    <meta property="og:description" content="Native Java implementation of the OpenAI Responses API (/v1/responses) with item adaptation, reasoning tokens, and structured tool calling.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://asi.anahata.uno/openai.html">
+    <meta property="og:image" content="https://asi.anahata.uno/assets/logos/uno.anahata.asi.openai.OpenAiResponsesProvider.png">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="OpenAI Responses API Java Adapter | Anahata ASI Provider">
+    <meta name="twitter:description" content="Native Java implementation of the OpenAI Responses API (/v1/responses) with item adaptation, reasoning tokens, and structured tool calling.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/assets/logos/uno.anahata.asi.openai.OpenAiResponsesProvider.png">
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -31,7 +42,7 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>OpenAI Adapter</h4>
+                <div class="sidebar-heading">OpenAI Adapter</div>
                 <ul>
                     <li><a href="#overview" class="active">Overview</a></li>
                     <li><a href="#endpoints">Dual-Endpoint Strategy</a></li>
@@ -54,11 +65,11 @@
                 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin: 2rem 0;">
                     <div class="adapter-box" style="margin: 0; border-top: 4px solid var(--barca-gold);">
-                        <h4><i class="fas fa-layer-group"></i> Responses API (/v1/responses)</h4>
+                        <h3 class="card-subheading"><i class="fas fa-layer-group"></i> Responses API (/v1/responses)</h3>
                         <p>The <code>OpenAiResponsesProvider</code> maps Anahata's context directly into OpenAI's stateful items architecture, ensuring strict referential integrity between messages, reasoning blocks, and tool calls.</p>
                     </div>
                     <div class="adapter-box" style="margin: 0; border-top: 4px solid var(--primary-light);">
-                        <h4><i class="fas fa-comments"></i> Chat Completions (/v1/chat/completions)</h4>
+                        <h3 class="card-subheading"><i class="fas fa-comments"></i> Chat Completions (/v1/chat/completions)</h3>
                         <p>The <code>OpenAiChatCompletionsProvider</code> guarantees robust fallback compatibility with standard conversational pipelines and third-party compatible endpoints.</p>
                     </div>
                 </div>
@@ -69,11 +80,11 @@
                 <p>OpenAI provides powerful server-side tools that we expose natively through the Anahata container via the Responses API.</p>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin: 2rem 0;">
                     <div class="adapter-box" style="margin: 0; border-top: 4px solid var(--barca-blue);">
-                        <h4><i class="fas fa-globe"></i> Web Search</h4>
+                        <h3 class="card-subheading"><i class="fas fa-globe"></i> Web Search</h3>
                         <p>We seamlessly integrate OpenAI's native <code>web_search</code>, allowing the model to browse live data. Results, citations, and entry points are harvested and injected straight into Anahata's <code>GroundingMetadata</code>.</p>
                     </div>
                     <div class="adapter-box" style="margin: 0; border-top: 4px solid var(--verified-green);">
-                        <h4><i class="fas fa-laptop-code"></i> Code Interpreter</h4>
+                        <h3 class="card-subheading"><i class="fas fa-laptop-code"></i> Code Interpreter</h3>
                         <p>Enables secure Python execution within OpenAI's sandbox. The adapter harvests execution logs and generated images, mapping them perfectly to Anahata <code>BlobPart</code>s.</p>
                     </div>
                 </div>
@@ -87,6 +98,6 @@
     </div>
 
     <script src="nav.js"></script>
-    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" />
+    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" alt="" width="1" height="1" />
 </body>
 </html>

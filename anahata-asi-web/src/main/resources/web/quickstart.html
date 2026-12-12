@@ -11,9 +11,20 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Developer Quick Start for Anahata ASI. Launch a headless AI container, embed it in a Java Swing app, or create custom NetBeans tools.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quick Start | Anahata ASI Platform</title>
+    <title>Anahata ASI Quick Start | Maven Dependencies &amp; Setup Guide</title>
+    <meta name="description" content="Get started with Anahata ASI in minutes: Maven artifacts, NetBeans/IntelliJ plugin installation, Swing integration, and anahata-skills.md setup.">
+    <link rel="canonical" href="https://asi.anahata.uno/quickstart.html">
+    <meta property="og:title" content="Anahata ASI Quick Start | Maven Dependencies &amp; Setup Guide">
+    <meta property="og:description" content="Get started with Anahata ASI in minutes: Maven artifacts, NetBeans/IntelliJ plugin installation, Swing integration, and anahata-skills.md setup.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://asi.anahata.uno/quickstart.html">
+    <meta property="og:image" content="https://asi.anahata.uno/assets/architecture-pro.png">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Anahata ASI Quick Start | Maven Dependencies &amp; Setup Guide">
+    <meta name="twitter:description" content="Get started with Anahata ASI in minutes: Maven artifacts, NetBeans/IntelliJ plugin installation, Swing integration, and anahata-skills.md setup.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/assets/architecture-pro.png">
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -43,7 +54,7 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>Quick Start</h4>
+                <div class="sidebar-heading">Quick Start</div>
                 <ul>
                     <li><a href="#prerequisites" class="active">Prerequisites</a></li>
                     <li><a href="#dependencies">Dependencies</a></li>
@@ -60,7 +71,7 @@
                 <p class="tagline" style="font-size: 1.4rem; color: var(--text-muted); margin-top: 0;">From zero to Artificial Super Intelligence in 5 minutes.</p>
                 <p>This guide will walk you through setting up an ASI Container, registering an AI provider, creating a custom tool, and running your very first agentic loop.</p>
                 <div class="info-box" style="border-left-color: var(--barca-gold); background: rgba(237, 187, 0, 0.08);">
-                    <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-robot" style="color: var(--barca-gold);"></i> Building Anahata Toolkits or Context Providers?</h4>
+                    <h2 class="card-subheading" style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-robot" style="color: var(--barca-gold);"></i> Building Anahata Toolkits or Context Providers?</h2>
                     <p style="margin-bottom: 0.8rem;">If you or your AI agent are developing custom toolkits or context providers, load our authoritative, compiler-grade skills specification directly into your active AGI session as a managed URL resource:</p>
                     
                     <div style="background: rgba(0,0,0,0.5); border: 1px solid rgba(237, 187, 0, 0.3); padding: 0.75rem 1rem; border-radius: 6px; font-family: monospace; font-size: 0.95rem; color: var(--primary-light); display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
@@ -82,7 +93,7 @@
                     </div>
                 </div>
                 <div class="info-box">
-                    <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-check-circle" style="color: var(--verified-green);"></i> Requirements</h4>
+                    <h2 class="card-subheading" style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-check-circle" style="color: var(--verified-green);"></i> Requirements</h2>
                     <p style="margin-bottom: 0;">Java 21 or higher, Maven, and an API key for a supported provider (e.g., Google Gemini, OpenAI, Anthropic, or any other model with an Anthropic or OpenAI compatible endpoint, local or remote).</p>
                 </div>
             </section>
@@ -438,7 +449,7 @@ public class EnterpriseToolkit extends AnahataToolkit {
                 <p>For complex enterprise integrations, toolkits must manage their own state persistence (Kryo serialization), interact with external resources, and integrate tightly with the ASI's prompt-assembly phase. To do this, your toolkit can leverage POJOs, transient fields, prompt-population callbacks, and early/late deserialization recovery hooks.</p>
                 
                 <div class="info-box">
-                    <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-sync-alt"></i> Rebind vs. PostActivate Lifecycle Hooks</h4>
+                    <h3 class="card-subheading" style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-sync-alt"></i> Rebind vs. PostActivate Lifecycle Hooks</h3>
                     <p style="margin-bottom: 0.8rem;">Because Anahata passivates and serializes the entire <code>Agi</code> session graph to a <code>.kryo</code> binary file on every turn, fields marked as <code>transient</code> (like database connections, threads, or UI listener supports) will be skipped during serialization. You must recover them on deserialization using our two-stage lifecycle hooks:</p>
                     <ul style="margin: 0; padding-left: 1.5rem; font-size: 0.9rem; line-height: 1.5;">
                         <li><b><code>rebind()</code> (Early Stage)</b>: Part of the <code>Rebindable</code> interface. Triggered <i>immediately</i> as soon as Kryo finishes deserializing your specific toolkit object, before the rest of the session graph is built. It is reserved strictly for restoring local transient variables (e.g. recreating <code>PropertyChangeSupport</code>). <i>Always invoke <code>super.rebind()</code> first!</i></li>

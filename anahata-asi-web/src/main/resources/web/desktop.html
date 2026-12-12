@@ -11,9 +11,38 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Anahata ASI Desktop. A standalone, air-gapped Java ASI container with deep hardware integration, session passivation, and complete observability.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anahata ASI Desktop | Anahata ASI Platform</title>
+    <title>Anahata ASI Desktop | Sovereign Java AI Runtime &amp; Workspace</title>
+    <meta name="description" content="Portable pure-Java desktop AI container with live screen sharing, audio I/O, on-the-fly Java compilation, Kryo snapshots, and zero vendor lock-in.">
+    <meta name="keywords" content="Anahata ASI Desktop, standalone Java AI workspace, local LLM client, multimodal Java AI, sovereign desktop AI"/>
+    <link rel="canonical" href="https://asi.anahata.uno/desktop.html">
+    <meta property="og:title" content="Anahata ASI Desktop | Sovereign Pure-Java Swing AI Container">
+    <meta property="og:description" content="Portable pure-Java desktop AI container with live screen sharing, audio I/O, on-the-fly Java compilation, Kryo snapshots, and zero vendor lock-in.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://asi.anahata.uno/desktop.html">
+    <meta property="og:image" content="https://asi.anahata.uno/screenshots/desktop/OnTheFlyJavaCodeExecution.png">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Anahata ASI Desktop | Sovereign Pure-Java Swing AI Container">
+    <meta name="twitter:description" content="Portable pure-Java desktop AI container with live screen sharing, audio I/O, on-the-fly Java compilation, Kryo snapshots, and zero vendor lock-in.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/screenshots/desktop/OnTheFlyJavaCodeExecution.png">
+    <script type="application/ld+json">
+{
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Anahata ASI Desktop",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Linux, Windows, macOS",
+      "url": "https://asi.anahata.uno/desktop.html",
+      "image": "https://asi.anahata.uno/screenshots/desktop/OnTheFlyJavaCodeExecution.png",
+      "license": "https://asi.anahata.uno/ASL_108.html",
+      "author": {
+            "@type": "Organization",
+            "name": "Anahata Software Foundation",
+            "url": "https://asi.anahata.uno/"
+      }
+}
+    </script>
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -60,14 +89,14 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>Application</h4>
+                <div class="sidebar-heading">Application</div>
                 <ul>
                     <li><a href="#overview">Overview</a></li>
                     <li><a href="#comparison">Industry Comparison</a></li>
                     <li><a href="#installation">Continuous Delivery</a></li>
                 </ul>
                 
-                <h4>Desktop Toolkits</h4>
+                <div class="sidebar-heading">Desktop Toolkits</div>
                 <ul>
                     <li><a href="#resources"><i class="fas fa-file-code"></i> Resources</a></li>
                     <li><a href="#shell"><i class="fas fa-terminal"></i> Shell</a></li>
@@ -92,43 +121,43 @@
                 <!-- Screenshot Carousel -->
                 <div class="carousel-container">
                     <div class="carousel-slide fade">
-                        <img src="screenshots/desktop/OnTheFlyJavaCodeExecution.png" alt="On-the-fly Swing Execution" class="clickable-media" data-caption="Agentic UI - Model-generated Java code executing directly on the host JVM.">
+                        <img src="screenshots/desktop/OnTheFlyJavaCodeExecution.png" alt="On-the-fly Swing Execution" class="clickable-media" data-caption="Agentic UI - Model-generated Java code executing directly on the host JVM." loading="lazy">
                         <div class="carousel-caption">Agentic UI - Model-generated Java code executing directly on the host JVM.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/desktop/MermaidDiagrams.png" alt="Mermaid Diagrams Rendering" class="clickable-media" data-caption="Architectural Vision - High-fidelity Mermaid UML rendering within the chat.">
+                        <img src="screenshots/desktop/MermaidDiagrams.png" alt="Mermaid Diagrams Rendering" class="clickable-media" data-caption="Architectural Vision - High-fidelity Mermaid UML rendering within the chat." loading="lazy">
                         <div class="carousel-caption">Architectural Vision - High-fidelity Mermaid UML rendering within the chat.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/desktop/LiveScreenSharing.png" alt="Live Screen Sharing" class="clickable-media" data-caption="Multimodal Vision - Sharing specific physical screen regions in real-time.">
+                        <img src="screenshots/desktop/LiveScreenSharing.png" alt="Live Screen Sharing" class="clickable-media" data-caption="Multimodal Vision - Sharing specific physical screen regions in real-time." loading="lazy">
                         <div class="carousel-caption">Multimodal Vision - Sharing specific physical screen regions in real-time.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/desktop/ContextPanel-CompleteContextWindowObservability.png" alt="Context Explorer" class="clickable-media" data-caption="The Nervous System - Exploring the Agi's mental context and tool-chain.">
+                        <img src="screenshots/desktop/ContextPanel-CompleteContextWindowObservability.png" alt="Context Explorer" class="clickable-media" data-caption="The Nervous System - Exploring the Agi's mental context and tool-chain." loading="lazy">
                         <div class="carousel-caption">The Nervous System - Exploring the Agi's mental context and tool-chain.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/desktop/AgiContainerSessionPersistence.png" alt="Session Persistence" class="clickable-media" data-caption="Stateful Flight Recorder - Binary Kryo serialization of the entire execution state.">
+                        <img src="screenshots/desktop/AgiContainerSessionPersistence.png" alt="Session Persistence" class="clickable-media" data-caption="Stateful Flight Recorder - Binary Kryo serialization of the entire execution state." loading="lazy">
                         <div class="carousel-caption">Stateful Flight Recorder - Binary Kryo serialization of the entire execution state.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/desktop/SyntaxHighlighting.png" alt="Syntax Highlighting" class="clickable-media" data-caption="Surgical Code - Professional syntax highlighting for 108+ languages.">
+                        <img src="screenshots/desktop/SyntaxHighlighting.png" alt="Syntax Highlighting" class="clickable-media" data-caption="Surgical Code - Professional syntax highlighting for 108+ languages." loading="lazy">
                         <div class="carousel-caption">Surgical Code - Professional syntax highlighting for 108+ languages.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/desktop/AiProviderAndModelRegistryViewer.png" alt="AI Provider & Model Registry Viewer" class="clickable-media" data-caption="Universal Alliance - Exploring the provider-agnostic model registry.">
+                        <img src="screenshots/desktop/AiProviderAndModelRegistryViewer.png" alt="AI Provider & Model Registry Viewer" class="clickable-media" data-caption="Universal Alliance - Exploring the provider-agnostic model registry." loading="lazy">
                         <div class="carousel-caption">Universal Alliance - Exploring the provider-agnostic model registry.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/ollamaaiproviderpanel.png" alt="Local Ollama AI Provider" class="clickable-media" data-caption="Local Ollama - Real-time GPU VRAM telemetry and 1-Click model pulling from ollama.com.">
+                        <img src="screenshots/ollamaaiproviderpanel.png" alt="Local Ollama AI Provider" class="clickable-media" data-caption="Local Ollama - Real-time GPU VRAM telemetry and 1-Click model pulling from ollama.com." loading="lazy">
                         <div class="carousel-caption">Local Ollama - Real-time GPU VRAM Telemetry & 1-Click Model Pulling.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/desktop/AsiContainerPreferencesGlobalToolPermissions.png" alt="Global Tool Permissions" class="clickable-media" data-caption="Container Authority - Managing global tool permissions in the Command Center.">
+                        <img src="screenshots/desktop/AsiContainerPreferencesGlobalToolPermissions.png" alt="Global Tool Permissions" class="clickable-media" data-caption="Container Authority - Managing global tool permissions in the Command Center." loading="lazy">
                         <div class="carousel-caption">Container Authority - Managing global tool permissions in the Command Center.</div>
                     </div>
                     <div class="carousel-slide fade">
-                        <img src="screenshots/desktop/AsiContainerPreferencesAiProviders.png" alt="AI Providers Configuration" class="clickable-media" data-caption="Command Center - Configuring API keys and DNA parameters across all providers.">
+                        <img src="screenshots/desktop/AsiContainerPreferencesAiProviders.png" alt="AI Providers Configuration" class="clickable-media" data-caption="Command Center - Configuring API keys and DNA parameters across all providers." loading="lazy">
                         <div class="carousel-caption">Command Center - Configuring API keys and DNA parameters across all providers.</div>
                     </div>
                     <a class="prev" onclick="plusSlides(-1)">&#10094;</a>
@@ -514,6 +543,6 @@
     </div>
 
     <script src="nav.js"></script>
-    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" />
+    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" alt="" width="1" height="1" />
 </body>
 </html>

@@ -9,9 +9,20 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Anahata ASI Anthropic Adapter. Native SSE streaming and 'Thinking' engine integration for Claude 3.5 and 3.7 Sonnet agentic workflows.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anahata Anthropic | Anahata ASI Platform</title>
+    <title>Anthropic Claude Java Adapter | Native Streaming in Anahata ASI</title>
+    <meta name="description" content="Anahata ASI Anthropic adapter supporting Claude Messages API, native SSE streaming, extended thinking blocks, and MiniMax compatibility.">
+    <link rel="canonical" href="https://asi.anahata.uno/anthropic.html">
+    <meta property="og:title" content="Anthropic Claude Java Adapter | Native Streaming in Anahata ASI">
+    <meta property="og:description" content="Anahata ASI Anthropic adapter supporting Claude Messages API, native SSE streaming, extended thinking blocks, and MiniMax compatibility.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://asi.anahata.uno/anthropic.html">
+    <meta property="og:image" content="https://asi.anahata.uno/assets/logos/uno.anahata.asi.anthropic.AnthropicProvider.png">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Anthropic Claude Java Adapter | Native Streaming in Anahata ASI">
+    <meta name="twitter:description" content="Anahata ASI Anthropic adapter supporting Claude Messages API, native SSE streaming, extended thinking blocks, and MiniMax compatibility.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/assets/logos/uno.anahata.asi.anthropic.AnthropicProvider.png">
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -31,7 +42,7 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>Anthropic Adapter</h4>
+                <div class="sidebar-heading">Anthropic Adapter</div>
                 <ul>
                     <li><a href="#overview" class="active">Overview</a></li>
                     <li><a href="#streaming">Native SSE Streaming</a></li>
@@ -58,7 +69,7 @@
                 <p>Claude models support extended thinking capabilities. The Anahata Anthropic adapter natively maps Claude's <code>&lt;thinking&gt;</code> and <code>&lt;signature&gt;</code> deltas into Anahata's <code>ModelTextPart</code> with the <code>isThought = true</code> flag.</p>
                 <div class="adapter-box" style="margin-top: 2rem; border-top: 4px solid var(--barca-gold);">
                     <i class="fas fa-brain" style="color: var(--barca-gold); font-size: 1.5rem; margin-bottom: 1rem; display: block;"></i>
-                    <h4>Encapsulated Logic</h4>
+                    <h3 class="card-subheading">Encapsulated Logic</h3>
                     <p>This ensures that Claude's internal deliberations are stored efficiently, decoupled from the final output, and properly subjected to the Context Window Garbage Collector (CwGC) decay policies.</p>
                 </div>
             </section>
@@ -71,6 +82,6 @@
     </div>
 
     <script src="nav.js"></script>
-    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" />
+    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" alt="" width="1" height="1" />
 </body>
 </html>

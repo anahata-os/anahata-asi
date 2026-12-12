@@ -11,9 +11,34 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Anahata ASI Enterprise. Air-gapped, zero-telemetry ASI orchestration for defense, finance, and highly regulated environments.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Enterprise Security | Anahata ASI Platform</title>
+    <title>Anahata ASI Enterprise | Sovereign, Air-Gapped Java AI</title>
+    <meta name="description" content="Enterprise deployment architecture for Anahata ASI: air-gapped local inference, Kryo auditability, HITL tool approvals, and zero Python sprawl.">
+    <meta name="keywords" content="Enterprise sovereign AI, air-gapped Java AI, zero telemetry AI agent, self-hosted LLM runtime"/>
+    <link rel="canonical" href="https://asi.anahata.uno/enterprise.html">
+    <meta property="og:title" content="Anahata ASI Enterprise | Sovereign, Air-Gapped Java AI">
+    <meta property="og:description" content="Enterprise deployment architecture for Anahata ASI: air-gapped local inference, Kryo auditability, HITL tool approvals, and zero Python sprawl.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://asi.anahata.uno/enterprise.html">
+    <meta property="og:image" content="https://asi.anahata.uno/assets/architecture-pro.png">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Anahata ASI Enterprise | Sovereign, Air-Gapped Java AI">
+    <meta name="twitter:description" content="Enterprise deployment architecture for Anahata ASI: air-gapped local inference, Kryo auditability, HITL tool approvals, and zero Python sprawl.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/assets/architecture-pro.png">
+    <script type="application/ld+json">
+{
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      "name": "Anahata ASI Enterprise Architecture",
+      "url": "https://asi.anahata.uno/enterprise.html",
+      "publisher": {
+            "@type": "Organization",
+            "name": "Anahata Software Foundation",
+            "url": "https://asi.anahata.uno/"
+      }
+}
+    </script>
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -61,7 +86,7 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>Enterprise</h4>
+                <div class="sidebar-heading">Enterprise</div>
                 <ul>
                     <li><a href="#overview" class="active">Security Overview</a></li>
                     <li><a href="#architecture">Air-Gapped Architecture</a></li>
@@ -85,7 +110,7 @@
                 </div>
                 
                 <div class="info-box">
-                    <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-user-shield"></i> The Enterprise Reality</h4>
+                    <h2 class="card-subheading" style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-user-shield"></i> The Enterprise Reality</h2>
                     <p style="margin-bottom: 0;">Proprietary AI assistants (like Copilot and Cursor) fundamentally rely on exfiltrating your intellectual property to external cloud servers for "processing". The Anahata ASI Platform is a <b>100% native Java Runtime</b> that <b>can operate completely locally</b> within your corporate DMZ. Your code never leaves your secure corporate network or private cloud.</p>
                 </div>
             </section>
@@ -129,7 +154,7 @@
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 2rem; margin-top: 2rem;">
                     <!-- Use Case 1: Metaspace & Classloading -->
                     <div class="nb-card" style="margin: 0; border-top-color: var(--barca-gold); padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fab fa-java" style="color: var(--barca-gold);"></i> Metaspace Memory Protection</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fab fa-java" style="color: var(--barca-gold);"></i> Metaspace Memory Protection</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; flex-grow: 1;">
                             To prevent <strong>LinkageErrors</strong> or <strong>ClassCastExceptions</strong> from corrupting the host application during JIT code execution, Anahata isolates dynamic classloads inside a transient, child-first classloader. 
                             The parent classloader retains exclusive authority over critical infrastructure singletons (like <code>Agi</code>, <code>ToolContext</code>, and <code>ResourceManager</code>) to preserve ThreadLocal context. 
@@ -139,7 +164,7 @@
 
                     <!-- Use Case 2: CwGC Token Reduction -->
                     <div class="nb-card" style="margin: 0; border-top-color: var(--barca-red); padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-ghost" style="color: var(--barca-red);"></i> CwGC & Semantic Ghosts</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-ghost" style="color: var(--barca-red);"></i> CwGC & Semantic Ghosts</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; flex-grow: 1;">
                             Unlike naive sliding windows that abruptly truncate history—causing the AI to lose cognitive coherence—our <strong>Context Window Garbage Collector (CwGC)</strong> soft-recycles expired, low-priority message parts once their designated "turns-to-keep" counter reaches zero. 
                             These heavy payloads are replaced by a highly compressed <strong>Semantic Ghost</strong> metadata header. 
@@ -149,7 +174,7 @@
 
                     <!-- Use Case 3: Zero-Trust Federated Toolkits -->
                     <div class="nb-card" style="margin: 0; border-top-color: var(--barca-blue); padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-network-wired" style="color: #4faaff;"></i> Federated Zero-Trust Toolkits</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-network-wired" style="color: #4faaff;"></i> Federated Zero-Trust Toolkits</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; flex-grow: 1;">
                             Centralized corporate AI servers represent a massive compliance bottleneck, risking data cross-contamination and prompt-memory leaks between departments. 
                             Anahata ASI operates as a fully federated, local-first container. 
@@ -159,7 +184,7 @@
 
                     <!-- Use Case 4: AST-Guided Structural Refactoring -->
                     <div class="nb-card" style="margin: 0; border-top-color: var(--verified-green); padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-atom" style="color: var(--verified-green);"></i> AST-Guided Structural Refactoring</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-atom" style="color: var(--verified-green);"></i> AST-Guided Structural Refactoring</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; flex-grow: 1;">
                             Traditional AI coding assistants rely on fragile regex find-and-replace text blocks, which frequently introduce syntax errors and break compilation across large codebases. 
                             Anahata's <code>BatchCodeRefiner</code> leverages native Javac compiler trees to parse and mutate code structurally. 
@@ -176,56 +201,56 @@
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 1.5rem; margin-top: 2rem;">
                     <!-- Defense & Intel -->
                     <div class="nb-card" style="margin: 0; border-top-color: var(--barca-red); padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-shield-alt" style="color: var(--barca-red);"></i> Defense & Intel</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-shield-alt" style="color: var(--barca-red);"></i> Defense & Intel</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; margin-bottom: 1.5rem; flex-grow: 1;">Supports completely offline deployment with state-of-the-art 2026 open-weight models (like <b>Llama 4 Scout, DeepSeek V4 Pro, MiniMax M3, Qwen 3.6-35B, and GLM-5.1</b>) running on physical hardware racks behind secure military firewalls.</p>
                         <a href="enterprise/defense.html" class="btn-secondary" style="text-align: center; padding: 10px; font-size: 0.85rem; text-decoration: none; color: var(--white); border-color: rgba(255,255,255,0.1); width: 100%;">Read Defense Blueprint</a>
                     </div>
                     
                     <!-- Finance -->
                     <div class="nb-card" style="margin: 0; border-top-color: var(--barca-blue); padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-landmark" style="color: #4faaff;"></i> Finance & Banking</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-landmark" style="color: #4faaff;"></i> Finance & Banking</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; margin-bottom: 1.5rem; flex-grow: 1;">Designed to exceed strict financial audit and data-sovereignty mandates (DORA, SOC2, GDPR, PCI-DSS) by keeping all operational data within direct institutional control.</p>
                         <a href="enterprise/finance.html" class="btn-secondary" style="text-align: center; padding: 10px; font-size: 0.85rem; text-decoration: none; color: var(--white); border-color: rgba(255,255,255,0.1); width: 100%;">Read Banking Blueprint</a>
                     </div>
 
                     <!-- Healthcare -->
                     <div class="nb-card" style="margin: 0; border-top-color: var(--barca-gold); padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-dna" style="color: var(--barca-gold);"></i> Healthcare & Pharma</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-dna" style="color: var(--barca-gold);"></i> Healthcare & Pharma</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; margin-bottom: 1.5rem; flex-grow: 1;">Protects highly sensitive clinical research data, proprietary drug discovery modeling, and patent code bases from public API leakage, complying fully with HIPAA guidelines.</p>
                         <a href="enterprise/healthcare.html" class="btn-secondary" style="text-align: center; padding: 10px; font-size: 0.85rem; text-decoration: none; color: var(--white); border-color: rgba(255,255,255,0.1); width: 100%;">Read Pharma Blueprint</a>
                     </div>
 
                     <!-- Public Sector -->
                     <div class="nb-card" style="margin: 0; border-top-color: var(--verified-green); padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-gavel" style="color: var(--verified-green);"></i> Public Sector</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-gavel" style="color: var(--verified-green);"></i> Public Sector</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; margin-bottom: 1.5rem; flex-grow: 1;">Bridges public-sector requirements (NIST, national data directives) with on-premises multi-tenant containment and strict, deterministic operation handshakes.</p>
                         <a href="enterprise/public-sector.html" class="btn-secondary" style="text-align: center; padding: 10px; font-size: 0.85rem; text-decoration: none; color: var(--white); border-color: rgba(255,255,255,0.1); width: 100%;">Read Public Sector Blueprint</a>
                     </div>
 
                     <!-- Legal & Ethics -->
                     <div class="nb-card" style="margin: 0; border-top-color: var(--accent); padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-scale-balanced" style="color: var(--accent);"></i> Legal & Ethics</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-scale-balanced" style="color: var(--accent);"></i> Legal & Ethics</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; margin-bottom: 1.5rem; flex-grow: 1;">Ensures strict compliance with California's COPRAC 2026 ethical guidelines. Combines local model execution (Ollama) with our mandatory PENDING UI verification gate to protect firms from malpractice liability.</p>
                         <a href="enterprise/legal.html" class="btn-secondary" style="text-align: center; padding: 10px; font-size: 0.85rem; text-decoration: none; color: var(--white); border-color: rgba(255,255,255,0.1); width: 100%;">Read Legal Blueprint</a>
                     </div>
 
                     <!-- Logistics & Supply -->
                     <div class="nb-card" style="margin: 0; border-top-color: #70a1ff; padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-truck-ramp-box" style="color: #70a1ff;"></i> Logistics & Supply</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-truck-ramp-box" style="color: #70a1ff;"></i> Logistics & Supply</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; margin-bottom: 1.5rem; flex-grow: 1;">Enables next-generation Agentic Process Automation (APA) for self-correcting Warehouse Management Systems. Connects securely to local ERPs (SAP, Oracle) via JDBC under strict, auditable guardrails.</p>
                         <a href="enterprise/logistics.html" class="btn-secondary" style="text-align: center; padding: 10px; font-size: 0.85rem; text-decoration: none; color: var(--white); border-color: rgba(255,255,255,0.1); width: 100%;">Read Logistics Blueprint</a>
                     </div>
 
                     <!-- Telecom & 6G -->
                     <div class="nb-card" style="margin: 0; border-top-color: #319795; padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-wifi" style="color: #319795;"></i> Telecom & 6G</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-wifi" style="color: #319795;"></i> Telecom & 6G</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; margin-bottom: 1.5rem; flex-grow: 1;">Supports GCOT and DORA compliance for AI-native telecommunications. Deliver high-fidelity, fully observable and auditable telemetry, securing closed-loop automation steps behind deterministic operator approval.</p>
                         <a href="enterprise/telecom.html" class="btn-secondary" style="text-align: center; padding: 10px; font-size: 0.85rem; text-decoration: none; color: var(--white); border-color: rgba(255,255,255,0.1); width: 100%;">Read Telecom Blueprint</a>
                     </div>
 
                     <!-- Energy & Utilities -->
                     <div class="nb-card" style="margin: 0; border-top-color: #70a1ff; padding: 1.5rem; display: flex; flex-direction: column;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-bolt" style="color: #70a1ff;"></i> Energy & Utilities</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; display: flex; align-items: center; gap: 0.5rem;"><i class="fas fa-bolt" style="color: #70a1ff;"></i> Energy & Utilities</h3>
                         <p style="font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); margin: 0; margin-bottom: 1.5rem; flex-grow: 1;">Sovereign, NERC CIP-compliant smart grid automation. Gates all SCADA and load-balancing parameters behind our physical PENDING UI, and logs complete state histories for seamless compliance audits.</p>
                         <a href="enterprise/energy.html" class="btn-secondary" style="text-align: center; padding: 10px; font-size: 0.85rem; text-decoration: none; color: var(--white); border-color: rgba(255,255,255,0.1); width: 100%;">Read Grid Blueprint</a>
                     </div>
@@ -352,6 +377,6 @@
     <script src="nav.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
-    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" />
+    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" alt="" width="1" height="1" />
 </body>
 </html>

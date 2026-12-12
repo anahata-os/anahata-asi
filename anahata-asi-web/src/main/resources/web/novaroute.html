@@ -11,9 +11,21 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Anahata ASI NovaRouteAI Adapter. Official Chinese models routed smart with automatic fallback and OpenAI-compatible integration for DeepSeek, Qwen, Kimi, GLM, and MiniMax.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NovaRouteAI | Anahata ASI Platform</title>
+    <title>NovaRouteAI Provider | DeepSeek, Qwen, Kimi &amp; GLM in Java</title>
+    <meta name="description" content="Access DeepSeek, Qwen, Kimi, GLM, and MiniMax models via NovaRouteAI in Anahata ASI with OpenAI-compatible streaming and tool calling.">
+    <meta name="keywords" content="NovaRouteAI, unified AI gateway, Anthropic OpenAI Gemini DeepSeek API, OpenAI compatible LLM router"/>
+    <link rel="canonical" href="https://asi.anahata.uno/novaroute.html">
+    <meta property="og:title" content="NovaRouteAI Provider | DeepSeek, Qwen, Kimi &amp; GLM in Java">
+    <meta property="og:description" content="Access DeepSeek, Qwen, Kimi, GLM, and MiniMax models via NovaRouteAI in Anahata ASI with OpenAI-compatible streaming and tool calling.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://asi.anahata.uno/novaroute.html">
+    <meta property="og:image" content="https://asi.anahata.uno/assets/banners/novarouteai-promo-dark.png">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="NovaRouteAI Provider | DeepSeek, Qwen, Kimi &amp; GLM in Java">
+    <meta name="twitter:description" content="Access DeepSeek, Qwen, Kimi, GLM, and MiniMax models via NovaRouteAI in Anahata ASI with OpenAI-compatible streaming and tool calling.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/assets/banners/novarouteai-promo-dark.png">
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -41,7 +53,7 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>NovaRouteAI Adapter</h4>
+                <div class="sidebar-heading">NovaRouteAI Adapter</div>
                 <ul>
                     <li><a href="#overview" class="active">Overview & Promo</a></li>
                     <li><a href="#models">Frontier Models</a></li>
@@ -68,7 +80,7 @@
                     <div style="display: inline-block; background: var(--barca-gold); color: black; font-weight: 800; font-size: 0.8rem; padding: 4px 12px; border-radius: 20px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 1rem;">
                         🎁 Limited Launch Promotion
                     </div>
-                    <h3 style="color: var(--white); font-size: 1.4rem; margin-top: 0; margin-bottom: 0.6rem;">First 50 sign-ups get $10 free credit | Next 50 get $5</h3>
+                    <h2 style="border-bottom: none; padding-bottom: 0; color: var(--white); font-size: 1.4rem; margin-top: 0; margin-bottom: 0.6rem;">First 50 sign-ups get $10 free credit | Next 50 get $5</h2>
                     <p style="color: var(--text-muted); font-size: 1rem; max-width: 650px; margin: 0 auto 1.5rem;">
                         Get started with the full power of DeepSeek V4, Qwen 3.8 Max, and Kimi K3 directly inside Anahata ASI Studio and Desktop with zero initial upfront cost.
                     </p>
@@ -85,22 +97,22 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 2rem 0;">
                     <div class="adapter-box" style="margin: 0; border-top: 4px solid var(--barca-gold);">
                         <i class="fas fa-brain" style="color: var(--barca-gold); font-size: 1.4rem; margin-bottom: 0.8rem; display: block;"></i>
-                        <h4>DeepSeek</h4>
+                        <h3 class="card-subheading">DeepSeek</h3>
                         <p>Industry-leading code reasoning and multi-step agentic planning with automatic <code>reasoning_content</code> extraction.</p>
                     </div>
                     <div class="adapter-box" style="margin: 0; border-top: 4px solid var(--primary-light);">
                         <i class="fas fa-cube" style="color: var(--primary-light); font-size: 1.4rem; margin-bottom: 0.8rem; display: block;"></i>
-                        <h4>Qwen (Alibaba Cloud)</h4>
+                        <h3 class="card-subheading">Qwen (Alibaba Cloud)</h3>
                         <p>Benchmark-topping multilingual foundation and coding models, engineered for complex Java refactoring and algorithm design.</p>
                     </div>
                     <div class="adapter-box" style="margin: 0; border-top: 4px solid var(--verified-green);">
                         <i class="fas fa-moon" style="color: var(--verified-green); font-size: 1.4rem; margin-bottom: 0.8rem; display: block;"></i>
-                        <h4>Kimi (Moonshot AI)</h4>
+                        <h3 class="card-subheading">Kimi (Moonshot AI)</h3>
                         <p>High-efficiency ultra-long context reasoning designed for multi-module workspace synthesis and deep document reasoning.</p>
                     </div>
                     <div class="adapter-box" style="margin: 0; border-top: 4px solid var(--accent);">
                         <i class="fas fa-bolt" style="color: var(--accent); font-size: 1.4rem; margin-bottom: 0.8rem; display: block;"></i>
-                        <h4>GLM (Zhipu) & MiniMax</h4>
+                        <h3 class="card-subheading">GLM (Zhipu) & MiniMax</h3>
                         <p>High-throughput, fast-inference reasoning engines optimized for high-frequency Java tool calling and autonomous agent loops.</p>
                     </div>
                 </div>
@@ -144,7 +156,7 @@
 
                     <!-- Rules List -->
                     <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 1.5rem; margin-bottom: 1.8rem;">
-                        <h4 style="color: var(--white); margin: 0 0 1rem; font-size: 1.15rem;"><i class="fas fa-gavel" style="color: var(--barca-gold); margin-right: 8px;"></i> Official Rules</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin: 0 0 1rem; font-size: 1.15rem;"><i class="fas fa-gavel" style="color: var(--barca-gold); margin-right: 8px;"></i> Official Rules</h3>
                         <ul style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.8; margin-bottom: 0; padding-left: 1.2rem;">
                             <li><strong>Single Turn:</strong> You can configure enabled toolkits, tool permissions, resources, and the prompt for the first message. Once you press send and the turn starts, the model can reloop for as long as needed until it reaches <code>STOP</code>.</li>
                             <li><strong>Extra Messages Penalize:</strong> If you forgot to give <code>APPROVE_ALWAYS</code> permission to a tool and you have to approve a tool prompt, or you want to send a second message after the first turn finishes for a final fix, adjustment, or feature, you will receive a <strong>10% penalty</strong> each time you touch the mouse or keyboard.</li>
@@ -157,7 +169,7 @@
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.8rem;">
                         <!-- Timeline & Date -->
                         <div class="nb-card" style="margin: 0; border-top-color: var(--verified-green);">
-                            <h4 style="color: var(--verified-green); margin-top: 0; font-size: 1.05rem;"><i class="fas fa-calendar-check"></i> Closing Time & Winner</h4>
+                            <h3 class="card-subheading" style="color: var(--verified-green); margin-top: 0; font-size: 1.05rem;"><i class="fas fa-calendar-check"></i> Closing Time & Winner</h3>
                             <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6; margin-bottom: 0;">
                                 <strong>Submissions Deadline:</strong> September 30th, 2026<br>
                                 <strong>Winner Announcement:</strong> October 1st, 2026
@@ -166,7 +178,7 @@
 
                         <!-- Pro Tips -->
                         <div class="nb-card" style="margin: 0; border-top-color: var(--barca-gold);">
-                            <h4 style="color: var(--barca-gold); margin-top: 0; font-size: 1.05rem;"><i class="fas fa-lightbulb"></i> Pro Tips</h4>
+                            <h3 class="card-subheading" style="color: var(--barca-gold); margin-top: 0; font-size: 1.05rem;"><i class="fas fa-lightbulb"></i> Pro Tips</h3>
                             <ul style="color: var(--text-muted); font-size: 0.85rem; line-height: 1.6; margin-bottom: 0; padding-left: 1rem;">
                                 <li>Add any resources (3D texture files, sound files, images) to context before sending.</li>
                                 <li>Set tools to <code>APPROVE_ALWAYS</code> and toggle <strong>Auto-Reply Tools ON</strong>.</li>
@@ -175,7 +187,7 @@
                     </div>
 
                     <div style="background: rgba(79, 170, 255, 0.05); border: 1px solid rgba(79, 170, 255, 0.25); border-radius: 10px; padding: 1.4rem; text-align: center;">
-                        <h4 style="color: var(--primary-light); margin: 0 0 0.5rem; font-size: 1.15rem;"><i class="fas fa-paper-plane"></i> Ready to Submit Your Video?</h4>
+                        <h3 class="card-subheading" style="color: var(--primary-light); margin: 0 0 0.5rem; font-size: 1.15rem;"><i class="fas fa-paper-plane"></i> Ready to Submit Your Video?</h3>
                         <p style="color: var(--text-muted); font-size: 0.95rem; margin: 0 auto 1.2rem; max-width: 650px; line-height: 1.6;">
                             Submit your published video link, prompt details, model ID, and NovaRouteAI User ID via the official Google Form:
                         </p>
@@ -215,6 +227,6 @@
     </div>
 
     <script src="nav.js"></script>
-    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" />
+    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" alt="" width="1" height="1" />
 </body>
 </html>

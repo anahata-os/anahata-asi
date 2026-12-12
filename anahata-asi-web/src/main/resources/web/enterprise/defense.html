@@ -11,16 +11,27 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Anahata ASI for Defense and Intelligence. Absolute compliance, air-gapped secure local execution, sandboxed JIT JVM runs, and 100% data sovereignty.">
+    <meta name="description" content="Anahata ASI for Defense and Intelligence. Air-gapped local execution, HITL-governed JVM runs, offline model sovereignty, and 100% data privacy.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Defense & Intelligence | Anahata ASI Platform</title>
+    <link rel="canonical" href="https://asi.anahata.uno/enterprise/defense.html">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://asi.anahata.uno/enterprise/defense.html">
+    <meta property="og:title" content="Defense & Intelligence | Anahata ASI Platform">
+    <meta property="og:description" content="Air-gapped local execution, HITL-governed JVM runs, offline model sovereignty, and 100% on-premises data privacy.">
+    <meta property="og:image" content="https://asi.anahata.uno/screenshots/desktop/AsiContainerPreferencesGlobalToolPermissions.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Defense & Intelligence | Anahata ASI Platform">
+    <meta name="twitter:description" content="Air-gapped local execution, HITL-governed JVM runs, offline model sovereignty, and 100% on-premises data privacy.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/screenshots/desktop/AsiContainerPreferencesGlobalToolPermissions.png">
     <link rel="icon" type="image/png" href="../assets/favicon.png">
     <link rel="stylesheet" href="../style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
         .docs-wrapper { display: flex; max-width: 1400px; margin: 0 auto; padding: 160px 2rem 100px; gap: 4rem; }
         .sidebar { width: 300px; flex-shrink: 0; position: sticky; top: 130px; height: calc(100vh - 160px); overflow-y: auto; padding-right: 1.5rem; }
-        .sidebar-nav h4 { color: var(--barca-gold); text-transform: uppercase; font-size: 0.7rem; letter-spacing: 2px; margin-bottom: 1.5rem; border-bottom: 1px solid rgba(237, 187, 0, 0.2); padding-bottom: 8px; }
+        .sidebar-nav h4, .sidebar-nav .sidebar-heading { color: var(--barca-gold); text-transform: uppercase; font-size: 0.7rem; letter-spacing: 2px; margin-bottom: 1.5rem; border-bottom: 1px solid rgba(237, 187, 0, 0.2); padding-bottom: 8px; }
         .sidebar-nav ul { list-style: none; padding: 0; margin: 0; width: 100%; }
         .sidebar-nav li { margin-bottom: 0.5rem; }
         .sidebar-nav a { color: var(--text-muted); text-decoration: none; display: block; padding: 10px 15px; transition: var(--transition); border-left: 3px solid transparent; font-size: 0.95rem; }
@@ -81,7 +92,7 @@
             border-radius: 8px;
             border-left: 3px solid var(--barca-red);
         }
-        .tactical-card h4 {
+        .tactical-card h3 {
             color: var(--white);
             margin-top: 0;
             margin-bottom: 0.8rem;
@@ -154,13 +165,13 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>Defense & Intel</h4>
+                <div class="sidebar-heading">Defense & Intel</div>
                 <ul>
                     <li><a href="#overview" class="active">Overview</a></li>
                     <li><a href="#tactical-specs">Tactical HUD specs</a></li>
                     <li><a href="#isolation">Air-Gapped Isolation</a></li>
                     <li><a href="#visuals">Visual Reconnaissance</a></li>
-                    <li><a href="#sandbox">JVM Sandbox Safety</a></li>
+                    <li><a href="#sandbox">JVM Execution Safety</a></li>
                     <li><a href="#procurement">Procurement & Support</a></li>
                 </ul>
             </div>
@@ -179,7 +190,7 @@
                 </div>
                 
                 <div class="info-box">
-                    <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-shield-alt"></i> National Security Grade</h4>
+                    <h2 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.15rem; border-bottom: none; padding-bottom: 0; color: var(--white);"><i class="fas fa-shield-alt"></i> National Security Grade</h2>
                     <p style="margin-bottom: 0;">Defense applications require total isolation from public cloud routers and zero dependency on commercial cloud gateways. Anahata ASI can operate as a self-contained local Java bytecode container, delivering peak tactical intelligence without any internet egress.</p>
                 </div>
             </section>
@@ -187,22 +198,22 @@
             <!-- Tactical HUD section -->
             <section id="tactical-specs">
                 <div class="tactical-hud">
-                    <div class="tactical-heading"><i class="fas fa-crosshairs"></i> SECURE CONTAINMENT SPECS</div>
+                    <h2 class="tactical-heading" style="margin-top: 0; border-bottom: none; padding-bottom: 0;"><i class="fas fa-crosshairs"></i> SECURE CONTAINMENT SPECS</h2>
                     <div class="tactical-grid">
                         <div class="tactical-card">
-                            <h4>Zero External Telemetry</h4>
+                            <h3>Zero External Telemetry</h3>
                             <p>Anahata's fully audited, open-source codebase guarantees that not a single byte of telemetry is generated or routed out of your secure physical facility.</p>
                         </div>
                         <div class="tactical-card" style="border-left-color: var(--barca-gold);">
-                            <h4>Offline Model Sovereignty</h4>
+                            <h3>Offline Model Sovereignty</h3>
                             <p>Binds natively to local model servers via localhost loopback, compatible with private, air-gapped weights including Llama 4 Scout, DeepSeek V4 Pro, and GLM-5.1.</p>
                         </div>
                         <div class="tactical-card" style="border-left-color: var(--barca-blue);">
-                            <h4>Human-In-The-Loop Gate</h4>
+                            <h3>Human-In-The-Loop Gate</h3>
                             <p>Destructive OS calls and system modifications are securely gated behind the deterministic Human-In-The-Loop (HITL) approval system, preventing unauthorized automated actions.</p>
                         </div>
                         <div class="tactical-card" style="border-left-color: var(--verified-green);">
-                            <h4>Immutable Flight Logs</h4>
+                            <h3>Immutable Flight Logs</h3>
                             <p>Binary Kryo state passivation acts as a secure, unalterable flight recorder, writing active session object graphs directly to disk on every turn for complete compliance auditability.</p>
                         </div>
                     </div>
@@ -221,7 +232,7 @@
                     <div class="showcase-grid">
                         <!-- Card 1: Tool level permissions -->
                         <div class="showcase-card">
-                            <img src="../screenshots/desktop/AsiContainerPreferencesGlobalToolPermissions.png" alt="Anahata Global Tool Permissions" class="clickable-media" data-caption="Container Threat Matrix: Programmatically dictate Prompt, Always, or Never policies for all 148 tools. Keep unsafe scripts securely locked under operator verification.">
+                            <img src="../screenshots/desktop/AsiContainerPreferencesGlobalToolPermissions.png" alt="Anahata Global Tool Permissions" loading="lazy" class="clickable-media" data-caption="Container Threat Matrix: Programmatically dictate Prompt, Always, or Never policies for all 148 tools. Keep unsafe scripts securely locked under operator verification.">
                             <div class="showcase-caption">
                                 <strong style="color: var(--barca-gold);">Threat Containment Matrix</strong><br>
                                 Programmatically isolate the model's reach. Dictate exact Prompt, Always, or Never policies for all 148 tools.
@@ -229,7 +240,7 @@
                         </div>
                         <!-- Card 2: Screen Sharing -->
                         <div class="showcase-card">
-                            <img src="../screenshots/desktop/LiveScreenSharing.png" alt="Multimodal Region Selection" class="clickable-media" data-caption="Multimodal Tactical Reconnaissance: Select and share specific coordinates of physical screens or target application windows with the ASI in real-time.">
+                            <img src="../screenshots/desktop/LiveScreenSharing.png" alt="Multimodal Region Selection" loading="lazy" class="clickable-media" data-caption="Multimodal Tactical Reconnaissance: Select and share specific coordinates of physical screens or target application windows with the ASI in real-time.">
                             <div class="showcase-caption">
                                 <strong style="color: #4faaff;">Tactical Intel Reconnaissance</strong><br>
                                 Share specific, coordinate-stable coordinates of physical screens or target windows with the ASI's vision system.
@@ -241,7 +252,7 @@
 
             <section id="sandbox">
                 <h2>JVM Execution Safety</h2>
-                <p>Unlike fragile Python or Node.js runtimes which are highly vulnerable to prompt injection exploits (e.g. executing destructive shell commands), Anahata relies on compiled Java methods and explicit tool definitions. Dynamic agentic code is executed via isolated classloaders, and system-level modifications are strictly locked down by the Human-In-The-Loop approval gate.</p>
+                <p>Unlike untyped Python or Node.js scripts that execute unchecked at runtime, Anahata relies on compiled Java methods, explicit tool schemas, and compile-time type verification. Dynamic agentic code runs in session-scoped classloaders inside an OS/container-bounded JVM, with every tool invocation and system-level modification gated behind per-tool Human-In-The-Loop approval.</p>
             </section>
 
             <section id="procurement">

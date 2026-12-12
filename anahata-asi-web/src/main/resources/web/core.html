@@ -11,9 +11,32 @@
       gtag('config', 'G-WMGS1YH2WD');
     </script>
     <meta charset="UTF-8">
-    <meta name="description" content="Explore the Anahata ASI Core API. A domain-driven, pure-Java context window abstraction and Context Window Garbage Collector (CwGC).">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anahata Core | The Anahata ASI Platform</title>
+    <title>Anahata ASI Core | Pure-Java Agentic Runtime &amp; CwGC Engine</title>
+    <meta name="description" content="Core Java framework powering Anahata ASI: Context Window Garbage Collector (CwGC), SchemaProvider, Kryo passivation, and in-memory Java compilation.">
+    <meta name="keywords" content="Anahata ASI Core, Java AI framework, Context Window Garbage Collector, Universal Resource Pipeline, JavaMethodTool, Kryo session persistence"/>
+    <link rel="canonical" href="https://asi.anahata.uno/core.html">
+    <meta property="og:title" content="Anahata ASI Core | Pure-Java Agentic Runtime &amp; CwGC Engine">
+    <meta property="og:description" content="Core Java framework powering Anahata ASI: Context Window Garbage Collector (CwGC), SchemaProvider, Kryo passivation, and in-memory Java compilation.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://asi.anahata.uno/core.html">
+    <meta property="og:image" content="https://asi.anahata.uno/assets/core/core-uml-messages-parts.png">
+    <meta property="og:site_name" content="Anahata ASI">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Anahata ASI Core | Pure-Java Agentic Runtime &amp; CwGC Engine">
+    <meta name="twitter:description" content="Core Java framework powering Anahata ASI: Context Window Garbage Collector (CwGC), SchemaProvider, Kryo passivation, and in-memory Java compilation.">
+    <meta name="twitter:image" content="https://asi.anahata.uno/assets/core/core-uml-messages-parts.png">
+    <script type="application/ld+json">
+{
+      "@context": "https://schema.org",
+      "@type": "SoftwareSourceCode",
+      "name": "Anahata ASI Core",
+      "programmingLanguage": "Java",
+      "codeRepository": "https://github.com/anahata-os/anahata-asi",
+      "url": "https://asi.anahata.uno/core.html",
+      "license": "https://asi.anahata.uno/ASL_108.html"
+}
+    </script>
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -231,7 +254,7 @@
     <div class="docs-wrapper">
         <aside class="sidebar">
             <div class="sidebar-nav">
-                <h4>Domain Model</h4>
+                <div class="sidebar-heading">Domain Model</div>
                 <ul>
                     <li><a href="#asi-container">ASI Container</a></li>
                     <li><a href="#agi-container" class="active">AGI Container</a></li>
@@ -256,13 +279,13 @@
                 <p class="tagline" style="text-align: left; margin: 0; font-size: 1.5rem; color: var(--white); opacity: 0.9;">An Enterprise ready, Domain-Driven abstraction of the Context Window. Engineered for stability, modularity, portability, observability, security and traceability.</p>
                 
                 <div class="info-box" style="border-left-color: var(--barca-gold); background: rgba(237, 187, 0, 0.08); padding: 1.5rem; border-radius: 8px; margin: 2rem 0; border-left: 4px solid var(--barca-gold);">
-                    <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-robot" style="color: var(--barca-gold);"></i> Building Anahata Toolkits or Context Providers?</h4>
+                    <h2 class="card-subheading" style="margin-top: 0; margin-bottom: 0.5rem; color: var(--white);"><i class="fas fa-robot" style="color: var(--barca-gold);"></i> Building Anahata Toolkits or Context Providers?</h2>
                     <p style="margin-bottom: 0.5rem;">If you or your AI agent are developing custom toolkits, context providers, or domain integrations, load our authoritative, compiler-grade specification directly into your active AGI session as a managed URL resource:</p>
                     <code style="color: var(--primary-light); background: rgba(0,0,0,0.4); padding: 4px 8px; border-radius: 4px; font-family: monospace; display: inline-block;">Resources.loadResources(["https://asi.anahata.uno/anahata-skills.md"]);</code>
                 </div>
 
                 <div class="info-box">
-                    <h4><i class="fas fa-microchip"></i> Mission Statement</h4>
+                    <h2 class="card-subheading"><i class="fas fa-microchip"></i> Mission Statement</h2>
                     <p>Core provides the atomic units of context (Messages, Parts, Tools) and the context augmentation and metabolic management systems (CwGC) required to sustain live, long-running, multi-modal, cross platform, super intelligent agentic sessions without provider lock-in.</p>
                 </div>
             </section>
@@ -310,22 +333,22 @@
                     <div class="logic-grid" style="grid-template-columns: 1fr 1fr;">
                         <div class="logic-card">
                             <i class="fas fa-network-wired" style="color: var(--primary-light); float: right; font-size: 1.2rem; margin-left: 10px;"></i>
-                            <h5>Container Topology & Memory Scopes</h5>
+                            <h3 class="card-subheading-sm">Container Topology & Memory Scopes</h3>
                             <p style="clear: none; font-size: 0.95rem; line-height: 1.6; margin-top: 1rem;">Manages the active session pool (<code>activeAgis</code>). It exposes thread-safe, container-scoped (<code>containerAttributes</code>) and JVM-scoped (<code>applicationAttributes</code>) memory maps, allowing distinct Agi sessions to securely share runtime state, cached models, or collaborative tool assets.</p>
                         </div>
                         <div class="logic-card">
                             <i class="fas fa-save" style="color: var(--verified-green); float: right; font-size: 1.2rem; margin-left: 10px;"></i>
-                            <h5>Passivation & Atomic Saves</h5>
+                            <h3 class="card-subheading-sm">Passivation & Atomic Saves</h3>
                             <p style="clear: none; font-size: 0.95rem; line-height: 1.6; margin-top: 1rem;">Orchestrates transaction-grade state serialization of active Agi sessions to binary <code>.kryo</code> files. Uses the atomic save pattern—writing first to a temporary <code>.tmp</code> file before executing a filesystem-level atomic move—to completely protect session history and state from unexpected power losses or system crashes.</p>
                         </div>
                         <div class="logic-card">
                             <i class="fas fa-dna" style="color: var(--barca-gold); float: right; font-size: 1.2rem; margin-left: 10px;"></i>
-                            <h5>DNA Templates & Request Blueprints</h5>
+                            <h3 class="card-subheading-sm">DNA Templates & Request Blueprints</h3>
                             <p style="clear: none; font-size: 0.95rem; line-height: 1.6; margin-top: 1rem;">Exposes the <code>AsiContainerPreferences</code> to manage global defaults for new sessions. It configures the session's genetic blueprint (<code>AgiConfig</code> template) with predefined models, providers, and registered toolkits (e.g. <code>Session</code>, <code>History</code>, <code>Resources</code>), and templates the <code>RequestConfig</code> (temperature, top-p, and output token limits).</p>
                         </div>
                         <div class="logic-card">
                             <i class="fas fa-shield-halved" style="color: var(--accent); float: right; font-size: 1.2rem; margin-left: 10px;"></i>
-                            <h5>Global Tool Permissions & Drift</h5>
+                            <h3 class="card-subheading-sm">Global Tool Permissions & Drift</h3>
                             <p style="clear: none; font-size: 0.95rem; line-height: 1.6; margin-top: 1rem;">Maintains an authoritative map of tool fully qualified names (e.g. <code>LocalFiles.readFile</code>) to execution policies (<code>PROMPT</code>, <code>APPROVE_ALWAYS</code>, <code>DENY</code>) across all sessions. It also detects <b>DNA Version Drift</b>: if an application update introduces new toolkits, the container automatically reconciles and merges the disk-cached template with compiled defaults.</p>
                         </div>
                     </div>
@@ -347,7 +370,7 @@
                 <p>The <code>AgiConfig</code> acts as the genetic blueprint ("DNA") for an individual Agi session. It defines the starting model configurations, enabled toolkits, and granular context window metabolic policies.</p>
                 
                 <div class="metabolic-dashboard">
-                    <h4 style="color: var(--white); margin-bottom: 1.5rem;">Default Sinking Stack Decay Policies (Max Depth)</h4>
+                    <h3 class="card-subheading" style="color: var(--white); margin-bottom: 1.5rem;">Default Sinking Stack Decay Policies (Max Depth)</h3>
                     <p style="font-size: 0.95rem; line-height: 1.6; opacity: 0.85; margin-bottom: 1.5rem;">
                         Each multimodal part is registered with a designated Time-to-Live (TTL) counter, defined as <b>Turns to Keep</b> in the session's active context. When a turn completes, all active parts "sink" by 1 depth unit. Upon reaching 0, they are soft-recycled into Ghost hints.
                     </p>
@@ -415,12 +438,12 @@
                     <div class="logic-grid" style="grid-template-columns: 1fr 1fr;">
                         <div class="logic-card">
                             <i class="fas fa-microchip" style="color: var(--barca-gold); float: right; font-size: 1.2rem; margin-left: 10px;"></i>
-                            <h5>Memory Consolidation</h5>
+                            <h3 class="card-subheading-sm">Memory Consolidation</h3>
                             <p style="clear: none; font-size: 0.95rem; line-height: 1.6; margin-top: 1rem;">Maintains the sequential ID generator for all conversation turns and parts, ensuring strict temporal ordering. It builds the visible history list before dispatching payloads to the provider.</p>
                         </div>
                         <div class="logic-card">
                             <i class="fas fa-eye" style="color: var(--primary-light); float: right; font-size: 1.2rem; margin-left: 10px;"></i>
-                            <h5>Sensory Fusion (RAG Compiler)</h5>
+                            <h3 class="card-subheading-sm">Sensory Fusion (RAG Compiler)</h3>
                             <p style="clear: none; font-size: 0.95rem; line-height: 1.6; margin-top: 1rem;">Compiles the unified <code>RagMessage</code> dynamically right before generation. It polls active <code>ContextProvider</code>s, and parses resources to fetch the most up-to-date workspace views.</p>
                         </div>
                     </div>
@@ -497,7 +520,7 @@
                     <h3>Metabolic Logic Dashboard</h3>
                     <div class="logic-grid">
                         <div class="logic-card">
-                            <h5>Formula Engine</h5>
+                            <h4 class="card-subheading-sm">Formula Engine</h4>
                             <div class="equation-block">
                                 getDepth() = distance from head<br>
                                 turnsToKeep = MaxDepth policy<br>
@@ -505,7 +528,7 @@
                             </div>
                         </div>
                         <div class="logic-card">
-                            <h5>Ghost State Trigger</h5>
+                            <h4 class="card-subheading-sm">Ghost State Trigger</h4>
                             <div class="equation-block">
                                 isEffectivelyPruned() == true<br>
                                 ↓<br>
@@ -630,11 +653,11 @@
                 <div class="metabolic-dashboard">
                     <div class="logic-grid">
                         <div class="logic-card">
-                            <h5>Dual-Role Positioning</h5>
+                            <h3 class="card-subheading-sm">Dual-Role Positioning</h3>
                             <p>A single <code>Resource</code> can be loaded into either the <b>SYSTEM_INSTRUCTIONS</b> position (providing high-level behavioral guidance) or the <b>PROMPT_AUGMENTATION</b> (RAG) position for just-in-time facts. The system automatically routes the processed content to the correct section of the prompt.</p>
                         </div>
                         <div class="logic-card">
-                            <h5>Reactive Awareness</h5>
+                            <h3 class="card-subheading-sm">Reactive Awareness</h3>
                             <p>The <code>ResourceManager</code> identifies resources that are registered but disabled, injecting their metadata headers into the RAG message. This ensures the ASI remains aware of available but silent assets.</p>
                         </div>
                     </div>
@@ -736,37 +759,37 @@
                 <div class="toolkit-list">
                     <div class="toolkit-card">
                         <i class="fas fa-server"></i>
-                        <h4>AsiContainer</h4>
+                        <h3 class="card-subheading">AsiContainer</h3>
                         <p>Global lifecycle orchestrator. Spawns, lists, and terminates active sessions.</p>
                     </div>
                     <div class="toolkit-card">
                         <i class="fas fa-fingerprint"></i>
-                        <h4>Session</h4>
+                        <h3 class="card-subheading">Session</h3>
                         <p>Metadata & depth governor. Manages task dashboards and session policies.</p>
                     </div>
                     <div class="toolkit-card">
                         <i class="fas fa-history"></i>
-                        <h4>History</h4>
+                        <h3 class="card-subheading">History</h3>
                         <p>Pruning, pinning, and metadata injection manager for the sliding context window.</p>
                     </div>
                     <div class="toolkit-card">
                         <i class="fas fa-file-code"></i>
-                        <h4>Resources</h4>
+                        <h3 class="card-subheading">Resources</h3>
                         <p>URI-centric workspace, file, and web reader with live optimistic locking.</p>
                     </div>
                     <div class="toolkit-card">
                         <i class="fab fa-java"></i>
-                        <h4>Java</h4>
+                        <h3 class="card-subheading">Java</h3>
                         <p>Singularity hot-reload engine. JIT-compiles and executes Java on the fly.</p>
                     </div>
                     <div class="toolkit-card">
                         <i class="fas fa-terminal"></i>
-                        <h4>Shell</h4>
+                        <h3 class="card-subheading">Shell</h3>
                         <p>Direct host-level OS terminal interaction and process streaming.</p>
                     </div>
                     <div class="toolkit-card">
                         <i class="fas fa-microphone"></i>
-                        <h4>Audio</h4>
+                        <h3 class="card-subheading">Audio</h3>
                         <p>Autonomous hardware line selection, WAVE recording, and playback controls.</p>
                     </div>
                 </div>
@@ -815,7 +838,7 @@ public class TaskToolkit extends AnahataToolkit {
                     <h3>The Hot-Reload Onboarding Engine</h3>
                     <div class="logic-grid">
                         <div class="logic-card">
-                            <h5>Child-First Isolation</h5>
+                            <h4 class="card-subheading-sm">Child-First Isolation</h4>
                             <div class="equation-block">
                                 1. In-memory Bytecode Compilation<br>
                                 2. URLClassLoader prepends extraClassPath<br>
@@ -824,7 +847,7 @@ public class TaskToolkit extends AnahataToolkit {
                             </div>
                         </div>
                         <div class="logic-card">
-                            <h5>Context Propagation</h5>
+                            <h4 class="card-subheading-sm">Context Propagation</h4>
                             <p style="font-size: 0.8rem; opacity: 0.8;">Dynamic tools inherit multi-threaded logging and can call other toolkits using <code>getToolkit(Class)</code>. Other kits can reference the <b>originating call</b> to add rich attachments or errors.</p>
                         </div>
                     </div>
@@ -840,35 +863,35 @@ public class TaskToolkit extends AnahataToolkit {
                     <div class="logic-grid" style="grid-template-columns: 1fr 1fr;">
                         <div class="logic-card">
                             <i class="fas fa-sitemap" style="color: var(--barca-gold); float: right; font-size: 1.2rem; margin-left: 10px;"></i>
-                            <h5>1. Deep FQN Type Embedding</h5>
+                            <h4 class="card-subheading-sm">1. Deep FQN Type Embedding</h4>
                             <p style="clear: none; font-size: 0.9rem; line-height: 1.6; margin-top: 0.8rem;">
                                 Injects the canonical fully qualified Java type name (e.g., <code>java.util.List&lt;uno.anahata.DeclaredArtifact&gt;</code>) directly into the <code>title</code> attribute of every object, property, and array item, giving the LLM exact Java type awareness.
                             </p>
                         </div>
                         <div class="logic-card">
                             <i class="fas fa-list-check" style="color: var(--primary-light); float: right; font-size: 1.2rem; margin-left: 10px;"></i>
-                            <h5>2. Enum @Schema Markdown Doc Gen</h5>
+                            <h4 class="card-subheading-sm">2. Enum @Schema Markdown Doc Gen</h4>
                             <p style="clear: none; font-size: 0.9rem; line-height: 1.6; margin-top: 0.8rem;">
                                 Scans Java Enum constants and constant-level <code>@Schema(description = "...")</code> annotations at runtime, compiling them into a structured Markdown bullet list (<code>Available Values:\n- `VAL` : Description</code>) directly in the parameter description for zero-hallucination selection.
                             </p>
                         </div>
                         <div class="logic-card">
                             <i class="fas fa-arrows-spin" style="color: var(--accent); float: right; font-size: 1.2rem; margin-left: 10px;"></i>
-                            <h5>3. Infinite Recursive Inlining</h5>
+                            <h4 class="card-subheading-sm">3. Infinite Recursive Inlining</h4>
                             <p style="clear: none; font-size: 0.9rem; line-height: 1.6; margin-top: 0.8rem;">
                                 Flattens and inlines all external <code>$ref</code> component definitions into a single, self-contained schema tree. Circular and recursive references (like Trees, ASTs, or linked graphs) are safely detected and transformed into descriptive recursive nodes.
                             </p>
                         </div>
                         <div class="logic-card">
                             <i class="fas fa-clock" style="color: var(--barca-gold); float: right; font-size: 1.2rem; margin-left: 10px;"></i>
-                            <h5>4. Modern Java, Records & JSR-310</h5>
+                            <h4 class="card-subheading-sm">4. Modern Java, Records & JSR-310</h4>
                             <p style="clear: none; font-size: 0.9rem; line-height: 1.6; margin-top: 0.8rem;">
                                 Native runtime support for Java Records, <code>java.time.Instant</code>, <code>Duration</code>, <code>LocalDate</code> (JSR-310 via <code>JavaTimeModule</code>), and transparent unwrapping of <code>java.util.Optional&lt;T&gt;</code> without boilerplate.
                             </p>
                         </div>
                         <div class="logic-card" style="grid-column: span 2;">
                             <i class="fas fa-filter" style="color: var(--barca-red); float: right; font-size: 1.2rem; margin-left: 10px;"></i>
-                            <h5>5. The Token Purification Gate</h5>
+                            <h4 class="card-subheading-sm">5. The Token Purification Gate</h4>
                             <p style="clear: none; font-size: 0.9rem; line-height: 1.6; margin-top: 0.8rem;">
                                 Strips Swagger/OpenAPI internal metadata bloat (<code>exampleSetFlag</code>, redundant duplicate child descriptions, and empty constraints). Saves up to <b>45% input token overhead</b> on every turn.
                             </p>
@@ -939,24 +962,24 @@ public class JavaHierarchyNode {
                 <div class="metabolic-dashboard">
                     <div class="logic-grid">
                         <div class="logic-card">
-                            <h5>Passivation (Kryo)</h5>
+                            <h3 class="card-subheading-sm">Passivation (Kryo)</h3>
                             <p>Uses the <b>Kryo</b> framework for high-performance binary persistence. Handles complex circular references and large object graphs natively.</p>
                         </div>
                         <div class="logic-card">
-                            <h5>State Healing (Rebindable)</h5>
+                            <h3 class="card-subheading-sm">State Healing (Rebindable)</h3>
                             <p>The <code>uno.anahata.asi.internal.kryo.Rebindable</code> interface allows any Java class in the entire object graph to restore transient fields post-deserialization.</p>
                         </div>
                     </div>
 
                     <div style="margin-top: 2rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1.5rem;">
-                        <h4 style="color: var(--white); margin-bottom: 1rem;">Decorator-Driven State Healing</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin-bottom: 1rem;">Decorator-Driven State Healing</h3>
                         <p style="font-size: 0.95rem; line-height: 1.6; opacity: 0.85;">
                             When restoring a session, our custom <code>RebindableWrapperSerializer</code> intercepts Kryo's read stream. Any deserialized node implementing <code>Rebindable</code> is automatically captured, and its <code>rebind()</code> hook is triggered to cleanly reconstruct ephemeral locks, thread-local contexts, and active workspace listeners.
                         </p>
                     </div>
 
                     <div style="margin-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1.5rem;">
-                        <h4 style="color: var(--white); margin-bottom: 1rem;">Hidden Class & Proxy Shielding</h4>
+                        <h3 class="card-subheading" style="color: var(--white); margin-bottom: 1rem;">Hidden Class & Proxy Shielding</h3>
                         <p style="font-size: 0.95rem; line-height: 1.6; opacity: 0.85;">
                             Kryo reflection is highly sensitive to JVM-internal types. The <code>RebindableSerializerFactory</code> protects serialization pipelines from fatal classloader errors by detecting hidden classes (such as dynamic lambda proxies and un-addressable JRE internals), safely shielding them under a no-op null-serializer.
                         </p>
@@ -979,7 +1002,7 @@ public class JavaHierarchyNode {
 }</code></pre>
 
                 <div class="info-box">
-                    <h4>Recording Modes</h4>
+                    <h3 class="card-subheading">Recording Modes</h3>
                     <ul>
                         <li><b>Auto Save (Default):</b> The Agi container is serialized on every turn and every tool execution to the same backup file. This allows for transactional-grade crash recovery.</li>
                         <li><b>Flight Recorder (Storage Intensive):</b> The Agi container is serialized to a different backup file on every turn and every tool execution. This allows for fully auditable/replayable sessions.</li>
@@ -1000,6 +1023,6 @@ public class JavaHierarchyNode {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
     <script src="nav.js"></script>
-    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" />
+    <img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=f19c44f5-8b2e-458f-beab-96e4f9f8e603" alt="" width="1" height="1" />
 </body>
 </html>
