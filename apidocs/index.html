@@ -26,6 +26,7 @@
     <meta name="twitter:description" content="Official Javadoc API reference portal for Anahata ASI Core, NetBeans ASI Studio, and IntelliJ ASI Studio.">
     <meta name="twitter:image" content="https://asi.anahata.uno/assets/architecture-pro.png">
     <link rel="icon" type="image/png" href="../assets/favicon.png">
+    <link rel="sitemap" type="application/xml" href="/sitemap-apidocs.xml">
     <link rel="stylesheet" href="../style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
@@ -428,48 +429,66 @@
 
             <!-- Scrollable List of Versions -->
             <div class="sidebar-content">
-                <!-- Tab Pane 1: Core Platform Javadoc (Populated by build3.yml python script) -->
+                <!-- Tab Pane 1: Core Platform Javadoc (Populated statically by build3.yml python script) -->
                 <div class="tab-pane active" id="pane-core">
                     <div class="section-label">Platform Core &amp; Providers</div>
                     <ul class="version-list">
-            <li class="version-item"><a href="1.6.3-SNAPSHOT/apidocs/index.html" class="version-link" data-version="1.6.3-SNAPSHOT">1.6.3-SNAPSHOT <span class="badge" style="background: var(--primary-light); color: white; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;">Dev Snapshot</span></a></li>
-            <li class="version-item"><a href="1.6.2/apidocs/index.html" class="version-link" data-version="1.6.2">1.6.2 <span class="badge" style="background: var(--barca-gold); color: black; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;">Latest Stable</span></a></li>
-            <li class="version-item"><a href="1.6.0/apidocs/index.html" class="version-link" data-version="1.6.0">1.6.0</a></li>
-            <li class="version-item"><a href="1.5.2/apidocs/index.html" class="version-link" data-version="1.5.2">1.5.2</a></li>
-            <li class="version-item"><a href="1.5.1/apidocs/index.html" class="version-link" data-version="1.5.1">1.5.1</a></li>
-            <li class="version-item"><a href="1.4.0/apidocs/index.html" class="version-link" data-version="1.4.0">1.4.0</a></li>
-            <li class="version-item"><a href="1.3.3/apidocs/index.html" class="version-link" data-version="1.3.3">1.3.3</a></li>
-            <li class="version-item"><a href="1.3.2/apidocs/index.html" class="version-link" data-version="1.3.2">1.3.2</a></li>
-            <li class="version-item"><a href="1.2.12/apidocs/index.html" class="version-link" data-version="1.2.12">1.2.12</a></li>
-            <li class="version-item"><a href="1.2.9/apidocs/index.html" class="version-link" data-version="1.2.9">1.2.9</a></li>
-            <li class="version-item"><a href="1.2.7/apidocs/index.html" class="version-link" data-version="1.2.7">1.2.7</a></li>
-            <li class="version-item"><a href="1.2.6/apidocs/index.html" class="version-link" data-version="1.2.6">1.2.6</a></li>
-            <li class="version-item"><a href="1.2.5/apidocs/index.html" class="version-link" data-version="1.2.5">1.2.5</a></li>
-            <li class="version-item"><a href="1.2.4/apidocs/index.html" class="version-link" data-version="1.2.4">1.2.4</a></li>
-            <li class="version-item"><a href="1.2.3/apidocs/index.html" class="version-link" data-version="1.2.3">1.2.3</a></li>
-            <li class="version-item"><a href="1.2.0/apidocs/index.html" class="version-link" data-version="1.2.0">1.2.0</a></li>
-            <li class="version-item"><a href="1.1.13/apidocs/index.html" class="version-link" data-version="1.1.13">1.1.13</a></li>
-            <li class="version-item"><a href="1.1.12/apidocs/index.html" class="version-link" data-version="1.1.12">1.1.12</a></li>
-            <li class="version-item"><a href="1.1.10/apidocs/index.html" class="version-link" data-version="1.1.10">1.1.10</a></li>
-            <li class="version-item"><a href="1.1.8/apidocs/index.html" class="version-link" data-version="1.1.8">1.1.8</a></li>
-            <li class="version-item"><a href="1.1.4/apidocs/index.html" class="version-link" data-version="1.1.4">1.1.4</a></li>
-            <li class="version-item"><a href="1.0.0/apidocs/index.html" class="version-link" data-version="1.0.0">1.0.0</a></li>
-        </ul>
-                </div>
-
-                <!-- Tab Pane 2: NetBeans Plugin API -->
-                <div class="tab-pane" id="pane-nb" style="display: none;">
-                    <div class="section-label">NetBeans Studio Plugin API</div>
-                    <ul class="nb-version-list" id="version-list-nb">
-                        <!-- Populated dynamically via JavaScript -->
+                        <li class="version-item"><a href="1.6.3-SNAPSHOT/apidocs/index.html" class="version-link" data-version="1.6.3-SNAPSHOT" data-scope="Platform Core">1.6.3-SNAPSHOT <span class="badge" style="background: var(--primary-light); color: white; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;">Dev Snapshot</span></a></li>
+                        <li class="version-item"><a href="1.6.2/apidocs/index.html" class="version-link" data-version="1.6.2" data-scope="Platform Core">1.6.2 <span class="badge" style="background: var(--barca-gold); color: black; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;">Latest Stable</span></a></li>
+                        <li class="version-item"><a href="1.6.0/apidocs/index.html" class="version-link" data-version="1.6.0" data-scope="Platform Core">1.6.0</a></li>
+                        <li class="version-item"><a href="1.5.2/apidocs/index.html" class="version-link" data-version="1.5.2" data-scope="Platform Core">1.5.2</a></li>
+                        <li class="version-item"><a href="1.5.1/apidocs/index.html" class="version-link" data-version="1.5.1" data-scope="Platform Core">1.5.1</a></li>
+                        <li class="version-item"><a href="1.4.0/apidocs/index.html" class="version-link" data-version="1.4.0" data-scope="Platform Core">1.4.0</a></li>
+                        <li class="version-item"><a href="1.3.3/apidocs/index.html" class="version-link" data-version="1.3.3" data-scope="Platform Core">1.3.3</a></li>
+                        <li class="version-item"><a href="1.3.2/apidocs/index.html" class="version-link" data-version="1.3.2" data-scope="Platform Core">1.3.2</a></li>
+                        <li class="version-item"><a href="1.2.12/apidocs/index.html" class="version-link" data-version="1.2.12" data-scope="Platform Core">1.2.12</a></li>
+                        <li class="version-item"><a href="1.2.9/apidocs/index.html" class="version-link" data-version="1.2.9" data-scope="Platform Core">1.2.9</a></li>
+                        <li class="version-item"><a href="1.2.7/apidocs/index.html" class="version-link" data-version="1.2.7" data-scope="Platform Core">1.2.7</a></li>
+                        <li class="version-item"><a href="1.2.6/apidocs/index.html" class="version-link" data-version="1.2.6" data-scope="Platform Core">1.2.6</a></li>
+                        <li class="version-item"><a href="1.2.5/apidocs/index.html" class="version-link" data-version="1.2.5" data-scope="Platform Core">1.2.5</a></li>
+                        <li class="version-item"><a href="1.2.4/apidocs/index.html" class="version-link" data-version="1.2.4" data-scope="Platform Core">1.2.4</a></li>
+                        <li class="version-item"><a href="1.2.3/apidocs/index.html" class="version-link" data-version="1.2.3" data-scope="Platform Core">1.2.3</a></li>
+                        <li class="version-item"><a href="1.2.0/apidocs/index.html" class="version-link" data-version="1.2.0" data-scope="Platform Core">1.2.0</a></li>
+                        <li class="version-item"><a href="1.1.13/apidocs/index.html" class="version-link" data-version="1.1.13" data-scope="Platform Core">1.1.13</a></li>
+                        <li class="version-item"><a href="1.1.12/apidocs/index.html" class="version-link" data-version="1.1.12" data-scope="Platform Core">1.1.12</a></li>
+                        <li class="version-item"><a href="1.1.10/apidocs/index.html" class="version-link" data-version="1.1.10" data-scope="Platform Core">1.1.10</a></li>
+                        <li class="version-item"><a href="1.1.8/apidocs/index.html" class="version-link" data-version="1.1.8" data-scope="Platform Core">1.1.8</a></li>
+                        <li class="version-item"><a href="1.1.4/apidocs/index.html" class="version-link" data-version="1.1.4" data-scope="Platform Core">1.1.4</a></li>
+                        <li class="version-item"><a href="1.0.0/apidocs/index.html" class="version-link" data-version="1.0.0" data-scope="Platform Core">1.0.0</a></li>
                     </ul>
                 </div>
 
-                <!-- Tab Pane 3: IntelliJ Plugin API -->
+                <!-- Tab Pane 2: NetBeans Plugin API (Populated statically by build3.yml python script) -->
+                <div class="tab-pane" id="pane-nb" style="display: none;">
+                    <div class="section-label">NetBeans Studio Plugin API</div>
+                    <ul class="nb-version-list" id="version-list-nb">
+                        <li class="version-item"><a href="1.6.3-SNAPSHOT/nb/index.html" class="version-link" data-version="1.6.3-SNAPSHOT" data-scope="NetBeans Studio" data-fallback="1.6.3-SNAPSHOT/apidocs/index.html"><span>1.6.3-SNAPSHOT</span> <span class="badge" style="background: var(--primary-light); color: white; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;">Dev Snapshot</span></a></li>
+                        <li class="version-item"><a href="1.6.2/nb/index.html" class="version-link" data-version="1.6.2" data-scope="NetBeans Studio" data-fallback="1.6.2/apidocs/index.html"><span>1.6.2</span> <span class="badge" style="background: var(--barca-gold); color: black; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;">Latest Stable</span></a></li>
+                        <li class="version-item"><a href="1.6.0/nb/index.html" class="version-link" data-version="1.6.0" data-scope="NetBeans Studio" data-fallback="1.6.0/apidocs/index.html"><span>1.6.0</span></a></li>
+                        <li class="version-item"><a href="1.5.2/nb/index.html" class="version-link" data-version="1.5.2" data-scope="NetBeans Studio" data-fallback="1.5.2/apidocs/index.html"><span>1.5.2</span></a></li>
+                        <li class="version-item"><a href="1.5.1/nb/index.html" class="version-link" data-version="1.5.1" data-scope="NetBeans Studio" data-fallback="1.5.1/apidocs/index.html"><span>1.5.1</span></a></li>
+                        <li class="version-item"><a href="1.4.0/nb/index.html" class="version-link" data-version="1.4.0" data-scope="NetBeans Studio" data-fallback="1.4.0/apidocs/index.html"><span>1.4.0</span></a></li>
+                        <li class="version-item"><a href="1.3.3/nb/index.html" class="version-link" data-version="1.3.3" data-scope="NetBeans Studio" data-fallback="1.3.3/apidocs/index.html"><span>1.3.3</span></a></li>
+                        <li class="version-item"><a href="1.3.2/nb/index.html" class="version-link" data-version="1.3.2" data-scope="NetBeans Studio" data-fallback="1.3.2/apidocs/index.html"><span>1.3.2</span></a></li>
+                        <li class="version-item"><a href="1.2.12/nb/index.html" class="version-link" data-version="1.2.12" data-scope="NetBeans Studio" data-fallback="1.2.12/apidocs/index.html"><span>1.2.12</span></a></li>
+                        <li class="version-item"><a href="1.2.9/nb/index.html" class="version-link" data-version="1.2.9" data-scope="NetBeans Studio" data-fallback="1.2.9/apidocs/index.html"><span>1.2.9</span></a></li>
+                    </ul>
+                </div>
+
+                <!-- Tab Pane 3: IntelliJ Plugin API (Populated statically by build3.yml python script) -->
                 <div class="tab-pane" id="pane-intellij" style="display: none;">
                     <div class="section-label">IntelliJ Studio Plugin API</div>
                     <ul class="ij-version-list" id="version-list-intellij">
-                        <!-- Populated dynamically via JavaScript -->
+                        <li class="version-item"><a href="1.6.3-SNAPSHOT/intellij/index.html" class="version-link" data-version="1.6.3-SNAPSHOT" data-scope="IntelliJ Studio" data-fallback="1.6.3-SNAPSHOT/apidocs/index.html"><span>1.6.3-SNAPSHOT</span> <span class="badge" style="background: var(--primary-light); color: white; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;">Dev Snapshot</span></a></li>
+                        <li class="version-item"><a href="1.6.2/intellij/index.html" class="version-link" data-version="1.6.2" data-scope="IntelliJ Studio" data-fallback="1.6.2/apidocs/index.html"><span>1.6.2</span> <span class="badge" style="background: var(--barca-gold); color: black; font-weight: 800; padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; margin-left: 8px;">Latest Stable</span></a></li>
+                        <li class="version-item"><a href="1.6.0/intellij/index.html" class="version-link" data-version="1.6.0" data-scope="IntelliJ Studio" data-fallback="1.6.0/apidocs/index.html"><span>1.6.0</span></a></li>
+                        <li class="version-item"><a href="1.5.2/intellij/index.html" class="version-link" data-version="1.5.2" data-scope="IntelliJ Studio" data-fallback="1.5.2/apidocs/index.html"><span>1.5.2</span></a></li>
+                        <li class="version-item"><a href="1.5.1/intellij/index.html" class="version-link" data-version="1.5.1" data-scope="IntelliJ Studio" data-fallback="1.5.1/apidocs/index.html"><span>1.5.1</span></a></li>
+                        <li class="version-item"><a href="1.4.0/intellij/index.html" class="version-link" data-version="1.4.0" data-scope="IntelliJ Studio" data-fallback="1.4.0/apidocs/index.html"><span>1.4.0</span></a></li>
+                        <li class="version-item"><a href="1.3.3/intellij/index.html" class="version-link" data-version="1.3.3" data-scope="IntelliJ Studio" data-fallback="1.3.3/apidocs/index.html"><span>1.3.3</span></a></li>
+                        <li class="version-item"><a href="1.3.2/intellij/index.html" class="version-link" data-version="1.3.2" data-scope="IntelliJ Studio" data-fallback="1.3.2/apidocs/index.html"><span>1.3.2</span></a></li>
+                        <li class="version-item"><a href="1.2.12/intellij/index.html" class="version-link" data-version="1.2.12" data-scope="IntelliJ Studio" data-fallback="1.2.12/apidocs/index.html"><span>1.2.12</span></a></li>
+                        <li class="version-item"><a href="1.2.9/intellij/index.html" class="version-link" data-version="1.2.9" data-scope="IntelliJ Studio" data-fallback="1.2.9/apidocs/index.html"><span>1.2.9</span></a></li>
                     </ul>
                 </div>
             </div>
@@ -539,7 +558,7 @@
                 });
             }
 
-            // 2. Populate NetBeans & IntelliJ Lists from Core versions
+            // 2. Populate NetBeans & IntelliJ Lists from Core versions only if not statically populated at build time
             function populateSubmoduleLists() {
                 const coreLinks = document.querySelectorAll('.version-list .version-link');
                 const nbList = document.getElementById('version-list-nb');
@@ -547,30 +566,36 @@
 
                 if (coreLinks.length === 0 || !nbList || !ijList) return;
 
-                nbList.innerHTML = '';
-                ijList.innerHTML = '';
+                const needNb = nbList.querySelectorAll('.version-link').length === 0;
+                const needIj = ijList.querySelectorAll('.version-link').length === 0;
+                if (!needNb && !needIj) return;
+
+                if (needNb) nbList.innerHTML = '';
+                if (needIj) ijList.innerHTML = '';
 
                 coreLinks.forEach(coreLink => {
                     const rawVer = coreLink.dataset.version || coreLink.childNodes[0].textContent.trim();
                     const badgeHtml = coreLink.querySelector('.badge') ? coreLink.querySelector('.badge').outerHTML : '';
 
-                    // NetBeans item pointing directly to nb/ subfolder
-                    const nbItem = document.createElement('li');
-                    nbItem.className = 'version-item';
-                    nbItem.innerHTML = `<a href="${rawVer}/nb/index.html" class="version-link" data-version="${rawVer}" data-scope="NetBeans Studio" data-fallback="${rawVer}/apidocs/index.html">
-                        <span>${rawVer}</span>
-                        ${badgeHtml}
-                    </a>`;
-                    nbList.appendChild(nbItem);
+                    if (needNb) {
+                        const nbItem = document.createElement('li');
+                        nbItem.className = 'version-item';
+                        nbItem.innerHTML = `<a href="${rawVer}/nb/index.html" class="version-link" data-version="${rawVer}" data-scope="NetBeans Studio" data-fallback="${rawVer}/apidocs/index.html">
+                            <span>${rawVer}</span>
+                            ${badgeHtml}
+                        </a>`;
+                        nbList.appendChild(nbItem);
+                    }
 
-                    // IntelliJ item pointing directly to intellij/ subfolder
-                    const ijItem = document.createElement('li');
-                    ijItem.className = 'version-item';
-                    ijItem.innerHTML = `<a href="${rawVer}/intellij/index.html" class="version-link" data-version="${rawVer}" data-scope="IntelliJ Studio" data-fallback="${rawVer}/apidocs/index.html">
-                        <span>${rawVer}</span>
-                        ${badgeHtml}
-                    </a>`;
-                    ijList.appendChild(ijItem);
+                    if (needIj) {
+                        const ijItem = document.createElement('li');
+                        ijItem.className = 'version-item';
+                        ijItem.innerHTML = `<a href="${rawVer}/intellij/index.html" class="version-link" data-version="${rawVer}" data-scope="IntelliJ Studio" data-fallback="${rawVer}/apidocs/index.html">
+                            <span>${rawVer}</span>
+                            ${badgeHtml}
+                        </a>`;
+                        ijList.appendChild(ijItem);
+                    }
                 });
             }
 
