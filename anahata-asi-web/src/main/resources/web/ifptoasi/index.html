@@ -12,17 +12,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IFPTOASI Charter | Standards for Self-Compiling AI Runtimes</title>
-    <meta name="description" content="Consultative architectural standards charter defining the Four Canons of persistent, sovereign, self-compiling pure-Java cognitive runtimes.">
+    <meta name="description" content="Consultative standards charter defining Proposed Standards I–V (Class A runtime substrate vs. Class B verified improvement) for pure-Java cognitive runtimes.">
     <link rel="canonical" href="https://asi.anahata.uno/ifptoasi/index.html">
     <meta property="og:title" content="IFPTOASI Charter | Standards for Self-Compiling AI Runtimes">
-    <meta property="og:description" content="Consultative architectural standards charter defining the Four Canons of persistent, sovereign, self-compiling pure-Java cognitive runtimes.">
+    <meta property="og:description" content="Consultative standards charter defining Proposed Standards I–V (Class A runtime substrate vs. Class B verified improvement) for pure-Java cognitive runtimes.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://asi.anahata.uno/ifptoasi/index.html">
     <meta property="og:image" content="https://asi.anahata.uno/assets/ifptoasi-greenpaper-slide-1.png">
     <meta property="og:site_name" content="Anahata ASI">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="IFPTOASI Charter | Standards for Self-Compiling AI Runtimes">
-    <meta name="twitter:description" content="Consultative architectural standards charter defining the Four Canons of persistent, sovereign, self-compiling pure-Java cognitive runtimes.">
+    <meta name="twitter:description" content="Consultative standards charter defining Proposed Standards I–V (Class A runtime substrate vs. Class B verified improvement) for pure-Java cognitive runtimes.">
     <meta name="twitter:image" content="https://asi.anahata.uno/assets/ifptoasi-greenpaper-slide-1.png">
     <script type="application/ld+json">
 {
@@ -172,9 +172,9 @@
 
             <div class="charter-metadata fade-in-delay">
                 <span><strong>CHARTER:</strong> IFPTOASI-DOC-2026-01</span>
-                <span><strong>VERSION:</strong> CONSULTATIVE DRAFT v1.1</span>
+                <span><strong>VERSION:</strong> CONSULTATIVE DRAFT v1.2</span>
                 <span><strong>STATUS:</strong> OPEN ARCHITECTURAL PROPOSAL</span>
-                <span><strong>SCOPE:</strong> SELF-COMPILING RUNTIMES</span>
+                <span><strong>SCOPE:</strong> CLASS A / CLASS B RUNTIMES</span>
             </div>
         </div>
     </header>
@@ -184,22 +184,25 @@
         <!-- PROCLAMATION -->
         <section class="proclamation-callout">
             <h2 style="border-bottom: none; padding-bottom: 0; color: var(--barca-gold); font-size: 1.4rem; margin-top: 0; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 1px;">
-                <i class="fas fa-balance-scale"></i> Consultative Preamble
+                <i class="fas fa-balance-scale"></i> Consultative Preamble &amp; Origin Note
             </h2>
             <p style="margin-bottom: 1rem; font-size: 1.05rem; line-height: 1.8;">
-                The International Foundation for the Preservation of the Truth Of the Origin of Artificial Super Intelligence (IFPTOASI) publishes open architectural proposals and evidentiary provenance records for self-compiling, stateful AI runtimes.
+                The International Foundation for the Preservation of the Truth Of the Origin of Artificial Super Intelligence (IFPTOASI) publishes open architectural proposals and evidentiary provenance records for self-compiling, stateful AI runtimes—authored within the open-source Anahata ASI project and presented for external peer scrutiny rather than independent certification.
             </p>
-            <p style="margin: 0; font-size: 1.05rem; line-height: 1.8;">
-                The Foundation distinguishes two separate thresholds: <strong>(I) The runtime substrate standards</strong> required for persistent, self-extending execution environments (Canons I–IV), and <strong>(II) Empirical cognitive evidence</strong> across unseen reasoning, scientific discovery, and alignment calibration gates required before claiming Artificial Super Intelligence.
+            <p style="margin-bottom: 1rem; font-size: 1.05rem; line-height: 1.8;">
+                The Foundation distinguishes two separate thresholds: <strong>(I) Class A Runtime Substrate Standards</strong> required for persistent, self-extending execution environments (Standards I–IV), and <strong>(II) Class B Empirical Cognitive Proof</strong> across held-out unseen tasks, generalization, and alignment calibration gates (Standard V) required before claiming Recursive Self-Improvement or ASI.
+            </p>
+            <p style="margin: 0; font-size: 0.92rem; color: #94a3b8; line-height: 1.65; border-top: 1px dashed rgba(237, 187, 0, 0.25); padding-top: 0.85rem;">
+                <i>Colophon:</i> The name IFPTOASI is an affectionate nod to the Neapolitan pizza purists of <i>Ugly Delicious</i> (<i>IFPTOPIZZA</i>)—designed to bring a smile to Java engineers while keeping the underlying runtime specifications, JDK 25 telemetry, and Class A/B falsifiability criteria strictly rigorous.
             </p>
         </section>
 
         <!-- GREEN PAPER CALLOUT BANNER -->
         <div style="background: linear-gradient(135deg, rgba(40, 167, 69, 0.15), rgba(8, 12, 20, 0.95)); border: 1px solid rgba(40, 167, 69, 0.4); border-left: 6px solid var(--verified-green); border-radius: 12px; padding: 2rem; margin-bottom: 3rem; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap;">
             <div>
-                <span style="background: var(--verified-green); color: black; font-weight: 800; font-size: 0.75rem; padding: 3px 9px; border-radius: 4px; text-transform: uppercase;">Consultative Draft v1.1</span>
+                <span style="background: var(--verified-green); color: black; font-weight: 800; font-size: 0.75rem; padding: 3px 9px; border-radius: 4px; text-transform: uppercase;">Consultative Draft v1.2</span>
                 <h2 style="border-bottom: none; padding-bottom: 0; color: var(--white); margin: 0.6rem 0 0.4rem; font-size: 1.35rem;">IFPTOASI Green Paper No. 01</h2>
-                <p style="color: var(--text-muted); margin: 0; font-size: 0.95rem;">The Genesis of Self-Compiling Cognitive Systems: Formal State-Transition Model, 2026 Verification Convergence, and JDK 24+ Threat Boundaries.</p>
+                <p style="color: var(--text-muted); margin: 0; font-size: 0.95rem;">The Genesis of Self-Compiling Cognitive Systems: Related Work, Formal State Model, Live JDK 25 Class A Telemetry, and Standards I–V (Class A vs. Class B).</p>
             </div>
             <a href="greenpaper.html" class="btn-primary" style="background: var(--verified-green); color: black; font-weight: 800; text-decoration: none; padding: 12px 22px; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;">
                 <i class="fas fa-file-alt"></i> Read Green Paper &rarr;
@@ -232,38 +235,45 @@
             </div>
         </section>
 
-        <!-- SECTION 2: THE CANONICAL PILLARS OF ASI -->
+        <!-- SECTION 2: PROPOSED STANDARDS I-V -->
         <section class="charter-section">
-            <h2><i class="fas fa-microscope"></i> II. Proposed Canons I–IV for Self-Compiling Runtimes</h2>
+            <h2><i class="fas fa-microscope"></i> II. Proposed Standards I–V: Class A Substrate vs. Class B Improvement</h2>
             <p style="margin-bottom: 2rem;">
-                IFPTOASI proposes four structural standards that define a <b>persistent, self-extending execution substrate</b> (necessary infrastructure, though not sufficient proof of ASI by itself):
+                IFPTOASI separates <b>neutral runtime criteria</b> from Anahata-specific implementation choices (such as Kryo binary serialization or local-first desktop execution), defining four <b>Class A Runtime Substrate</b> standards alongside a fifth <b>Class B Cognitive Improvement</b> standard:
             </p>
 
             <div class="charter-article">
-                <span class="article-title">Canon I: Autonomous Construct Synthesis</span>
+                <span class="article-title">Standard I (Class A): Typed In-Process Construct Synthesis</span>
                 <p>
-                    The runtime enables the agent to formulate, compile, verify via static type/bytecode kernels, and link novel computational structures in-process within a governed classloader lattice—without conflating type soundness with OS-level privilege sandboxing.
+                    The runtime enables the agent to formulate, compile, verify via static type/bytecode kernels, and link novel computational structures in-process within an identity-preserving classloader lattice—explicitly recognizing that type soundness is not an OS-level privilege sandbox.
                 </p>
             </div>
 
             <div class="charter-article">
-                <span class="article-title">Canon II: Thread-Safe State Passivation</span>
+                <span class="article-title">Standard II (Class A): Thread-Safe State &amp; Bytecode Passivation</span>
                 <p>
-                    The cognitive session graph, compiled bytecode artifacts, active resources, and toolkits survive process termination and restore deterministically via binary serialization and lifecycle rebinding.
+                    The cognitive session graph, compiled bytecode artifacts, active resources, and toolkits survive process termination and restore deterministically via binary passivation (e.g., Kryo in Anahata) and lifecycle rebinding.
                 </p>
             </div>
 
             <div class="charter-article">
-                <span class="article-title">Canon III: Bounded Context Metabolism (CwGC)</span>
+                <span class="article-title">Standard III (Class A): Bounded Context Metabolism (CwGC)</span>
                 <p>
-                    Rather than relying solely on blind truncation, the runtime governs prompt growth through deterministic depth-decay pruning, compact metadata hints, GC telemetry, and explicit pinning or externalized summaries to keep steady-state token growth bounded.
+                    Under explicit input and pinning budgets, the runtime governs prompt growth through deterministic depth-decay pruning, compact metadata hints, full-message GC telemetry, and explicit persistence—balancing token savings against Zone 2 KV-cache prefix churn.
                 </p>
             </div>
 
             <div class="charter-article">
-                <span class="article-title">Canon IV: Local-First Sovereign Execution</span>
+                <span class="article-title">Standard IV (Class A Deployment Profile): Explicit Trust &amp; Sovereign Execution</span>
                 <p>
-                    The reference runtime executes natively on local host infrastructure without mandatory cloud execution proxies or proprietary orchestration lock-in, supporting offline or user-controlled deployments.
+                    Deployments specify a verifiable trust profile (<i>HITL-Supervised In-Process</i> vs. <i>Container-Isolated Autonomous</i>) and support local-first execution without mandatory cloud orchestration lock-in.
+                </p>
+            </div>
+
+            <div class="charter-article">
+                <span class="article-title">Standard V (Class B Gate): Empirically Verified Cognitive Improvement</span>
+                <p>
+                    To advance from Class A runtime extensibility to Class B recursive self-improvement, modifications must demonstrate statistically evaluated gains on held-out, unseen problem distributions under a frozen foundation model, fixed compute accounting, and explicit specification-alignment checks.
                 </p>
             </div>
         </section>
@@ -298,11 +308,11 @@
                 <div>
                     <div><strong>PUBLISHED FOR OPEN PEER REVIEW</strong></div>
                     <div>IFPTOASI CONSULTATIVE STANDARDS FRAMEWORK</div>
-                    <div>LICENSE: PUBLIC ARCHITECTURAL SPECIFICATION</div>
+                    <div>LICENSE: APACHE LICENSE 2.0 (ASL 108 EDITION)</div>
                 </div>
                 <div style="text-align: right;">
-                    <div>DOCUMENT REF: <code>IFPTOASI-CANON-V2.1</code></div>
-                    <div>STATUS: <span style="color: var(--barca-gold);">CONSULTATIVE DRAFT v1.1</span></div>
+                    <div>DOCUMENT REF: <code>IFPTOASI-CANON-V2.2</code></div>
+                    <div>STATUS: <span style="color: var(--barca-gold);">CONSULTATIVE DRAFT v1.2</span></div>
                 </div>
             </div>
         </section>

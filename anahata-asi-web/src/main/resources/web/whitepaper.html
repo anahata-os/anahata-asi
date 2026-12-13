@@ -150,7 +150,7 @@
                     The reason is architectural: <b>an LLM is merely a reasoning engine—it is not an operating system</b>. Without an execution substrate, an AI model is a "brain-in-a-jar": unable to remember past its context limits, unable to verify its assertions against a compiler, and unable to acquire new capabilities dynamically without manual human redeployment.
                 </p>
 
-                <div class="mermaid-card">
+                <div class="mermaid-card clickable-media" data-caption="Figure 1B: Legacy Stateless HTTP LLM Clients vs. Anahata ASI Stateful Pure-Java Substrate" title="Click diagram to expand full screen">
                     <div class="mermaid">
                     graph LR
                         subgraph Conventional [Legacy LLM Clients 2024-2026]
@@ -168,6 +168,7 @@
                             Actuation --> Passivation[Kryo Flight Recorder]
                         end
                     </div>
+                    <div class="mermaid-zoom-hint"><i class="fas fa-search-plus"></i> Click diagram to expand full screen</div>
                 </div>
             </section>
 
@@ -244,7 +245,7 @@
 
                 <!-- Slide 2 Featured Showcase -->
                 <div class="slide-figure">
-                    <img src="assets/whitepaper-slide-2.png" alt="Keynote Slide 2: Context Window Garbage Collection" class="clickable-media" data-caption="Anahata ASI Architecture Keynote Slide 2 — CwGC: Context Window Garbage Collection: Sinking Stack Metabolism, Depth-Decay TTL, and Semantic Ghosting">
+                    <img src="assets/whitepaper-slide-2.png" alt="Keynote Slide 2: Context Window Garbage Collection" class="clickable-media" data-caption="Anahata ASI Architecture Keynote Slide 2 — CwGC: Depth-Decay TTL, Metadata Hints, and Bounded Context Metabolism">
                     <div class="slide-caption">
                         <span><b>Figure 3:</b> CwGC Depth Decay &amp; Metadata Hints — Bounded Steady-State Prompt Growth with Deterministic GC Telemetry</span>
                         <span style="font-size: 0.8rem; color: var(--barca-gold);"><i class="fas fa-search-plus"></i> Click to Zoom</span>
@@ -262,9 +263,9 @@
                             </p>
                         </div>
                         <div class="logic-card">
-                            <h3 class="card-subheading-sm">Metadata Hints &amp; Explicit Persistence</h3>
+                            <h3 class="card-subheading-sm">Metadata Hints &amp; KV-Cache Trade-Off</h3>
                             <p style="font-size: 0.9rem; line-height: 1.5;">
-                                Expired parts inside active messages are replaced in-band by compact metadata hints: <code>[Part 19 | EXECUTED | Hint: ...]</code>; once all parts expire, the message is reclaimed and logged to <code>GarbageCollectorRecord</code>. Critical long-horizon facts are retained explicitly via <code>PINNED</code> parts, session summaries, and workspace files—bounding steady-state prompt growth.
+                                Expired parts inside active messages are replaced in-band by compact metadata hints (<code>[Part 19 | EXECUTED | Hint: ...]</code>); once all parts expire, the message is garbage-collected to <code>GarbageCollectorRecord</code>. Under bounded per-turn input and pinned budgets, steady-state prompt growth stays bounded—while Anahata’s 4-zone prompt layout isolates stable Zone 1 context from Zone 2 KV-cache prefix churn triggered by decay.
                             </p>
                         </div>
                     </div>
@@ -419,7 +420,7 @@
                                 <td>Pure Java</td>
                                 <td>Pure Java</td>
                                 <td>Java (Ported C#)</td>
-                                <td><b>Pure Java (JDK 21–25+)</b></td>
+                                <td><b>Pure Java (JDK 21+, 25 LTS / 27+)</b></td>
                             </tr>
                             <tr>
                                 <td><b>License</b></td>
@@ -509,9 +510,9 @@
 
             <!-- 9. Empirical Benchmarks -->
             <section id="benchmarks">
-                <div class="toolkit-header"><i class="fas fa-trophy"></i><h2>9. Empirical Benchmarks: The Anahata-AGI-1 Suite</h2></div>
+                <div class="toolkit-header"><i class="fas fa-trophy"></i><h2>9. Empirical Benchmarks: Class A Telemetry &amp; Anahata-AGI-1</h2></div>
                 <p>
-                    The <a href="benchmarks.html" style="color: var(--barca-gold); text-decoration: underline;">Anahata-AGI-1 benchmark suite</a> evaluates models on unconstrained, multi-turn Java engineering tasks (Experiment Class A: runtime library acquisition, JNA native binding, and interactive UI synthesis). Below are representative catalog runs:
+                    On a live <b>JDK 25.0.5.1</b> (24-core Linux) NetBeans host, Anahata’s Class A runtime substrate measured <b>213.88 ms</b> cold and <b>184.76 ms</b> median warm (<b>225.86 ms</b> p95, <i>n</i>=20) in-process compile-and-execute latency, <b>+35.7 KB</b> net Metaspace growth across 20 ephemeral <code>AnahataClassLoader</code> reloads + GC, and <b>6.92 ms</b> Kryo serialization (<b>1,715.0 KB</b>, <b>133.48 ms</b> restore) on a 48-message session. Alongside those substrate metrics, the <a href="benchmarks.html" style="color: var(--barca-gold); text-decoration: underline;">Anahata-AGI-1 benchmark suite</a> evaluates models on multi-turn Class A tasks (library acquisition, JNA binding, and interactive UI synthesis):
                 </p>
                 <div style="overflow-x: auto; margin-top: 1.5rem;">
                     <table class="comparison-table" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
@@ -555,7 +556,7 @@
             <section id="conclusion">
                 <div class="toolkit-header"><i class="fas fa-infinity"></i><h2>10. Conclusion &amp; Further Theoretical Context</h2></div>
                 <p>
-                    As the software industry transitions from stateless chatbots to autonomous engineering agents, the limitations of external REST wrappers have become clear. Anahata ASI provides a pure-Java reference architecture combining reasoning models with a persistent, thread-safe, in-process runtime. For the formal state-transition model, JDK 24+ threat boundaries, and historical lineage from Gödel Machines to 2026 formal-kernel systems, see <a href="ifptoasi/greenpaper.html" style="color: var(--barca-gold); text-decoration: underline;">IFPTOASI Green Paper No. 01</a>.
+                    As the software industry transitions from stateless chatbots to autonomous engineering agents, the limitations of external REST wrappers have become clear. Anahata ASI provides a pure-Java reference architecture combining reasoning models with a persistent, thread-safe, in-process runtime. For the formal state-transition model, live JDK 25 Class A telemetry, Proposed Standards I–V (Class A vs. Class B), and JDK 24+ trust boundaries, see <a href="ifptoasi/greenpaper.html" style="color: var(--barca-gold); text-decoration: underline;">IFPTOASI Green Paper No. 01 (v1.2)</a>.
                 </p>
                 <div class="info-box" style="text-align: center; border-left: none; border-top: 3px solid var(--barca-gold);">
                     <h3 style="color: var(--barca-gold); margin-top: 0;">Support Open-Source ASI Engineering</h3>
@@ -573,7 +574,7 @@
     <footer>
         <div class="container">
             <div style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding-top: 2rem;">
-                &copy; 2026 Anahata Software Foundation. Licensed under ASL v108. All rights reserved.
+                &copy; 2026 Anahata Software Foundation. Licensed under Apache License 2.0 (ASL v108 edition).
             </div>
         </div>
     </footer>

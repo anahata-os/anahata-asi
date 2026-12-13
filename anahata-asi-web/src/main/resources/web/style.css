@@ -356,6 +356,19 @@ section { scroll-margin-top: 140px; margin-bottom: 80px; }
     box-shadow: 0 0 30px rgba(44, 122, 123, 0.2);
 }
 
+.mermaid-card::after {
+    content: "Click to Expand";
+    position: absolute;
+    top: 1rem;
+    right: 1.5rem;
+    font-size: 0.7rem;
+    color: var(--barca-gold);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    opacity: 0.65;
+    font-weight: 600;
+}
+
 .mermaid-card.expanded {
     position: fixed;
     top: 50%;
@@ -370,6 +383,20 @@ section { scroll-margin-top: 140px; margin-bottom: 80px; }
     overflow: auto;
     border: 2px solid var(--barca-gold);
     box-shadow: 0 0 100px rgba(0,0,0,0.8);
+}
+
+.mermaid-card.expanded::after {
+    content: "Click or Esc to Collapse";
+    opacity: 0.9;
+}
+
+.mermaid-card.expanded .mermaid svg {
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: 70vh;
+    display: block;
+    margin: 0 auto;
 }
 
 /* Cinematic Media Modal */

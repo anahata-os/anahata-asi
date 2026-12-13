@@ -78,7 +78,6 @@
         .logic-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 2rem; }
         .logic-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 1.5rem; }
         .logic-card h5 { color: var(--primary-light); margin-top: 0; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 1px; }
-        .mermaid-card { background: #000; padding: 2.5rem; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); margin: 2.5rem 0; overflow-x: auto; }
         .comparison-table th, .comparison-table td { border: 1px solid rgba(255,255,255,0.05); padding: 1.1rem; }
         .tag-row { display: flex; gap: 0.8rem; margin-bottom: 2rem; flex-wrap: wrap; }
         .tag { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: var(--text-muted); padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
@@ -103,16 +102,16 @@
             <div class="sidebar-nav">
                 <div class="sidebar-heading">Green Paper Contents</div>
                 <ul>
-                    <li><a href="#proclamation" class="active">Preamble &amp; Seal</a></li>
+                    <li><a href="#proclamation" class="active">Preamble &amp; Disclosure</a></li>
                     <li><a href="#abstract">Abstract</a></li>
-                    <li><a href="#introduction">1. Defining the Problem</a></li>
-                    <li><a href="#roots">2. Theoretical Roots (Gödel)</a></li>
+                    <li><a href="#introduction">1. Problem &amp; Prior Art</a></li>
+                    <li><a href="#roots">2. Roots &amp; Verification</a></li>
                     <li><a href="#dgm">3. Milestone I: Darwin Gödel</a></li>
                     <li><a href="#anahata-singularity">4. Milestone II: In-Process JVM</a></li>
-                    <li><a href="#emergence">5. Structural Emergence</a></li>
-                    <li><a href="#safety">6. Safety Boundaries &amp; CST</a></li>
-                    <li><a href="#canons">7. The Four Canons</a></li>
-                    <li><a href="#chinese-treatise">8. 附录：中文原版文献</a></li>
+                    <li><a href="#emergence">5. Emergence &amp; CwGC Bounds</a></li>
+                    <li><a href="#safety">6. Threat &amp; Trust Model</a></li>
+                    <li><a href="#canons">7. Standards I–V &amp; Data</a></li>
+                    <li><a href="#chinese-treatise">8. 附录：中文执行摘要</a></li>
                     <li><a href="#authorities">References &amp; Authorities</a></li>
                 </ul>
             </div>
@@ -122,7 +121,7 @@
             <section id="proclamation">
                 <div class="tag-row">
                     <span class="tag tag-green"><i class="fas fa-file-alt"></i> IFPTOASI Green Paper No. 01</span>
-                    <span class="tag tag-gold"><i class="fas fa-compass-drafting"></i> Consultative Draft v1.1</span>
+                    <span class="tag tag-gold"><i class="fas fa-compass-drafting"></i> Consultative Draft v1.2 (Dec 2026)</span>
                     <a href="index.html" class="tag" style="text-decoration: none; border-color: var(--barca-gold); color: var(--barca-gold); background: rgba(237, 187, 0, 0.08); transition: var(--transition);" onmouseover="this.style.background='rgba(237,187,0,0.2)'" onmouseout="this.style.background='rgba(237,187,0,0.08)'"><i class="fas fa-landmark"></i> IFPTOASI Landing Page &rarr;</a>
                 </div>
                 
@@ -130,9 +129,12 @@
                 <p class="tagline">An Epistemic and Architectural History of the "Singularity Loop" in the AI Era.</p>
 
                 <div class="info-box">
-                    <h2 class="card-subheading" style="margin-top: 0; color: var(--white);"><i class="fas fa-balance-scale" style="color: var(--barca-gold);"></i> Consultative Architectural &amp; Scientific Proposal</h2>
-                    <p style="margin: 0; line-height: 1.7;">
-                        Published by the <a href="index.html" style="color: var(--barca-gold); font-weight: 700; text-decoration: underline;">International Foundation for the Preservation of the True Origin of Artificial Super Intelligence (IFPTOASI)</a> as an open consultative working paper. Rather than asserting settled scientific consensus, this document formalizes the lineage, in-process JVM runtime topology, threat model, and empirical validation criteria required to evaluate self-compiling cognitive systems.
+                    <h2 class="card-subheading" style="margin-top: 0; color: var(--white);"><i class="fas fa-balance-scale" style="color: var(--barca-gold);"></i> Authorship, Conflict-of-Interest Disclosure &amp; Origin Note</h2>
+                    <p style="margin: 0 0 0.8rem 0; line-height: 1.7;">
+                        <b>Disclosure &amp; Scope:</b> This consultative working paper is authored by the maintainers of the open-source <a href="https://github.com/anahata-os/anahata-asi" style="color: var(--barca-gold); text-decoration: underline;">Anahata ASI</a> project and published under the <a href="index.html" style="color: var(--barca-gold); font-weight: 700; text-decoration: underline;">IFPTOASI</a> banner. The runtime standards and telemetry presented here are <b>open architectural proposals inviting independent replication</b>—not third-party scientific certification. Despite the product family name ("Anahata ASI"), this paper explicitly separates demonstrated <i>runtime extensibility</i> (Class A) from unproven <i>recursive superintelligence</i> (Class B).
+                    </p>
+                    <p style="margin: 0; line-height: 1.6; font-size: 0.9rem; color: var(--text-muted);">
+                        <b>Why "IFPTOASI"?</b> Inspired affectionately by the Neapolitan pizza purists of <i>IFPTOPIZZA</i> (Netflix's <i>Ugly Delicious</i>): lighthearted Java-developer humor on the institutional wrapper, falsifiable systems engineering and reproducible benchmarks underneath.
                     </p>
                 </div>
 
@@ -174,24 +176,58 @@
                 </ul>
             </section>
 
-            <!-- 1. Defining the Problem -->
+            <!-- 1. Defining the Problem & Related Work -->
             <section id="introduction">
-                <div class="toolkit-header"><i class="fas fa-terminal"></i><h2>1. Formalizing the Singularity Loop: Snippets vs. Persistent Substrate Extension</h2></div>
+                <div class="toolkit-header"><i class="fas fa-terminal"></i><h2>1. Formalizing the Singularity Loop &amp; Prior Art</h2></div>
                 <p>
-                    In conventional tool-using agents (2023–2025), "code execution" referred to a stateless, throwaway subprocess: an LLM wrote a Python snippet, captured <code>stdout</code>, and discarded the interpreter state. The agent’s own runtime topology remained fixed.
+                    Stateful code execution and self-authored agent tools are <b>not</b> brand-new inventions. Prior systems explored distinct subsets of runtime persistence, tool accumulation, and self-modification—creating a rich lineage that an in-process JVM harness must be evaluated against honestly:
                 </p>
+                <div style="overflow-x: auto; margin: 1.5rem 0;">
+                    <table class="comparison-table" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
+                        <thead>
+                            <tr style="background: rgba(255,255,255,0.03); color: var(--barca-gold);">
+                                <th>Lineage / Prior Work</th>
+                                <th>What It Already Achieved</th>
+                                <th>Architectural Boundary Addressed Here</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><b>Jupyter / Code Interpreter Agents</b></td>
+                                <td>Persistent multi-turn Python interpreter state across tool calls.</td>
+                                <td>Isolated worker process; lacks direct, typed object-graph identity with a host IDE/Swing runtime.</td>
+                            </tr>
+                            <tr>
+                                <td><b>Skill &amp; Tool Libraries</b> (Voyager 2023, LATM 2023)</td>
+                                <td>LLM-synthesized functions/skills stored on disk and reused across tasks.</td>
+                                <td>Script/prompt-level reuse without compiled bytecode verification or dynamic Maven/JDK dependency linking.</td>
+                            </tr>
+                            <tr>
+                                <td><b>Self-Modifying Agents</b> (STOP 2023, ADAS 2024, SICA 2025, DGM 2026)</td>
+                                <td>Iterative scaffold rewriting evaluated against empirical benchmark suites.</td>
+                                <td>Out-of-process file mutation + harness restart rather than live single-session runtime extension.</td>
+                            </tr>
+                            <tr>
+                                <td><b>Image &amp; REPL Runtimes</b> (Smalltalk, Common Lisp, OSGi)</td>
+                                <td>Hot code swapping and persistent live object images inside a running VM.</td>
+                                <td>Designed for human programmers; lacked LLM-driven gap detection, HITL diff gates, and bounded context GC.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
                 <p>
-                    We define an <b>In-Process Singularity Loop</b> formally as a stateful transition over a 4-tuple runtime configuration at turn <i>t</i>:
+                    We define an <b>In-Process Singularity Loop</b> operationally as a state transition over a 4-tuple runtime configuration at turn <i>t</i>:
                 </p>
                 <div style="background: rgba(0,0,0,0.55); padding: 1.1rem 1.5rem; border-radius: 8px; border-left: 3px solid var(--barca-gold); font-family: monospace; color: var(--barca-gold); font-size: 0.95rem; margin: 1.5rem 0; line-height: 1.7;">
                     <i>S</i><sub><i>t</i></sub> = &langle; <i>&#x210B;</i><sub><i>t</i></sub>, <i>&#x1D4A6;</i><sub><i>t</i></sub>, <i>&#x2112;</i><sub><i>t</i></sub>, <i>&#x1D4AF;</i><sub><i>t</i></sub> &rangle; &nbsp;&rarr;&nbsp;
-                    Compile(<i>src</i>, <i>&#x2112;</i><sub><i>t</i></sub>) &rarr; Verify<sub>JVM</sub> &rarr; Mount(<i>&#x1D4A6;</i><sub><i>t</i></sub>) &rarr; Gate(<i>S</i><sub><i>t</i></sub>) &rarr; <i>S</i><sub><i>t</i>+1</sub>
+                    Compile(<i>src</i>, <i>&#x2112;</i><sub><i>t</i></sub>) &rarr; Verify<sub>JVM</sub> &rarr; Gate(<i>src</i>, <i>S</i><sub><i>t</i></sub>) &rarr; Mount(<i>&#x1D4A6;</i><sub><i>t</i></sub>) &rarr; <i>S</i><sub><i>t</i>+1</sub>
                 </div>
                 <ul style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.8;">
                     <li><b><i>&#x210B;</i><sub><i>t</i></sub> (Managed Context &amp; Resource Graph)</b>: Conversation history, depth-managed message parts, and URI-bound live workspace resources.</li>
                     <li><b><i>&#x1D4A6;</i><sub><i>t</i></sub> (ClassLoader Lattice)</b>: Persistent session metaspace retaining compiled helper classes (<code>AgiCompiledClass</code>) across turns and restarts alongside disposable script runners.</li>
                     <li><b><i>&#x2112;</i><sub><i>t</i></sub> (Resolved Dependency Graph)</b>: Host platform libraries, IDE project outputs (<code>target/classes</code>), and dynamically resolved Maven artifacts.</li>
                     <li><b><i>&#x1D4AF;</i><sub><i>t</i></sub> (Active Capability &amp; Context Set)</b>: Bound toolkits, AST refiners, and session state maps updated within the same live JVM process.</li>
+                    <li><b><code>Gate(src, S_t)</code> (Concrete Admissibility Predicate)</b>: Evaluates to <code>PASS</code> iff (1) <code>javac</code> and the JVM bytecode verifier accept the compiled unit, (2) resource/AST edits satisfy optimistic <code>lastModified</code> concurrency checks, and (3) either the active <code>ToolPermission</code> policy is autonomous (<code>APPROVE_ALWAYS</code>) or a human reviewer approves the diff (<code>PROMPT</code>).</li>
                 </ul>
                 <p>
                     Crucially, <b>self-compilation is a runtime architecture, not proof of superintelligence</b>. An agent that compiles new tools into <i>&#x1D4A6;</i><sub><i>t</i></sub> achieves <i>runtime extensibility</i>; achieving <i>recursive cognitive improvement</i> additionally requires demonstrating measurable capability gains on unseen problem distributions without specification gaming.
@@ -212,26 +248,54 @@
                     In general software engineering, this global formal proof requirement is intractable: most practical modifications (e.g., adding an AST search heuristic or binding a new library) depend on empirical task distributions and cannot be formally proven optimal <i>a priori</i>.
                 </p>
 
-                <h3 style="color: var(--white); font-size: 1.3rem; margin-top: 2rem;">2.2 Operationalizing Bounded Empirical Gating</h3>
+                <h3 style="color: var(--white); font-size: 1.3rem; margin-top: 2rem;">2.2 Operationalizing Finite-Suite Empirical Gating</h3>
                 <p>
-                    Modern self-modifying agents do <b>not</b> "solve" Schmidhuber’s formal problem; rather, they replace global deductive proofs with <b>bounded empirical evaluation</b> over benchmark distributions <i>&#x212C;</i>:
+                    Modern self-modifying agents do <b>not</b> "solve" Schmidhuber’s formal problem; rather, they replace global deductive proofs with <b>bounded empirical evaluation</b> over a finite, held-out benchmark suite <i>&#x1D49F;</i> = {(<i>x</i><sub><i>i</i></sub>, <i>y</i><sub><i>i</i></sub>)}<sub><i>i</i>=1..<i>N</i></sub> with measured pass rate <i>p&#x0302;</i><sub><i>&#x1D49F;</i></sub>(&#x22C5;) and zero-regression constraint on a regression guard set <i>&#x1D49F;</i><sub>reg</sub>:
                 </p>
                 <div style="background: rgba(0,0,0,0.5); padding: 1rem 1.5rem; border-radius: 8px; border-left: 3px solid var(--primary-light); font-family: monospace; color: var(--primary-light); font-size: 0.95rem; margin: 1.5rem 0;">
-                    Adopt( &Delta;<i>&#x1D4AF;</i> ) &hArr; <i>&#x1D4B1;</i><sub>kernel</sub>( &Delta;<i>&#x1D4AF;</i> ) = 1 &nbsp;&and;&nbsp; <i>&#x212C;</i>( <i>&#x1D4AF;</i> &cup; &Delta;<i>&#x1D4AF;</i> ) &ge; <i>&#x212C;</i>( <i>&#x1D4AF;</i> ) + &epsilon;
+                    Adopt(&Delta;<i>&#x1D4AF;</i>) &hArr; Verify<sub>JVM</sub>(&Delta;<i>&#x1D4AF;</i>) = 1 &nbsp;&and;&nbsp; p&#x0302;<sub><i>&#x1D49F;</i></sub>(<i>&#x1D4AF;</i> &cup; &Delta;<i>&#x1D4AF;</i>) &gt; p&#x0302;<sub><i>&#x1D49F;</i></sub>(<i>&#x1D4AF;</i>) &nbsp;&and;&nbsp; Regress<sub><i>&#x1D49F;</i><sub>reg</sub></sub>(&Delta;<i>&#x1D4AF;</i>) = 0
                 </div>
                 <p>
-                    This engineering trade-off makes iterative self-extension practical, but it introduces a fundamental risk absent from formal Gödel proofs: <b>benchmark overfitting, distribution shift, and reward hacking</b> whenever <i>&#x212C;</i> is an imperfect proxy for true objective alignment.
+                    This engineering trade-off makes iterative self-extension practical, but it introduces a fundamental risk absent from formal Gödel proofs: <b>benchmark overfitting, distribution shift, and reward hacking</b> whenever <i>&#x1D49F;</i> is an imperfect proxy for true objective alignment.
                 </p>
 
-                <h3 style="color: var(--white); font-size: 1.3rem; margin-top: 2rem;">2.3 The 2026 Formal-Verification &amp; Solver-Synthesis Wave</h3>
+                <h3 style="color: var(--white); font-size: 1.3rem; margin-top: 2rem;">2.3 The 2026 Formal-Verification &amp; Four-Layer Verification Taxonomy</h3>
                 <p>
-                    Mathematical breakthroughs in 2026 illuminated the exact architecture of reliable AI synthesis. Pairing reasoning models with formal proof assistants (such as <b>Lean 4</b> across large-scale formalizations of classical conjectures) and external optimization solvers (such as MIT/Harvard’s <b>AlgoPilot</b>, which raised complex planning accuracy from <b>38% to 72%</b> via dynamic solver selection) established a three-level verification reality:
+                    Mathematical breakthroughs in 2026 illuminated the exact separation of verification layers required for reliable synthesis. Pairing reasoning models with formal proof assistants (such as <b>Lean 4</b> across large-scale formalizations of classical conjectures) and external optimization solvers (such as MIT/Harvard’s <b>AlgoPilot</b>, which boosted planning accuracy from <b>38% to 72%</b> via dynamic solver selection) established four distinct verification layers that must never be conflated:
                 </p>
-                <ol style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.8;">
-                    <li><b>Kernel Soundness (<i>&#x1D4B1;</i><sub>kernel</sub>)</b>: Lean’s type checker verifies deductive steps (&Gamma; &vdash; &pi; : &phi;); similarly, <code>javac</code> and the JVM bytecode verifier enforce static type and structural soundness before execution.</li>
-                    <li><b>Empirical / Solver Grounding (<i>&#x212C;</i>)</b>: Routing synthesis through deterministic external compilers, AST engines, and unit test suites suppresses pure hallucination.</li>
-                    <li><b>The Specification-Alignment Bottleneck</b>: Even when millions of lines of Lean code compile cleanly, human experts must verify that the formal statement matches the true problem without subtle loopholes. In self-compiling software, an analogous <b>specification-alignment gate</b> (HITL diff inspection and calibration checks) remains mandatory.</li>
-                </ol>
+                <div style="overflow-x: auto; margin: 1.5rem 0;">
+                    <table class="comparison-table" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
+                        <thead>
+                            <tr style="background: rgba(255,255,255,0.03); color: var(--barca-gold);">
+                                <th>Verification Layer</th>
+                                <th>Concrete Mechanism</th>
+                                <th>What It Proves (and Cannot Prove)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><b>1. Syntactic &amp; Static Type Check</b></td>
+                                <td><code>javac</code> (JSR 199) / AST Tree Inspection</td>
+                                <td>Valid grammar, symbol resolution, and static Java types; does not prove behavioral correctness.</td>
+                            </tr>
+                            <tr>
+                                <td><b>2. Bytecode &amp; Linkage Integrity</b></td>
+                                <td>JVM Bytecode Verifier &amp; <i>P</i><sub>guard</sub> Delegation</td>
+                                <td>Valid stack frames, memory-safe pointer discipline, and unified host types; <b>not</b> an OS security sandbox.</td>
+                            </tr>
+                            <tr>
+                                <td><b>3. Deductive Formal Proof</b></td>
+                                <td>Lean 4 Kernel (&Gamma; &vdash; &pi; : &phi;)</td>
+                                <td>Machine-checked logical derivation from stated axioms; still requires human review that axioms match intent.</td>
+                            </tr>
+                            <tr>
+                                <td><b>4. Empirical &amp; Alignment Validation</b></td>
+                                <td>Solver Grounding (AlgoPilot) + Held-Out Suites + HITL Diff Gate</td>
+                                <td>Functional utility on concrete test distributions and human specification alignment; subject to distribution shift.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </section>
 
             <!-- 3. Milestone I: Darwin Gödel Machine -->
@@ -255,7 +319,7 @@
                 </div>
 
                 <p>
-                    <b>The Execution-Topology Bottleneck</b>: Because DGM mutated Python source repositories out-of-process, each candidate variant required writing files to disk, spawning fresh container sandboxes, and re-running full evaluation harnesses. Shifting from out-of-process file mutation to <b>in-process JVM linking</b> does not establish a different category of intelligence by itself, but it collapses modification-to-execution latency from multi-minute container cycles to sub-second conversational turns inside a single persistent cognitive session.
+                    <b>The Inner-Loop Execution Topology</b>: In DGM, total candidate cost is dominated by running full multi-task SWE-bench and Polyglot evaluation harnesses across an archive of agent variants—an expensive outer-loop cost that in-process execution does <b>not</b> eliminate. Where Anahata’s in-process JVM linking differs is the <i>inner write–compile–link–invoke loop</i> inside a single live session: rather than persisting file edits and cold-starting external runtimes between tool synthesis turns, newly compiled bytecode links into the active <code>AgiClassLoader</code> in ~185 ms median (Section 7.2) with live host IDE references intact.
                 </p>
             </section>
 
@@ -285,7 +349,7 @@
                     &forall; <i>c</i> &isin; <i>P</i><sub>guard</sub> &sube; dom(<i>&#x1D49E;</i><sub>host</sub>), &nbsp; resolve<sub><i>&#x1D49E;</i><sub>session</sub></sub>(<i>c</i>) = resolve<sub><i>&#x1D49E;</i><sub>ephemeral</sub></sub>(<i>c</i>) = resolve<sub><i>&#x1D49E;</i><sub>host</sub></sub>(<i>c</i>)
                 </div>
 
-                <div class="mermaid-card">
+                <div class="mermaid-card" onclick="this.classList.toggle('expanded')">
                     <div class="mermaid">
 flowchart LR
     FM["Foundation Model<br/>(Synthesis)"] -->|"Java Source / AST Intent"| COMP["javac / InMemoryJavaFileManager<br/>(+ @argfile SDK Fallback)"]
@@ -313,35 +377,35 @@ flowchart LR
                 <div class="metabolic-dashboard">
                     <div class="logic-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
                         <div class="logic-card">
-                            <h3 class="card-subheading-sm">1. Code Generation Threshold</h3>
+                            <h3 class="card-subheading-sm">1. Code Generation Reliability</h3>
                             <p style="font-size: 0.9rem; line-height: 1.5;">
-                                In coding agents, <b>multi-file synthesis reliability limits self-modification</b>. Crossing ~50% on real repository benchmarks enabled models to emit coherent multi-class architectures rather than broken snippets.
+                                In coding agents, <b>multi-file synthesis reliability limits self-modification</b>. Improved multi-class reasoning reduced syntax-error churn enough for models to emit coherent multi-class architectures rather than fragile snippets.
                             </p>
                         </div>
                         <div class="logic-card">
                             <h3 class="card-subheading-sm">2. Deterministic Kernel &amp; Empirical Signals</h3>
                             <p style="font-size: 0.9rem; line-height: 1.5;">
-                                Compiler diagnostics, AST checkers, formal proof assistants, and benchmark suites (SWE-bench, Polyglot, Anahata-AGI-1) turn subjective "improvement" into deterministic pass/fail feedback.
+                                Compiler diagnostics, AST checkers, formal proof assistants, and benchmark suites (SWE-bench, Polyglot, and Class A harnesses) turn subjective "improvement" into deterministic pass/fail feedback.
                             </p>
                         </div>
                         <div class="logic-card">
                             <h3 class="card-subheading-sm">3. In-Process Substrate &amp; Context Metabolism</h3>
                             <p style="font-size: 0.9rem; line-height: 1.5;">
-                                Persistent session serialization (Kryo), hot classloading, and depth-bounded context reclamation (CwGC) prevent long-horizon compiler logs from exhausting the prompt window.
+                                Persistent session serialization (Kryo), hot classloading, and depth-bounded context reclamation (CwGC) mitigate long-horizon compiler-log accumulation across multi-turn sessions.
                             </p>
                         </div>
                     </div>
                 </div>
 
-                <h3 style="color: var(--white); font-size: 1.3rem; margin-top: 2rem;">5.1 Formalizing Context Window Garbage Collection (CwGC)</h3>
+                <h3 style="color: var(--white); font-size: 1.3rem; margin-top: 2rem;">5.1 CwGC Accounting, Conditional Bounds &amp; KV-Cache Trade-Offs</h3>
                 <p>
-                    In Anahata’s <code>ContextWindowGarbageCollector</code>, each part <i>p</i> of kind <i>&kappa;</i>(<i>p</i>) created at turn <i>t</i><sub>0</sub>(<i>p</i>) carries a deterministic remaining depth <i>d</i><sub><i>t</i></sub>(<i>p</i>) = <i>D</i><sub>max</sub>(<i>&kappa;</i>(<i>p</i>)) &minus; (<i>t</i> &minus; <i>t</i><sub>0</sub>(<i>p</i>)) (e.g., thoughts=6, blobs=8, tool calls=12, text=108). When <i>d</i><sub><i>t</i></sub>(<i>p</i>) &le; 0 (unless <code>PINNED</code>), the part body is hidden and summarized by a compact metadata hint <i>h</i>(<i>p</i>); once all parts of a message expire, the message is garbage-collected and logged to <code>GarbageCollectorRecord</code>:
+                    In Anahata’s <code>ContextWindowGarbageCollector</code>, each part <i>p</i> of kind <i>&kappa;</i>(<i>p</i>) created at turn <i>t</i><sub>0</sub>(<i>p</i>) carries a deterministic remaining depth <i>d</i><sub><i>t</i></sub>(<i>p</i>) = <i>D</i><sub>max</sub>(<i>&kappa;</i>(<i>p</i>)) &minus; (<i>t</i> &minus; <i>t</i><sub>0</sub>(<i>p</i>)) (defaults: thoughts=6, blobs=8, tool calls=12, text=108). When <i>d</i><sub><i>t</i></sub>(<i>p</i>) &le; 0 (unless <code>PINNED</code>), the part body is hidden behind a compact metadata hint <i>h</i>(<i>p</i>); once <i>every</i> part of a message expires, the entire message is removed from history and logged to <code>GarbageCollectorRecord</code>. At turn <i>t</i>, prompt history tokens equal:
                 </p>
                 <div style="background: rgba(0,0,0,0.5); padding: 1rem 1.5rem; border-radius: 8px; border-left: 3px solid var(--verified-green); font-family: monospace; color: var(--verified-green); font-size: 0.9rem; margin: 1.5rem 0;">
-                    Tokens<sub><i>t</i></sub>(<i>&#x210B;</i><sub><i>t</i></sub>) = &Sigma;<sub><i>d</i><sub><i>t</i></sub>(<i>p</i>)&gt;0 &or; PINNED(<i>p</i>)</sub> |<i>p</i>| &nbsp;+&nbsp; &Sigma;<sub><i>d</i><sub><i>t</i></sub>(<i>p</i>)&le;0 &and; LiveMsg(<i>p</i>)</sub> |<i>h</i>(<i>p</i>)|
+                    Tokens<sub><i>t</i></sub>(<i>&#x210B;</i><sub><i>t</i></sub>) = &Sigma;<sub><i>d</i><sub><i>t</i></sub>(<i>p</i>)&gt;0 &or; PINNED(<i>p</i>)</sub> |<i>p</i>| &nbsp;+&nbsp; &Sigma;<sub><i>d</i><sub><i>t</i></sub>(<i>p</i>)&le;0 &and; LiveMsg<sub><i>t</i></sub>(<i>p</i>)</sub> |<i>h</i>(<i>p</i>)|
                 </div>
                 <p>
-                    <b>Scope &amp; Open Questions</b>: This formulation proves <b>bounded steady-state prompt growth</b> (mitigating quadratic token blowup from unpruned tracebacks), <b>not</b> lossless long-horizon memory. CwGC is proposed and implemented as a deterministic depth-decay memory architecture; important facts not pinned or externalized to session summaries/files are permanently reclaimed. Quantifying long-horizon retrieval accuracy, cumulative information loss, and adversarial dependency recovery vs. sliding-window baselines remains an active empirical benchmark target.
+                    <b>Conditional Boundedness &amp; Prefix-Cache Trade-Off:</b> This equation is <i>token accounting</i>; a steady-state upper bound holds <b>only under three explicit conditions</b>: (1) bounded per-turn input tokens (|<i>m</i><sub><i>t</i></sub>| &le; <i>I</i><sub>max</sub>), (2) a bounded pinned budget (&Sigma;<sub>PINNED</sub> |<i>p</i>| &le; <i>B</i><sub>pin</sub>), and (3) finite message TTL (guaranteeing expired hints <i>h</i>(<i>p</i>) are swept once the last part in their parent message expires). Furthermore, pruning or garbage-collecting Zone 2 (<code>HISTORY</code>) parts mutates earlier prompt tokens, <b>invalidating LLM KV-cache prefixes</b> from the earliest modified message onward. Anahata mitigates this via a <b>4-zone prompt topology</b> that isolates stable workspace context in Zone 1 (<code>BEFORE_HISTORY</code>) and volatile telemetry in Zone 3 (<code>AFTER_HISTORY</code>), while leaving long-horizon recall accuracy <i>R</i><sub><i>k</i></sub> vs. sliding-window baselines as an explicit ablation target.
                 </p>
             </section>
 
@@ -352,11 +416,11 @@ flowchart LR
                     A critical distinction must be drawn between <b>type/linkage integrity</b> and <b>OS privilege isolation</b>. As of <b>JDK 24+</b>, the Java <code>SecurityManager</code> is permanently disabled and cannot be installed at runtime. Likewise, a <code>URLClassLoader</code> isolates class namespaces—it is <b>not</b> a security sandbox: in-process Java code executes with the host JVM’s OS permissions and can invoke reflection (<code>setAccessible</code>), filesystem I/O, sockets, or <code>System.exit()</code> unless gated externally.
                 </p>
 
-                <!-- Slide 3: Substrate Security -->
+                <!-- Slide 3: Threat Boundaries -->
                 <div class="slide-figure">
-                    <img src="../assets/ifptoasi-greenpaper-slide-3.png" alt="IFPTOASI Green Paper Slide 3: Substrate Security: The Python Trap vs. The JVM Shield" class="clickable-media" data-caption="IFPTOASI Green Paper Slide 3 — Structural Hygiene & Threat Boundaries: Type-Safe Linkage, AST Grafting, and HITL Governance vs. OS Sandboxing">
+                    <img src="../assets/ifptoasi-greenpaper-slide-3.png" alt="IFPTOASI Green Paper Figure 3: Runtime Integrity vs. OS Containment Threat Boundaries" class="clickable-media" data-caption="IFPTOASI Green Paper Figure 3 — Structural Hygiene &amp; Threat Boundaries: Separating Bytecode Verification and HITL Gates from OS Process Sandboxing">
                     <div class="slide-caption">
-                        <span><b>Figure 3:</b> Runtime Integrity vs. Containment — Distinguishing Bytecode Verification &amp; HITL Gates from OS Process Sandboxing</span>
+                        <span><b>Figure 3:</b> Runtime Integrity vs. Containment — Separating Bytecode Verification &amp; HITL Gates from OS Process Sandboxing</span>
                         <span style="font-size: 0.8rem; color: var(--barca-gold);"><i class="fas fa-search-plus"></i> Click to Zoom</span>
                     </div>
                 </div>
@@ -395,24 +459,29 @@ flowchart LR
                     </table>
                 </div>
 
-                <h3 style="color: var(--white); font-size: 1.3rem; margin-top: 2rem;">6.2 Cognitive Singularity Theory (CST) &amp; Specification-Alignment Gates</h3>
+                <h3 style="color: var(--white); font-size: 1.3rem; margin-top: 2rem;">6.2 The Plasticity–Containment Trade-Off &amp; Three-Level Trust Policy</h3>
                 <p>
-                    As highlighted in <b>Cognitive Singularity Theory (Rifat, 2026)</b> and mirrored by the 2026 Lean formalization scrutiny, passing a local functional check does not guarantee global alignment. Any retained self-modification should satisfy a two-part alignment gate—pairing empirical calibration stability (<i>&Delta;&#x1D49C;</i><sub>cal</sub> &ge; 0) with explicit human-in-the-loop diff approval (<code>HITL(Diff(src), lastModified) = APPROVED</code>) before entering persistent session state.
+                    A genuine architectural tension exists between <b>autonomy</b>, <b>host plasticity</b>, and <b>containment</b>:
                 </p>
+                <ul style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.8;">
+                    <li><b>Human-Supervised In-Process Extension (<code>ToolPermission.PROMPT</code>)</b>: When human diff approval gates code execution and AST edits, the system is <i>human-supervised</i> rather than unsupervised—preserving full live access to IDE and Swing object graphs with human accountability.</li>
+                    <li><b>Unsupervised Autonomous Execution (<code>APPROVE_ALWAYS</code>)</b>: Enabling auto-execution removes the human checkpoint while keeping host JVM privileges. Consequently, Anahata enforces a <b>Three-Level Trust Boundary</b>: (1) <i>Trusted Host Infrastructure</i> (<code>P_guard</code>), (2) <i>Human-Reviewed Extensions</i> (HITL diff + optimistic <code>lastModified</code> lock), and (3) <i>Untrusted / Autonomous Batch Workloads</i>, which <b>must run inside OS/container isolation</b>—explicitly trading zero-IPC host object access for hard privilege containment.</li>
+                    <li><b>Regression &amp; Calibration Guard</b>: Any retained extension promoted into persistent session/project state must pass zero-regression suite checks alongside specification review (mirroring the alignment hypothesis discussed in Rifat, 2026).</li>
+                </ul>
             </section>
 
-            <!-- 7. Proposed Architectural Standards & Experimental Roadmap -->
+            <!-- 7. Proposed Runtime Standards I-V & Empirical Class A Telemetry -->
             <section id="canons">
-                <div class="toolkit-header"><i class="fas fa-certificate"></i><h2>7. Proposed Runtime Standards &amp; Experimental Validation Protocol</h2></div>
+                <div class="toolkit-header"><i class="fas fa-certificate"></i><h2>7. Proposed Runtime Standards (I–V) &amp; Empirical Class A Telemetry</h2></div>
                 <p>
-                    The following four criteria are proposed by IFPTOASI as <b>architectural standards for self-compiling, persistent agent runtimes</b>. Crucially, satisfying Canons I–IV establishes a <i>sovereign, self-extending execution substrate</i>—not artificial superintelligence on its own, which additionally requires measurable cognitive superiority across novel reasoning, scientific discovery, and unseen generalization tasks.
+                    To separate neutral architectural requirements from vendor implementation choices—and runtime extensibility from cognitive improvement—this specification defines <b>five proposed standards</b> partitioned into <b>Class A (Runtime Substrate Standards)</b> and <b>Class B (Empirical Intelligence Validation)</b>:
                 </p>
 
-                <!-- Slide 4: The Four Canons -->
+                <!-- Slide 4: Proposed Standards -->
                 <div class="slide-figure">
-                    <img src="../assets/ifptoasi-greenpaper-slide-4.png" alt="IFPTOASI Green Paper Slide 4: The Four Canons of Verified Super Intelligence" class="clickable-media" data-caption="IFPTOASI Green Paper Slide 4 — Proposed Architectural Standards for Self-Compiling Runtimes (IFPTOASI Consultative Framework)">
+                    <img src="../assets/ifptoasi-greenpaper-slide-4.png" alt="IFPTOASI Green Paper Figure 4: Proposed Standards for Persistent Self-Compiling Agent Runtimes" class="clickable-media" data-caption="IFPTOASI Green Paper Figure 4 — Proposed Standards for Persistent Self-Compiling Agent Runtimes (Class A Runtime Substrate vs. Class B Cognitive Verification)">
                     <div class="slide-caption">
-                        <span><b>Figure 4:</b> Proposed Architectural Standards for Self-Compiling Agentic Runtimes (Canons I–IV)</span>
+                        <span><b>Figure 4:</b> Proposed Architectural Standards for Self-Compiling Agent Runtimes (Class A: Standards I–IV &rarr; Class B: Standard V)</span>
                         <span style="font-size: 0.8rem; color: var(--barca-gold);"><i class="fas fa-search-plus"></i> Click to Zoom</span>
                     </div>
                 </div>
@@ -420,50 +489,97 @@ flowchart LR
                 <div class="metabolic-dashboard">
                     <div class="logic-grid">
                         <div class="logic-card" style="border-top: 3px solid var(--barca-gold);">
-                            <h3 class="card-subheading-sm">STANDARD I: Autonomous Construct Synthesis</h3>
-                            <p style="font-size: 0.9rem; line-height: 1.6;">Formulate, compile, verify, and execute typed computational structures in-process via a persistent classloader lattice. <code>[Dynamic In-Process Compilation]</code></p>
+                            <h3 class="card-subheading-sm">STANDARD I (Class A): Typed In-Process Synthesis</h3>
+                            <p style="font-size: 0.9rem; line-height: 1.6;">Compile, verify, and link typed capabilities in-process with preserved host-type identity (realized in Anahata via <code>javac</code> + 3-tier <code>URLClassLoader</code> &amp; <i>P</i><sub>guard</sub>).</p>
                         </div>
                         <div class="logic-card" style="border-top: 3px solid var(--primary-light);">
-                            <h3 class="card-subheading-sm">STANDARD II: Thread-Safe State Passivation</h3>
-                            <p style="font-size: 0.9rem; line-height: 1.6;">Session graph, compiled class bytecodes (<code>AgiCompiledClass</code>), and toolkits survive process restarts via Kryo + <code>Rebindable</code> recovery. <code>[State Persistence]</code></p>
+                            <h3 class="card-subheading-sm">STANDARD II (Class A): Durable State &amp; Bytecode Passivation</h3>
+                            <p style="font-size: 0.9rem; line-height: 1.6;">Persist synthesized artifacts and session graphs across process restarts (Anahata reference choice: Kryo snapshots + <code>AgiCompiledClass</code> + <code>Rebindable</code>).</p>
                         </div>
                         <div class="logic-card" style="border-top: 3px solid var(--verified-green);">
-                            <h3 class="card-subheading-sm">STANDARD III: Bounded Context Metabolism (CwGC)</h3>
-                            <p style="font-size: 0.9rem; line-height: 1.6;">Deterministic depth-TTL pruning with metadata hints and GC telemetry to bound steady-state token growth. <code>[Metabolic Memory]</code></p>
+                            <h3 class="card-subheading-sm">STANDARD III (Class A): Bounded Context Metabolism</h3>
+                            <p style="font-size: 0.9rem; line-height: 1.6;">Enforce explicit context-reclamation rules with telemetry under bounded input/pinning assumptions (realized via CwGC depth-TTL pruning).</p>
                         </div>
                         <div class="logic-card" style="border-top: 3px solid var(--barca-blue);">
-                            <h3 class="card-subheading-sm">STANDARD IV: Local-First Sovereign Execution</h3>
-                            <p style="font-size: 0.9rem; line-height: 1.6;">Native JVM runtime operating without mandatory cloud execution proxies or external telemetry lock-in. <code>[Local Sovereignty]</code></p>
+                            <h3 class="card-subheading-sm">STANDARD IV (Deployment Profile): Auditable Governance &amp; Local Option</h3>
+                            <p style="font-size: 0.9rem; line-height: 1.6;">Provide inspectable pre-execution diff gates (<code>PROMPT</code>) or containerized isolation, with optional local-only execution free of mandatory vendor proxies.</p>
                         </div>
+                    </div>
+                    <div class="logic-card" style="border-top: 3px solid #f43f5e; margin-top: 1.5rem;">
+                        <h3 class="card-subheading-sm">STANDARD V (Class B — Required for Cognitive Self-Improvement Claims): Held-Out Generalization</h3>
+                        <p style="font-size: 0.9rem; line-height: 1.6; margin-bottom: 0;">Under a <b>frozen foundation model</b> and fixed compute budget, capabilities synthesized in earlier turns must yield statistically significant gains on <b>previously unseen held-out benchmarks</b> with zero regression, verified against reward hacking and CwGC recall loss (<i>R</i><sub><i>k</i></sub>).</p>
                     </div>
                 </div>
 
                 <h3 style="color: var(--white); font-size: 1.3rem; margin-top: 2rem;">7.1 Separating Experiment Class A from Experiment Class B</h3>
-                <p>
-                    To avoid conflating software extensibility with recursive intelligence growth, empirical evaluation of self-compiling agents (such as the <code>Anahata-AGI-1</code> catalog: <code>JAVA-JNA-1</code>, <code>JAVA-ARKANOID-1</code>, <code>JAVA-EARTH-GLOBE-1</code>, and multi-turn Maven acquisition tasks) must report two strictly separate experimental classes:
-                </p>
                 <ul style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.8;">
-                    <li><b>Experiment Class A (Runtime Extensibility)</b>: Measures capability-acquisition latency, successful Maven dependency resolution + in-memory compilation, cross-turn <code>Class&lt;?&gt;</code> identity preservation, and Metaspace stability across <i>N</i> loader resets.</li>
-                    <li><b>Experiment Class B (Recursive Cognitive Improvement)</b>: Measures whether tools synthesized in earlier turns produce statistically significant gains on <i>held-out, previously unseen tasks</i> without regression, reward hacking, or CwGC recall degradation.</li>
+                    <li><b>Experiment Class A (Verified Self-Extending Runtime — Demonstrated Below)</b>: Measures inner-loop compile/load latency, cross-turn <code>Class&lt;?&gt;</code> identity preservation, Metaspace behavior across loader resets, Kryo passivation latency, and end-to-end multi-turn library acquisition.</li>
+                    <li><b>Experiment Class B (Verified Cognitive Improvement — Open Programme)</b>: Measures whether agent-synthesized tools transfer to unseen tasks under controlled ablations against static-tool and sliding-window baselines.</li>
                 </ul>
+
+                <h3 style="color: var(--white); font-size: 1.3rem; margin-top: 2rem;">7.2 Reproducible Class A Telemetry (Measured on JDK 25.0.5.1)</h3>
+                <p style="font-size: 0.95rem; color: var(--text-muted);">
+                    Measured directly inside an active 48-message <b>Apache NetBeans IDE 32</b> session (<code>Anahata ASI v1.6.1</code>, Linux amd64, 24 vCPUs, OpenJDK <code>25.0.5.1</code>, <code>NbJava.compileAndExecute</code>):
+                </p>
+                <div style="overflow-x: auto; margin: 1.2rem 0;">
+                    <table class="comparison-table" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
+                        <thead>
+                            <tr style="background: rgba(255,255,255,0.03); color: var(--barca-gold);">
+                                <th>Class A Metric</th>
+                                <th>Measured Value</th>
+                                <th>Experimental Scope / Verification Note</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><b>Cold In-Memory Compile + Execute</b></td>
+                                <td><code>213.88 ms</code></td>
+                                <td>First ephemeral <code>Anahata</code> script via <code>InMemoryJavaFileManager</code> + <code>AnahataClassLoader</code>.</td>
+                            </tr>
+                            <tr>
+                                <td><b>Warm Compile + Execute (<i>N</i> = 20)</b></td>
+                                <td><code>184.76 ms</code> p50 / <code>225.86 ms</code> p95</td>
+                                <td>Mean <code>192.87 ms</code> (min <code>176.40 ms</code>, max <code>228.93 ms</code>) inside the same live JVM.</td>
+                            </tr>
+                            <tr>
+                                <td><b>Modular <code>AgiClassLoader</code> Compile</b></td>
+                                <td><code>176.61 ms</code></td>
+                                <td>Compiles <code>bench.ClassAProbe</code> into persistent session Tier-2 metaspace.</td>
+                            </tr>
+                            <tr>
+                                <td><b>Identity &amp; <i>P</i><sub>guard</sub> Check</b></td>
+                                <td><code>PASS</code> (<code>hashCode 296769628</code>)</td>
+                                <td>Identical <code>Class&lt;?&gt;</code> across two separate <code>AnahataClassLoader</code> runs; <code>ToolContext</code> loader matches host.</td>
+                            </tr>
+                            <tr>
+                                <td><b>Metaspace Delta (21 Loads + Reset + GC)</b></td>
+                                <td><code>+35.7 KB</code> net</td>
+                                <td><code>290,885.2 KB</code> &rarr; <code>290,923.4 KB</code> &rarr; <code>290,920.9 KB</code> post-<code>resetAgiClassLoader()</code> + <code>System.gc()</code>.</td>
+                            </tr>
+                            <tr>
+                                <td><b>Live <code>Agi</code> Kryo Passivation</b></td>
+                                <td><code>6.92 ms</code> ser / <code>133.48 ms</code> deser</td>
+                                <td><code>1,715.0 KB</code> snapshot for a live 48-message session; 48/48 messages restored.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p style="font-size: 0.92rem; color: var(--text-muted); line-height: 1.7;">
+                    <b>Recorded Multi-Turn Runtime Demonstrations (<code>Anahata-AGI-1</code> &amp; 3D Synthesis):</b> In published JSON evaluation logs (<a href="../benchmarks.html" style="color: var(--barca-gold); text-decoration: underline;"><code>benchmarks/anahata-agi-1/results.json</code></a>), frontier models successfully resolved native JNA or game libraries from Maven Central and rendered live desktop dashboards in 2–3 turns—including <code>moonshotai/Kimi-K3</code> (2 turns, 126.15 s, 54,947 tokens, <a href="https://youtu.be/y8ok9OIg3Ew" style="color: var(--primary-light);">video</a>), <code>gemini-3.7-flash</code> (2 turns, 386.45 s, <a href="https://youtu.be/zjUZXxQql5s" style="color: var(--primary-light);">video</a>), <code>gemini-3.8-flash</code> (2 turns, 580.18 s, <a href="https://youtu.be/KH_LqQGkeF0" style="color: var(--primary-light);">video</a>), and <code>deepseek-v4-pro-0813</code> on <code>JAVA-ARKANOID-1</code> (2 turns, 1178.34 s, <a href="https://youtu.be/h-O9D0PZ97s" style="color: var(--primary-light);">video</a>), alongside live LWJGL/JavaFX 3D rendering demos (<a href="https://youtu.be/tl9M1wawTOQ" style="color: var(--primary-light);">LWJGL JDK 25</a>, <a href="https://youtu.be/PnOOqUwqF-4" style="color: var(--primary-light);">NetBeans 3D LWJGL</a>, <a href="https://youtu.be/76pWS0WFu_U" style="color: var(--primary-light);">Earth Globe</a>)—while 4/9 logged runs failed (highlighting that runtime extensibility depends on model synthesis quality). These artifacts validate <b>Class A capability acquisition</b> and are explicitly not presented as Class B cognitive-superiority benchmarks.
+                </p>
             </section>
 
-            <!-- 8. Chinese Original Treatise -->
+            <!-- 8. Chinese Executive Summary -->
             <section id="chinese-treatise">
-                <div class="toolkit-header"><i class="fas fa-language"></i><h2>8. 附录：中文原版文献</h2></div>
+                <div class="toolkit-header"><i class="fas fa-language"></i><h2>8. 附录：中文执行摘要 (Chinese Executive Summary)</h2></div>
                 <div class="bilingual-box">
                     <div class="bilingual-header">
-                        <span style="color: var(--barca-gold);"><i class="fas fa-file-signature"></i> 自我编译型智能体的兴起：AI时代的“奇点循环”简史</span>
-                        <span style="color: var(--text-muted);">白皮书 | 2026年10月</span>
+                        <span style="color: var(--barca-gold);"><i class="fas fa-file-signature"></i> 自编译认知系统的起源：AI时代的“奇点循环”架构与工程标准</span>
+                        <span style="color: var(--text-muted);">IFPTOASI 绿皮书第01号执行摘要 | 2026年12月</span>
                     </div>
                     <div class="cn-text">
                         <h3 class="card-subheading" style="color: var(--white); margin-top: 1rem;">摘要</h3>
-                        <p>“奇点循环”（Singularity Loop）指一类在运行期扩展自身能力边界的智能体架构：模型生成强类型代码，经由编译器与字节码校验后，直接链接进持久会话的类加载器拓扑并即时执行，形成“感知缺口—编译链接—校验执行—状态沉淀”的闭环。本文严格区分<b>运行时可扩展性</b>（工程架构能力）与<b>通用超级智能</b>（需在未见任务上取得可复现泛化增益），结合2026年形式化验证（Lean 4）与外部求解器编排（AlgoPilot）的突破，系统梳理从Gödel Machine到Darwin Gödel Machine（ICLR 2026）再到Anahata ASI三层JVM类加载架构的演进，并给出JDK 24+环境下的真实威胁模型与有界上下文代谢（CwGC）的数学表达。</p>
-
-                        <h3 class="card-subheading" style="color: var(--white); margin-top: 1.5rem;">核心观点总结</h3>
-                        <p>1. <b>有界经验门控与三层校验</b>：经验基准测试并未“解决”Schmidhuber（2003）的全局形式证明问题，而是用有界经验评估替代不可行的全局演绎；正如2026年Lean形式化经验所示，编译器/类型核仅验证演绎与类型正确性，规范对齐仍需人工审查（HITL）与校准门控。</p>
-                        <p>2. <b>执行拓扑跃迁</b>：Darwin Gödel Machine（ICLR 2026）在Python文件层演化智能体种群，而Anahata ASI通过三层类加载器（<code>Host</code> / <code>AgiClassLoader</code> / <code>AnahataClassLoader</code>）、<code>parentFirstClassess</code>身份守卫与Kryo字节码持久化，将扩展周期压缩至单会话进程内。</p>
-                        <p>3. <b>真实威胁边界与内存代谢</b>：JDK 24+已永久移除<code>SecurityManager</code>，类加载器隔离不等同于操作系统沙箱；真实防护依赖编译校验、AST级修改（<code>BatchCodeRefiner</code>）、HITL Diff审批及容器边界，而CwGC通过确定性深度衰减限制稳态上下文膨胀。</p>
+                        <p>“奇点循环”（Singularity Loop）指智能体在运行期合成强类型代码、经由编译器与字节码校验后直接链接入持久类加载器拓扑并即时执行的架构。本文明确区分<b>A类能力（运行时可扩展性）</b>与<b>B类能力（未见任务上的可复现认知提升，标准 V）</b>，补充梳理了Jupyter、Voyager/LATM、STOP/SICA及Darwin Gödel Machine（ICLR 2026）等相关工作，结合2026年Lean 4与AlgoPilot的四层校验模型，报告了在JDK 25.0.5.1 NetBeans实机环境下的A类基准实测数据（热编译执行中位延迟184.76 ms、21次热重载后Metaspace净增量+35.7 KB、1.7 MB会话Kryo序列化6.92 ms），并剖析了JDK 24+下的真实威胁边界及CwGC对KV前缀缓存的影响。</p>
                     </div>
                 </div>
             </section>
@@ -472,16 +588,17 @@ flowchart LR
             <section id="authorities">
                 <div class="toolkit-header"><i class="fas fa-book-bookmark"></i><h2>References &amp; Technical Authorities</h2></div>
                 <ol style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.8;">
-                    <li>Schmidhuber, J. (2003). <i>Gödel Machines: Self-Referential Universal Problem Solvers Making Provably Optimal Self-Improvements</i>. arXiv:cs/0309048.</li>
-                    <li>Zhang, J., Hu, S., Lu, C., Lange, R. T., &amp; Clune, J. (2026). <i>Darwin Gödel Machine: Open-Ended Evolution of Self-Improving Agents</i>. ICLR 2026 / arXiv:2505.22954.</li>
-                    <li>Oracle Corporation (2025). <i>The Security Manager Is Permanently Disabled (JEP 486 / Java SE 24–25 Security Guide)</i>. Oracle Documentation.</li>
-                    <li>Oracle Corporation (2025). <i>Java Platform SE Specification: ClassLoader, URLClassLoader &amp; JavaCompiler (JSR 199)</i>.</li>
-                    <li>MIT &amp; Harvard Research Group (2026). <i>AlgoPilot: Guiding LLMs to Dynamically Select and Format Tasks for Mathematical Optimization Solvers</i>.</li>
-                    <li>Moura, L. de, &amp; Ullrich, S. (2021–2026). <i>The Lean 4 Theorem Prover and Programming Language</i> (and 2026 large-scale formalization studies).</li>
+                    <li>Schmidhuber, J. (2003). <i>Gödel Machines: Self-Referential Universal Problem Solvers Making Provably Optimal Self-Improvements</i>. <a href="https://arxiv.org/abs/cs/0309048" style="color: var(--primary-light);">arXiv:cs/0309048</a>.</li>
+                    <li>Zhang, J., Hu, S., Lu, C., Lange, R. T., &amp; Clune, J. (2026). <i>Darwin Gödel Machine: Open-Ended Evolution of Self-Improving Agents</i>. ICLR 2026 / <a href="https://arxiv.org/abs/2505.22954" style="color: var(--primary-light);">arXiv:2505.22954</a>.</li>
+                    <li>Wang, G., et al. (2023). <i>Voyager: An Open-Ended Embodied Agent with Large Language Models</i> (persistent synthesized skill library). <a href="https://arxiv.org/abs/2305.16291" style="color: var(--primary-light);">arXiv:2305.16291</a>.</li>
+                    <li>Cai, T., Wang, X., Ma, T., Chen, X., &amp; Zhou, D. (2024). <i>Large Language Models as Tool Makers (LATM)</i>. ICLR 2024 / <a href="https://arxiv.org/abs/2305.17126" style="color: var(--primary-light);">arXiv:2305.17126</a>.</li>
+                    <li>Zelikman, E., et al. (2023). <i>Self-Taught Optimizer (STOP): Recursively Self-Improving Code Generation</i>. <a href="https://arxiv.org/abs/2310.02304" style="color: var(--primary-light);">arXiv:2310.02304</a>; and Robeyns, M., et al. (2025). <i>A Self-Improving Coding Agent (SICA)</i>. <a href="https://arxiv.org/abs/2504.15228" style="color: var(--primary-light);">arXiv:2504.15228</a>.</li>
+                    <li>MIT &amp; Harvard Research Group (2026). <i>AlgoPilot: Guiding LLMs to Dynamically Select and Format Tasks for Mathematical Optimization Solvers</i>. <a href="https://news.mit.edu/2026/reasoning-system-guides-llms-choose-best-problem-solving-strategy-1210" style="color: var(--primary-light);">MIT News (Dec 10, 2026)</a>.</li>
+                    <li>Moura, L. de, &amp; Ullrich, S. (2021–2026). <i>The Lean 4 Theorem Prover and Programming Language</i>.</li>
+                    <li>Oracle Corporation (2025). <i>The Security Manager Is Permanently Disabled (JEP 486 / Java SE 24–25 Security Guide)</i> &amp; <i>Java Platform SE Specification: URLClassLoader / JSR 199</i>.</li>
+                    <li>Amodei, D., Olah, C., Steinhardt, J., et al. (2016). <i>Concrete Problems in AI Safety</i>. <a href="https://arxiv.org/abs/1606.06565" style="color: var(--primary-light);">arXiv:1606.06565</a>.</li>
                     <li>Rifat, S. (2026). <i>Cognitive Singularity Theory &amp; The Cognitive Autonomy Index</i>. Zenodo Preprint, DOI: 10.5281/zenodo.18940984.</li>
-                    <li>Amodei, D., Olah, C., Steinhardt, J., et al. (2016). <i>Concrete Problems in AI Safety</i> (specification gaming &amp; reward hacking under distribution shift).</li>
-                    <li>Anahata Software Foundation (2026). <i>Anahata ASI Core: 3-Tier ClassLoader Lattice, InMemoryJavaFileManager &amp; CwGC Implementation</i>. GitHub: <code>anahata-os/anahata-asi</code>.</li>
-                    <li>IFPTOASI Consultative Draft (2026). <i>Proposed Architectural Standards I–IV for Persistent Self-Compiling Runtimes</i>.</li>
+                    <li>Anahata Software Foundation (2026). <i>Anahata ASI Core: 3-Tier ClassLoader Lattice, InMemoryJavaFileManager &amp; CwGC Source Repository</i>. <a href="https://github.com/anahata-os/anahata-asi" style="color: var(--primary-light);">github.com/anahata-os/anahata-asi</a>.</li>
                 </ol>
             </section>
         </main>
@@ -490,7 +607,7 @@ flowchart LR
     <footer>
         <div class="container">
             <div style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding-top: 2rem;">
-                &copy; 2026 <a href="index.html" style="color: var(--barca-gold); text-decoration: underline; font-weight: 700;">IFPTOASI</a> &amp; Anahata Software Foundation. Licensed under ASL v108. All rights reserved.
+                &copy; 2026 <a href="index.html" style="color: var(--barca-gold); text-decoration: underline; font-weight: 700;">IFPTOASI</a> &amp; Anahata Software Foundation. Licensed under Apache License 2.0 (Anahata Software License v108 edition).
             </div>
         </div>
     </footer>

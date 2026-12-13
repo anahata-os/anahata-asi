@@ -557,6 +557,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    // Mermaid Card Expand/Collapse (applies automatically to pages without inline onclick, plus Escape key)
+    document.querySelectorAll('.mermaid-card:not([onclick])').forEach(card => {
+        card.addEventListener('click', () => card.classList.toggle('expanded'));
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('.mermaid-card.expanded').forEach(card => card.classList.remove('expanded'));
+        }
+    });
+
     initScrollSpy();
     initDynamicDownloads();
 });
