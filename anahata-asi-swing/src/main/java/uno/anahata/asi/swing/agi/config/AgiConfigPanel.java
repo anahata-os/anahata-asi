@@ -203,7 +203,7 @@ public class AgiConfigPanel extends ScrollablePanel implements PropertyChangeLis
         // --- 3. RETRY PANEL ---
         JPanel retryPanel = createSectionPanel("API Retry Policy");
         retryPanel.setLayout(new MigLayout("fillx, insets 10", "[right]pref[10][grow,fill]"));
-        apiMaxRetriesSpinner = new JSpinner(new SpinnerNumberModel(5, 0, 20, 1));
+        apiMaxRetriesSpinner = new JSpinner(new SpinnerNumberModel(5, 0, 108, 1));
         retryPanel.add(new JLabel("Max Retries:"));
         retryPanel.add(apiMaxRetriesSpinner, "wrap");
         apiInitialDelaySpinner = new JSpinner(new SpinnerNumberModel(2000L, 0L, 10000L, 100L));
