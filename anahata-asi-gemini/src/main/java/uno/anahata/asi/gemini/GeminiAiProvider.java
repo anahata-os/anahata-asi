@@ -30,13 +30,14 @@ import uno.anahata.asi.agi.provider.TokenizerType;
 public class GeminiAiProvider extends AbstractAiProvider {
 
     /**
-     * The native Google GenAI client instance. transient to prevent serialization.
+     * The native Google GenAI client instance. transient to prevent
+     * serialization.
      */
     private transient Client client;
 
     /**
-     * Whether this provider is configured to use Google Cloud Vertex AI 
-     * instead of the standard AI Studio endpoint.
+     * Whether this provider is configured to use Google Cloud Vertex AI instead
+     * of the standard AI Studio endpoint.
      */
     @Setter
     private boolean vertex = false;
@@ -79,18 +80,23 @@ public class GeminiAiProvider extends AbstractAiProvider {
                     Client.Builder builder = Client.builder()
                             .vertexAI(vertex)
                             .apiKey(apiKey);
-                    if (isBaseUrlConfigurable() && getBaseUrl() != null && !getBaseUrl().isBlank()) {
-                        builder.httpOptions(HttpOptions.builder().baseUrl(getBaseUrl()).build());
+                    HttpOptions.Builder httpOpts = HttpOptions.builder();
+                    if (!vertex) {
+                        httpOpts.apiVersion("v1beta");
                     }
+                    if (isBaseUrlConfigurable() && getBaseUrl() != null && !getBaseUrl().isBlank()) {
+                        httpOpts.baseUrl(getBaseUrl());
+                    }
+                    builder.httpOptions(httpOpts.build());
                     client = builder.build();
                 } else {
                     throw new IllegalStateException("Could not load an API key for Gemini. Check " + getKeysFilePath());
                 }
             } else {
                 client = Client.builder()
-                            .vertexAI(vertex)
-                            .build();
-                }            
+                        .vertexAI(vertex)
+                        .build();
+            }
 
         }
         return client;
@@ -117,7 +123,8 @@ public class GeminiAiProvider extends AbstractAiProvider {
      * user-configured base URLs are unsupported and hidden in the UI.
      * </p>
      *
-     * @return {@code false} as Gemini endpoints are managed natively by the GenAI SDK.
+     * @return {@code false} as Gemini endpoints are managed natively by the
+     * GenAI SDK.
      */
     @Override
     public boolean isBaseUrlConfigurable() {
@@ -127,8 +134,8 @@ public class GeminiAiProvider extends AbstractAiProvider {
     /**
      * {@inheritDoc}
      * <p>
-     * Implementation details: Normalizes base URL and nullifies the cached native client
-     * so changes take effect immediately.
+     * Implementation details: Normalizes base URL and nullifies the cached
+     * native client so changes take effect immediately.
      * </p>
      */
     @Override
@@ -147,7 +154,7 @@ public class GeminiAiProvider extends AbstractAiProvider {
      */
     @Override
     public List<? extends AbstractModel> listModels() {
-        Pager<Model> pager = getClient().models.list(ListModelsConfig.builder().build());
+        Pager<Model> pager = getClient().models.list(ListModelsConfig.builder().pageSize(100).build());
         return StreamSupport.stream(pager.spliterator(), false)
                 .map((Model model) -> (AbstractModel) new GeminiModel(this, model))
                 .collect(Collectors.toList());
@@ -171,7 +178,7 @@ public class GeminiAiProvider extends AbstractAiProvider {
                 + "AIzaSyA9B8C7D6E5F4G3H2I1J0K9L8M7N6O5P4Q // backup_key"
                 + "AIzaSyB1C2D3E4F5G6H7I8J9K0L1M2N3O4P5Q6R // secodary_backup_key\n";
     }
-    
+
     /*
 
     public static void main(String[] args) {
