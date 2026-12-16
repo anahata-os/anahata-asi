@@ -2,10 +2,9 @@
 
 This file tracks the actionable tasks and tactical goals for the Anahata ASI (V2) project.
 
-## 2. 1.3.0 tasks
-- [ ] **[CORE/SWING] Removing the message that is the agi.activeTurnMessage doesn't clear up the run all pending buttons or the agi status**: If you do this, run all pending, still runs the tool call on the deleted message. Implement something in message.remove to check if the message bein removed is the activeTurnMessage
+- [ ] Cache Annex on Unmodified Files: If a file’s lastModified on disk hasn’t changed and it hasn’t been edited in the IDE, its diff and history are 100% identical to the previous turn! IdeHandle can cache the annex string and return in 0ms instead of re-hitting NetBeans Git 30 times every turn.
 
-- [ ] **[CORE] Generic "TOO LARGE" Response Handling**: Implement a mechanism to detect when a `JavaMethodToolResponse` (including logs, errors, and result) exceeds a safe token/size threshold. If too large, the status should be set to `TOO_LARGE` and it should dump the json represntation of the JavaMethodToolResponse to a text file and registered as a resource with the default viewport so the model can paginate on it if its worth it. Large responses even crash the ToolCallPanel's result text area exhausting the EDT thread in line wrapping calculations. So bad.
+- [ ] Interruptibility: In ContextManager.buildVisibleHistory(), check Thread.currentThread().isInterrupted() so if the user sends a message or stops while in AWAKENING_KUNDALINI, it immediately cancels the pending futures and aborts the wait.
 
 - [x] **[TOOLKIT/RESOURCES] Clarify that loadDirectoryTree refreshes on every turn**: The `@AgiTool` description for `loadDirectoryTree` and the `Resources` toolkit system instructions explicitly state that a loaded directory tree is a live context provider that updates automatically on every turn, avoiding redundant tool re-invocations.
 
@@ -15,6 +14,9 @@ This file tracks the actionable tasks and tactical goals for the Anahata ASI (V2
 - [] [ ]  **[SWING] Staged message should show above input text area, not below** and sending a message when there is already a staged message should maybe just append more parts to the staged message or turn the staged message into a list of staged messages: 
 - [] [ ]  **[TOKENS] Show tokens (according to the selecte model) on message headers and partformat**: make it in headers in square brackets [108] **: 
 
+- [ ] **[CORE/SWING] Removing the message that is the agi.activeTurnMessage doesn't clear up the run all pending buttons or the agi status**: If you do this, run all pending, still runs the tool call on the deleted message. Implement something in message.remove to check if the message bein removed is the activeTurnMessage.
+- [ ] **[CORE] Generic "TOO LARGE" Response Handling**: Implement a mechanism to detect when a `JavaMethodToolResponse` (including logs, errors, and result) exceeds a safe token/size threshold. If too large, the status should be set to `TOO_LARGE` and it should dump the json represntation of the JavaMethodToolResponse to a text file and registered as a resource with the default viewport so the model can paginate on it if its worth it. Large responses even crash the ToolCallPanel's result text area exhausting the EDT thread in line wrapping calculations. So bad.
+
 
 - [ ] "add / remove to AGI Context for "files in a jar" in netbeans first
 
@@ -22,16 +24,15 @@ This file tracks the actionable tasks and tactical goals for the Anahata ASI (V2
 
 - [ ] tell helder to hurry up so we can merge helders netbeans database branch
 
-- [ ] Metabollic Donut Chart with click in to expand any section to an inner donut chart 
+- [ ] Super spectacular Context Window charts showing prompt zones, sortable by part types, something fantastic.
 
-- [ ] **Next-Gen Project Overview/Structure with granular selection and a UI**: 
-    Explore UML-like structural representations for Project Structure or including the TreePathHandle or a short version of the extends and implements clauses like e Throwable i so the user or the model can decide whether to include the extends or implements clauses along with the class level types, maybe even class level annotations check token costs
-    Include maven phases in project overview similar to the maven action runner nb plugin
-    make a ui for the projects toolkit 
+- [ ] **[Project Overview/Structure] check how much it would add to include memember names and member javadocsf** and maven lifecycles: 
+    
 
+## 3. Parked "enterprise grade" ideas for 2.0.0
 
-## 3. Parked "enterprise grade" ideas for a 1.4.0 or a 2.0.0
-- [ ] **Extract an anahata-asi-ide module**: as a base layer for both nb and intellij so thins like a Projects toolkit UI where the user can select the level of details in the project structure provider.
+- [ ] **Kryo serialization fallback**: make a export to md functionality in Agi and time how long it would take to append an '.md' backup of the session with a dumpHistory, and a list of resources in context to mitigate kryo deserialization issues during upgrades or plugin reloads.
+
 
 - [ ] **Implement Remote ASI Containers**: think of a way to do java-to-java kryo baesd rpc one a remote asi container over tcp/http so one asi container can connect to another 
         - explore whether to use json instead of kryo for invoking remote @AgiTool annotated methods. 
@@ -63,7 +64,6 @@ This file tracks the actionable tasks and tactical goals for the Anahata ASI (V2
             - get the consolidated metadata index or always include it in the rag message of the parent
     - [ ] **Reporting Mechanism**: Implement a way for subagents to report task completion and results back to the "Boss" agent via shared dashboard or messaging system or something like that.
 
-- [ ] **Kryo serialization fallback**: make a export to md functionality in Agi and time how long it would take to append an '.md' backup of the session with a dumpHistory, and a list of resources in context to mitigate kryo deserialization issues during upgrades or plugin reloads.
 
 
 
