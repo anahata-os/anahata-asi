@@ -8,14 +8,12 @@ import java.io.OutputStream;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.Charset;
-import java.util.Optional;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
 import javax.swing.text.StyledDocument;
 import org.openide.filesystems.FileAlreadyLockedException;
 import org.openide.filesystems.FileLock;
 import uno.anahata.asi.nb.tools.ide.Editor;
-import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.netbeans.api.queries.FileEncodingQuery;
 import org.netbeans.modules.localhistory.LocalHistory;
@@ -35,7 +33,6 @@ import org.openide.loaders.OperationAdapter;
 import org.openide.loaders.OperationEvent;
 import org.openide.loaders.OperationListener;
 import uno.anahata.asi.internal.TikaUtils;
-import uno.anahata.asi.persistence.Rebindable;
 import uno.anahata.asi.ide.resources.handle.IdeHandle;
 
 /**
