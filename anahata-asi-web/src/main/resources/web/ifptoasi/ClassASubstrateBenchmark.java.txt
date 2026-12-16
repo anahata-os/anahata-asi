@@ -1,0 +1,312 @@
+/*
+ * Licensed under the Anahata Software License (ASL) v108.
+ * Reproducible Class A In-Process JVM Substrate Benchmark executed via NbJava.compileAndExecute.
+ * Raw output archived in: class-a-substrate-results.json
+ */
+import java.io.*;
+import java.lang.management.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import javax.tools.*;
+import jdk.jshell.*;
+import uno.anahata.asi.agi.Agi;
+import uno.anahata.asi.agi.context.*;
+import uno.anahata.asi.agi.message.AbstractMessage;
+import uno.anahata.asi.agi.tool.ToolContext;
+import uno.anahata.asi.swing.agi.tool.DesktopAgiTool;
+import uno.anahata.asi.toolkit.java.AgiClassSource;
+import uno.anahata.asi.toolkit.java.Java;
+
+public class Anahata extends DesktopAgiTool {
+
+    private static double p50(List<Double> vals) {
+        List<Double> s = new ArrayList<>(vals);
+        Collections.sort(s);
+        return s.get(s.size() / 2);
+    }
+
+    private static double p95(List<Double> vals) {
+        List<Double> s = new ArrayList<>(vals);
+        Collections.sort(s);
+        int idx = Math.min(s.size() - 1, (int) Math.ceil(0.95 * s.size()) - 1);
+        return s.get(idx);
+    }
+
+    private static long getMetaspaceUsedBytes() {
+        for (MemoryPoolMXBean pool : ManagementFactory.getMemoryPoolMXBeans()) {
+            if (pool.getName().contains("Metaspace")) {
+                return pool.getUsage().getUsed();
+            }
+        }
+        return -1L;
+    }
+
+    @Override
+    public Object call() throws Exception {
+        Map<String, Object> out = new LinkedHashMap<>();
+        String rel = String.valueOf(Runtime.version().feature());
+        JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
+        out.put("jdkVersion", System.getProperty("java.version"));
+        out.put("systemJavaCompilerClass", javac.getClass().getName());
+        out.put("os", System.getProperty("os.name") + " " + System.getProperty("os.version"));
+        out.put("cpus", Runtime.getRuntime().availableProcessors());
+
+        Java javaToolkit = getToolkit(Java.class);
+        Path tmp = Files.createTempDirectory("anahata-bench-");
+
+        // 1. Cold & Warm compileAndExecute latencies (n=20)
+        String snippet = "import uno.anahata.asi.swing.agi.tool.DesktopAgiTool;\n"
+                + "public class Anahata extends DesktopAgiTool {\n"
+                + "  @Override public Object call() { return 40 + 2; }\n"
+                + "}\n";
+        long t0 = System.nanoTime();
+        javaToolkit.compileAndExecute(snippet, null, null, null);
+        double coldMs = (System.nanoTime() - t0) / 1e6;
+
+        List<Double> anahataWarmMs = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            String src = "import uno.anahata.asi.swing.agi.tool.DesktopAgiTool;\n"
+                    + "public class Anahata extends DesktopAgiTool {\n"
+                    + "  @Override public Object call() { return " + i + " + 1; }\n"
+                    + "}\n";
+            long s = System.nanoTime();
+            javaToolkit.compileAndExecute(src, null, null, null);
+            anahataWarmMs.add((System.nanoTime() - s) / 1e6);
+        }
+
+        // 2. Class<?> == Identity Check across separate AnahataClassLoader runs
+        String helperSrc = "package bench; public class IdentityProbe { public int v() { return 108; } }";
+        long tc = System.nanoTime();
+        javaToolkit.compile(Collections.singletonList(new AgiClassSource("bench.IdentityProbe", helperSrc)), null, null, null);
+        double agiCompileMs = (System.nanoTime() - tc) / 1000000.0;
+
+        String idCheckSrc = "import uno.anahata.asi.swing.agi.tool.DesktopAgiTool;\n"
+                + "import bench.IdentityProbe;\n"
+                + "public class Anahata extends DesktopAgiTool {\n"
+                + "  @Override public Object call() { return IdentityProbe.class; }\n"
+                + "}\n";
+        Class<?> c1 = (Class<?>) javaToolkit.compileAndExecute(idCheckSrc, null, null, null);
+        Class<?> c2 = (Class<?>) javaToolkit.compileAndExecute(idCheckSrc, null, null, null);
+
+        String hostIdSrc = "import uno.anahata.asi.swing.agi.tool.DesktopAgiTool;\n"
+                + "import uno.anahata.asi.agi.tool.ToolContext;\n"
+                + "public class Anahata extends DesktopAgiTool {\n"
+                + "  @Override public Object call() { return ToolContext.class; }\n"
+                + "}\n";
+        Class<?> tcFromScript = (Class<?>) javaToolkit.compileAndExecute(hostIdSrc, null, null, null);
+
+        Map<String, Object> identity = new LinkedHashMap<>();
+        identity.put("agiCompileMs", Math.round(agiCompileMs * 100.0) / 100.0);
+        identity.put("agiClassRefEquals", c1 == c2);
+        identity.put("pGuardToolContextRefEquals", tcFromScript == ToolContext.class);
+        out.put("identity", identity);
+
+        // 3. 1,000-cycle Ephemeral URLClassLoader ClassLoadingMXBean Unloading Test
+        Path clDir = Files.createDirectories(tmp.resolve("cltest"));
+        Path ephemSrc = clDir.resolve("EphemPing.java");
+        Files.writeString(ephemSrc,
+                "import java.util.concurrent.Callable;\n"
+                + "public class EphemPing implements Callable<Integer> {\n"
+                + "  public Integer call() { return 7; }\n"
+                + "}\n");
+        int rc1 = javac.run(null, null, null, "-source", rel, "-target", rel, "-proc:none", "-d", clDir.toString(), ephemSrc.toString());
+        if (rc1 != 0) throw new IllegalStateException("EphemPing javac failed: " + rc1);
+
+        ClassLoadingMXBean clBean = ManagementFactory.getClassLoadingMXBean();
+        System.gc();
+        Thread.sleep(100);
+        long totalBefore = clBean.getTotalLoadedClassCount();
+        long unloadedBefore = clBean.getUnloadedClassCount();
+        int loadedNowBefore = clBean.getLoadedClassCount();
+        long metaBefore = getMetaspaceUsedBytes();
+        long metaPeak = metaBefore;
+        URL clUrl = clDir.toUri().toURL();
+        for (int i = 0; i < 1000; i++) {
+            try (URLClassLoader ucl = new URLClassLoader(new URL[]{clUrl}, Anahata.class.getClassLoader())) {
+                Class<?> ec = Class.forName("EphemPing", true, ucl);
+                Object inst = ec.getDeclaredConstructor().newInstance();
+                ((java.util.concurrent.Callable<?>) inst).call();
+            }
+            if (i % 100 == 99) {
+                metaPeak = Math.max(metaPeak, getMetaspaceUsedBytes());
+            }
+        }
+        long totalAfterLoop = clBean.getTotalLoadedClassCount();
+        int loadedNowPeak = clBean.getLoadedClassCount();
+        System.gc();
+        Thread.sleep(150);
+        System.gc();
+        Thread.sleep(150);
+        long unloadedAfterGc = clBean.getUnloadedClassCount();
+        int loadedNowAfterGc = clBean.getLoadedClassCount();
+        long metaAfterGc = getMetaspaceUsedBytes();
+
+        Map<String, Object> unloading = new LinkedHashMap<>();
+        unloading.put("cycles", 1000);
+        unloading.put("classesLoadedInRun", totalAfterLoop - totalBefore);
+        unloading.put("classesUnloadedInRun", unloadedAfterGc - unloadedBefore);
+        unloading.put("loadedNowBefore", loadedNowBefore);
+        unloading.put("loadedNowPeak", loadedNowPeak);
+        unloading.put("loadedNowAfterGc", loadedNowAfterGc);
+        unloading.put("metaspaceBeforeKB", Math.round(metaBefore / 102.4) / 10.0);
+        unloading.put("metaspacePeakKB", Math.round(metaPeak / 102.4) / 10.0);
+        unloading.put("metaspaceAfterGcKB", Math.round(metaAfterGc / 102.4) / 10.0);
+        out.put("unloading1000", unloading);
+
+        // 4. Baseline Comparison: Anahata vs JShell (local) vs Warm Subprocess Worker vs Cold Subprocess
+        List<Double> jshellWarmMs = new ArrayList<>();
+        double jshellColdMs = -1;
+        String jshellNote = "ok";
+        try (JShell js = JShell.builder().executionEngine("local").compilerOptions("-source", rel, "-target", rel).build()) {
+            long js0 = System.nanoTime();
+            List<SnippetEvent> ev0 = js.eval("40 + 2");
+            jshellColdMs = (System.nanoTime() - js0) / 1e6;
+            if (!ev0.isEmpty() && ev0.get(0).status() != Snippet.Status.VALID) {
+                jshellNote = "status=" + ev0.get(0).status();
+            }
+            for (int i = 0; i < 20; i++) {
+                long s = System.nanoTime();
+                js.eval(i + " + 1");
+                jshellWarmMs.add((System.nanoTime() - s) / 1e6);
+            }
+        } catch (Throwable t) {
+            jshellNote = t.getClass().getSimpleName() + ": " + t.getMessage();
+        }
+
+        // Warm Persistent Subprocess Worker
+        Path workerDir = Files.createDirectories(tmp.resolve("worker"));
+        Path workerSrc = workerDir.resolve("WarmWorker.java");
+        Files.writeString(workerSrc,
+                "import java.io.*;\n"
+                + "public class WarmWorker {\n"
+                + "  public static void main(String[] args) throws Exception {\n"
+                + "    BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n"
+                + "    BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(System.out));\n"
+                + "    String line;\n"
+                + "    while ((line = br.readLine()) != null) {\n"
+                + "      if (\"EXIT\".equals(line)) break;\n"
+                + "      if (line.startsWith(\"ADD:\")) {\n"
+                + "        int v = Integer.parseInt(line.substring(4));\n"
+                + "        bw.write(Integer.toString(v + 1));\n"
+                + "      } else if (line.startsWith(\"PAYLOAD:\")) {\n"
+                + "        bw.write(Integer.toString(line.length()));\n"
+                + "      }\n"
+                + "      bw.newLine(); bw.flush();\n"
+                + "    }\n"
+                + "  }\n"
+                + "}\n");
+        int rc2 = javac.run(null, null, null, "-source", rel, "-target", rel, "-proc:none", "-d", workerDir.toString(), workerSrc.toString());
+        if (rc2 != 0) throw new IllegalStateException("WarmWorker javac failed: " + rc2);
+
+        String javaBin = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        long wStart = System.nanoTime();
+        Process worker = new ProcessBuilder(javaBin, "-cp", workerDir.toString(), "WarmWorker").start();
+        BufferedWriter wIn = new BufferedWriter(new OutputStreamWriter(worker.getOutputStream(), StandardCharsets.UTF_8));
+        BufferedReader wOut = new BufferedReader(new InputStreamReader(worker.getInputStream(), StandardCharsets.UTF_8));
+        wIn.write("ADD:0\n");
+        wIn.flush();
+        wOut.readLine();
+        double workerStartupMs = (System.nanoTime() - wStart) / 1e6;
+
+        List<Double> workerWarmMs = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            long s = System.nanoTime();
+            wIn.write("ADD:" + i + "\n");
+            wIn.flush();
+            wOut.readLine();
+            workerWarmMs.add((System.nanoTime() - s) / 1e6);
+        }
+
+        // Cold Subprocess (n=5)
+        Path coldDir = Files.createDirectories(tmp.resolve("cold"));
+        Path coldSrc = coldDir.resolve("ColdTask.java");
+        Files.writeString(coldSrc, "public class ColdTask { public static void main(String[] a) { System.out.println(42); } }");
+        List<Double> coldSubMs = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            long s = System.nanoTime();
+            javac.run(null, null, null, "-source", rel, "-target", rel, "-proc:none", "-d", coldDir.toString(), coldSrc.toString());
+            Process p = new ProcessBuilder(javaBin, "-cp", coldDir.toString(), "ColdTask").start();
+            p.getInputStream().readAllBytes();
+            p.waitFor();
+            coldSubMs.add((System.nanoTime() - s) / 1e6);
+        }
+
+        // 5. Host Object Graph Read vs IPC Pipe Serialization (Live Agi Session)
+        Agi agi = getAgi();
+        ContextManager cm = agi.getContextManager();
+        ContextWindowGarbageCollector gc = cm.getGarbageCollector();
+        gc.calculate();
+        ContextWindowGarbageCollector.Stats stats = gc.getStats();
+
+        long h0 = System.nanoTime();
+        int msgCount = cm.getHistory().size();
+        int gcCount = gc.getRecords().size();
+        int activeHistTokens = 0;
+        for (AbstractMessage m : cm.getHistory()) {
+            activeHistTokens += m.getTokenCount(false);
+        }
+        double inProcessHostGraphReadMs = (System.nanoTime() - h0) / 1e6;
+
+        StringBuilder ipcBuilder = new StringBuilder();
+        for (AbstractMessage m : cm.getHistory()) {
+            ipcBuilder.append(m.getSequentialId()).append(':').append(m.getTokenCount(false)).append('|');
+        }
+        for (GarbageCollectorRecord r : gc.getRecords()) {
+            ipcBuilder.append(r.getMessageId()).append(':').append(r.getTokenCount()).append(':').append(r.getPartsSummary()).append('|');
+        }
+        String singleLineIpc = ipcBuilder.toString().replace('\n', ' ').replace('\r', ' ');
+        int ipcPayloadBytes = singleLineIpc.getBytes(StandardCharsets.UTF_8).length;
+
+        List<Double> workerIpcMs = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            long s = System.nanoTime();
+            wIn.write("PAYLOAD:" + singleLineIpc + "\n");
+            wIn.flush();
+            wOut.readLine();
+            workerIpcMs.add((System.nanoTime() - s) / 1e6);
+        }
+        wIn.write("EXIT\n");
+        wIn.flush();
+        worker.waitFor();
+
+        Map<String, Object> baselines = new LinkedHashMap<>();
+        baselines.put("anahataColdMs", Math.round(coldMs * 100.0) / 100.0);
+        baselines.put("anahataWarmP50Ms", Math.round(p50(anahataWarmMs) * 100.0) / 100.0);
+        baselines.put("anahataWarmP95Ms", Math.round(p95(anahataWarmMs) * 100.0) / 100.0);
+        baselines.put("jshellNote", jshellNote);
+        baselines.put("jshellColdMs", Math.round(jshellColdMs * 100.0) / 100.0);
+        baselines.put("jshellWarmP50Ms", jshellWarmMs.isEmpty() ? -1 : Math.round(p50(jshellWarmMs) * 100.0) / 100.0);
+        baselines.put("jshellWarmP95Ms", jshellWarmMs.isEmpty() ? -1 : Math.round(p95(jshellWarmMs) * 100.0) / 100.0);
+        baselines.put("warmWorkerStartupMs", Math.round(workerStartupMs * 100.0) / 100.0);
+        baselines.put("warmWorkerPingP50Ms", Math.round(p50(workerWarmMs) * 100.0) / 100.0);
+        baselines.put("warmWorkerPingP95Ms", Math.round(p95(workerWarmMs) * 100.0) / 100.0);
+        baselines.put("coldSubprocessP50Ms", Math.round(p50(coldSubMs) * 100.0) / 100.0);
+        baselines.put("inProcessHostGraphReadMs", Math.round(inProcessHostGraphReadMs * 1000.0) / 1000.0);
+        baselines.put("ipcPayloadBytes", ipcPayloadBytes);
+        baselines.put("warmWorkerIpcP50Ms", Math.round(p50(workerIpcMs) * 100.0) / 100.0);
+        out.put("baselines", baselines);
+
+        // 6. Live Session CwGC Telemetry
+        Map<String, Object> cwgc = new LinkedHashMap<>();
+        cwgc.put("activeMessages", msgCount);
+        cwgc.put("gcRecycledMessages", gcCount);
+        cwgc.put("activeHistoryTokens", stats.getActiveHistoryTokens());
+        cwgc.put("prunedHistoryTokens", stats.getPrunedHistoryTokens());
+        cwgc.put("garbageCollectedTokens", stats.getGarbageCollectedTokens());
+        cwgc.put("metadataTokens", stats.getMetadataTokens());
+        cwgc.put("ragTokens", stats.getRagTokens());
+        cwgc.put("systemInstructionsTokens", stats.getSystemInstructionsTokens());
+        cwgc.put("toolDeclarationsTokens", stats.getToolDeclarationsTokens());
+        cwgc.put("totalPromptLoad", stats.getTotalPromptLoad());
+        long unprunedCumulativeHist = (long) stats.getActiveHistoryTokens()
+                + stats.getPrunedHistoryTokens()
+                + stats.getGarbageCollectedTokens();
+        cwgc.put("unprunedCumulativeHistoryTokens", unprunedCumulativeHist);
+        cwgc.put("historyReductionPct", Math.round((1.0 - (double) stats.getActiveHistoryTokens() / unprunedCumulativeHist) * 1000.0) / 10.0);
+        out.put("cwgc", cwgc);
+
+        return out;
+    }
+}

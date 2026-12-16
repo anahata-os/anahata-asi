@@ -147,6 +147,35 @@
                     </div>
                 </div>
 
+                <!-- Static Archived Snapshot & Raw Artifacts (Always Visible to Crawlers / Non-JS Clients) -->
+                <div style="margin-top: 3rem; padding: 1.5rem; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;">
+                    <h2 style="margin-top: 0; font-size: 1.4rem; color: var(--white);"><i class="fas fa-database" style="color: var(--barca-gold, #edbb00);"></i> Static Archived Snapshot &amp; Reproducible Artifacts</h2>
+                    <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6;">
+                        Raw artifacts for automated inspection and independent replication:
+                        <a href="catalog.json" style="color: #60a5fa; text-decoration: underline;"><code>catalog.json</code></a> &bull;
+                        <a href="results.json" style="color: #60a5fa; text-decoration: underline;"><code>results.json</code></a>
+                    </p>
+                    <h3 style="font-size: 1.05rem; color: var(--barca-gold, #edbb00); margin: 1.2rem 0 0.6rem;">Archived Anahata-AGI-1 Runs (5/9 Passing)</h3>
+                    <div style="overflow-x: auto;">
+                        <table class="bench-table">
+                            <thead>
+                                <tr><th>Test</th><th>Provider / Model</th><th>Status</th><th>Duration</th><th>Turns</th><th>Total Tokens</th><th>Video</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><code>JAVA-JNA-1</code></td><td><code>HuggingFace / moonshotai/Kimi-K3</code></td><td>Pass</td><td>126.15s</td><td>2</td><td>54,947</td><td><a href="https://youtu.be/y8ok9OIg3Ew" style="color:#60a5fa;">YouTube</a></td></tr>
+                                <tr><td><code>JAVA-JNA-1</code></td><td><code>GeminiGCExpress / gemini-3.7-flash</code></td><td>Pass</td><td>386.45s</td><td>2</td><td>117,429</td><td><a href="https://youtu.be/zjUZXxQql5s" style="color:#60a5fa;">YouTube</a></td></tr>
+                                <tr><td><code>JAVA-JNA-1</code></td><td><code>GeminiGCExpress / gemini-3.8-flash</code></td><td>Pass</td><td>580.18s</td><td>2</td><td>157,311</td><td><a href="https://youtu.be/KH_LqQGkeF0" style="color:#60a5fa;">YouTube</a></td></tr>
+                                <tr><td><code>JAVA-JNA-1</code></td><td><code>NovaRouteAI / qwen3.8-max</code></td><td>Pass</td><td>1704.56s</td><td>3</td><td>273,646</td><td><a href="https://youtu.be/cNMZGJSD7g0" style="color:#60a5fa;">YouTube</a></td></tr>
+                                <tr><td><code>JAVA-JNA-1</code></td><td><code>GeminiGCExpress / gemini-3.6-flash</code></td><td>Fail</td><td>207.02s</td><td>4</td><td>168,206</td><td><a href="https://youtu.be/QyjbjPg-CVQ" style="color:#60a5fa;">YouTube</a></td></tr>
+                                <tr><td><code>JAVA-JNA-1</code></td><td><code>HuggingFace / zai-org/GLM-5.3-BF16</code></td><td>Fail</td><td>350.17s</td><td>3</td><td>126,148</td><td>&mdash;</td></tr>
+                                <tr><td><code>JAVA-JNA-1</code></td><td><code>NovaRouteAI / kimi/kimi-k3</code></td><td>Fail</td><td>354.40s</td><td>2</td><td>58,325</td><td><a href="https://youtu.be/ueqHne1uGPU" style="color:#60a5fa;">YouTube</a></td></tr>
+                                <tr><td><code>JAVA-ARKANOID-1</code></td><td><code>Nvidia / deepseek-ai/deepseek-v4-pro-0813</code></td><td>Pass</td><td>1178.34s</td><td>2</td><td>50,303</td><td><a href="https://youtu.be/h-O9D0PZ97s" style="color:#60a5fa;">YouTube</a></td></tr>
+                                <tr><td><code>JAVA-ARKANOID-1</code></td><td><code>OpenRouter / poolside/laguna-s-2.1</code></td><td>Fail</td><td>500.73s</td><td>3</td><td>125,811</td><td><a href="https://youtu.be/AKVALoefC_o" style="color:#60a5fa;">YouTube</a></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
             </div>
         </section>
     </main>

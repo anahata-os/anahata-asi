@@ -1,0 +1,57 @@
+{
+  "benchmark": "Anahata Class A In-Process JVM Substrate Benchmark",
+  "capturedAt": "2026-12-14T22:16:52+01:00",
+  "environment": {
+    "jdkVersion": "25.0.5.1",
+    "os": "Linux 7.0.0-44-generic",
+    "cpus": 24,
+    "systemJavaCompilerClass": "com.sun.tools.javac.api.JavacTool",
+    "container": "uno.anahata.asi.nb.NetBeansAsiContainer (NetBeans 32)"
+  },
+  "identity": {
+    "agiCompileMs": 150.63,
+    "agiClassRefEquals": true,
+    "pGuardToolContextRefEquals": true
+  },
+  "unloading1000": {
+    "cycles": 1000,
+    "classesLoadedInRun": 1000,
+    "classesUnloadedInRun": 1000,
+    "loadedNowBefore": 41462,
+    "loadedNowPeak": 42462,
+    "loadedNowAfterGc": 41462,
+    "metaspaceBeforeKB": 254252.5,
+    "metaspacePeakKB": 256082.0,
+    "metaspaceAfterGcKB": 254269.4
+  },
+  "baselines": {
+    "anahataColdMs": 177.94,
+    "anahataWarmP50Ms": 154.79,
+    "anahataWarmP95Ms": 195.45,
+    "jshellColdMs": 272.61,
+    "jshellWarmP50Ms": 12.57,
+    "jshellWarmP95Ms": 15.53,
+    "jshellNote": "ok",
+    "warmWorkerStartupMs": 34.70,
+    "warmWorkerPingP50Ms": 0.03,
+    "warmWorkerPingP95Ms": 0.05,
+    "coldSubprocessP50Ms": 29.44,
+    "inProcessHostGraphReadMs": 0.274,
+    "ipcPayloadBytes": 28690,
+    "warmWorkerIpcP50Ms": 0.47
+  },
+  "cwgcLiveSession": {
+    "activeMessages": 93,
+    "gcRecycledMessages": 130,
+    "activeHistoryTokens": 54210,
+    "prunedHistoryTokens": 108924,
+    "garbageCollectedTokens": 439760,
+    "unprunedCumulativeHistoryTokens": 602894,
+    "historyReductionPct": 91.0,
+    "metadataTokens": 18861,
+    "ragTokens": 50702,
+    "systemInstructionsTokens": 21424,
+    "toolDeclarationsTokens": 26568,
+    "totalPromptLoad": 171765
+  }
+}
