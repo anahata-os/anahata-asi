@@ -128,7 +128,7 @@ public class AgiConfig extends BasicPropertyChangeSource {
     /**
      * The maximum number of times to retry an API call on failure.
      */
-    private int apiMaxRetries = 5;
+    private int apiMaxRetries = 22;
 
     /**
      * The initial delay in milliseconds before the first retry.
