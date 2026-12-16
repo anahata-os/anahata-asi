@@ -88,7 +88,7 @@ public class Session extends AnahataToolkit {
      */
     @AgiTool(value = "Updates the current AGI nickname. This shows on the ASI container's dashboard. "
             + "Only call this tool if a) the session doesn't have one (because it has just been created) or the topic has changed to the point that it is worth changing and the user hasn't updated the nickname manually on the UI to reflect this change. Keep it as short as possible. Two words or 20 characters max.",
-            permission = ToolPermission.PROMPT, maxDepth = 2)
+            permission = ToolPermission.APPROVE_ALWAYS, maxDepth = 3)
     public String updateSessionNickname(@AgiToolParam("A concise summary of the conversation's current state.") String nickName) {
         uno.anahata.asi.agi.Agi domainAgi = getAgi();
         if (nickName != null && !nickName.isBlank()) {
