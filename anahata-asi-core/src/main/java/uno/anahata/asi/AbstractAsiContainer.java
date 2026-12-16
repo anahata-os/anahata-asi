@@ -272,6 +272,17 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
+     * Gets all display models (both local registered and cached API models) across all providers.
+     *
+     * @return List of all display models across all providers.
+     */
+    public List<AbstractModel> getAllDisplayModels() {
+        return getAllProviders().stream()
+                .flatMap(p -> p.getAllDisplayModels().stream())
+                .collect(Collectors.toList());
+    }
+
+    /**
      * Finds and filters models across providers matching a regex/text query AND
      * all requested response modalities.
      *
