@@ -236,7 +236,7 @@ public class HeaderPanel extends JPanel {
      */
     private void showProviderRegistry() {
         new SwingTask<List<AbstractModel>>(agiPanel, "Collecting Models from Providers", () -> {
-            return agi.getConfig().getAsiContainer().getAllModels(false);
+            return agi.getConfig().getAsiContainer().getAllDisplayModels();
         }, allModels -> {
             JFrame frame = new JFrame("AI Provider & Model Registry");
             frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
