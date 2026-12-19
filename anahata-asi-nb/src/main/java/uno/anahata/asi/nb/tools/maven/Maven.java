@@ -75,54 +75,67 @@ import uno.anahata.asi.nb.util.TeeInputOutput;
 import uno.anahata.asi.agi.tool.AgiToolkit;
 import uno.anahata.asi.agi.tool.AgiToolParam;
 import uno.anahata.asi.agi.tool.AgiTool;
+import uno.anahata.asi.agi.tool.ToolPermission;
 import uno.anahata.asi.ide.tools.maven.DeclaredArtifact;
 import uno.anahata.asi.ide.tools.maven.DependencyGroup;
 import uno.anahata.asi.ide.tools.maven.DependencyScope;
 
 /**
- * Consolidated "super-tool" class for all Maven-related AI operations.
- * This class combines functionality from the deprecated Maven, MavenPom, and MavenSearch classes.
- * It serves as the single, definitive entry point for searching, modifying, and executing Maven tasks.
- * 
+ * Consolidated "super-tool" class for all Maven-related AI operations. This
+ * class combines functionality from the deprecated Maven, MavenPom, and
+ * MavenSearch classes. It serves as the single, definitive entry point for
+ * searching, modifying, and executing Maven tasks.
+ *
  * @author anahata
  */
 @AgiToolkit("A toolkit for using netbeans maven tools.")
 @Slf4j
 public class Maven extends AnahataToolkit {
-    /** Logger instance for the Maven toolkit. */
+
+    /**
+     * Logger instance for the Maven toolkit.
+     */
     private static final Logger LOG = Logger.getLogger(Maven.class.getName());
-    /** Maximum number of output lines to capture from a Maven build. */
+    /**
+     * Maximum number of output lines to capture from a Maven build.
+     */
     private static final int MAX_OUTPUT_LINES = 100;
-    /** Maximum character length per output line. */
+    /**
+     * Maximum character length per output line.
+     */
     private static final int MAX_LINE_LENGTH = 2000;
-    /** Default timeout for Maven build execution (5 minutes). */
+    /**
+     * Default timeout for Maven build execution (5 minutes).
+     */
     private static final long DEFAULT_TIMEOUT_MS = 300_000; // 5 minutes
 
     /**
      * Default constructor for the Maven toolkit.
      */
     public Maven() {
-        
+
     }
 
-    /** 
-     * {@inheritDoc} 
-     * <p>Provides context-aware instructions for the Maven toolkit, 
-     * specifying the current path to the Maven executable as configured in the IDE.</p> 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Provides context-aware instructions for the Maven toolkit, specifying the
+     * current path to the Maven executable as configured in the IDE.</p>
      */
     @Override
     public List<String> getSystemInstructions() throws Exception {
         return Collections.singletonList("Maven Command Line: " + getNbCommandLineMavenPath());
     }
-    
+
     /**
      * Gets the path to the Maven installation configured in NetBeans.
      * <p>
-     * Accesses the IDE's Maven preferences node to retrieve the standardized 
+     * Accesses the IDE's Maven preferences node to retrieve the standardized
      * command-line Maven path.
      * </p>
-     * 
-     * @return the Maven path, or a failure message if not found or execution fails.
+     *
+     * @return the Maven path, or a failure message if not found or execution
+     * fails.
      */
     //@AgiTool("Gets the path to the Maven installation configured in NetBeans.")
     public static String getNbCommandLineMavenPath() {
@@ -154,15 +167,17 @@ public class Maven extends AnahataToolkit {
         }
     }
 
-    /** 
-     * {@inheritDoc} 
-     * <p>Populates the RAG message with current NetBeans Maven preferences and detected paths.</p> 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Populates the RAG message with current NetBeans Maven preferences and
+     * detected paths.</p>
      */
     @Override
     public void populateMessage(RagMessage ragMessage) {
         StringBuilder sb = new StringBuilder(" Nb Preferences for org/netbeans/modules/maven:\n");
         sb.append("(These are the preferences the NetBeans Maven module uses when doing Maven stuff. Anahata's Maven toolkit uses the NetBeans Maven module.\n\n");
-        
+
         Preferences node = NbPreferences.root().node("org/netbeans/modules/maven");
         try {
             String[] keys = node.keys();
@@ -173,12 +188,12 @@ public class Maven extends AnahataToolkit {
                     sb.append("- **").append(key).append("**: ").append(node.get(key, null)).append("\n");
                 }
             }
-            
+
             String cmdPath = node.get("commandLineMavenPath", null);
             if (cmdPath == null || cmdPath.isBlank()) {
                 sb.append("\n> [!NOTE]\n");
                 sb.append("> `commandLineMavenPath` not set. User is using the mvn version bundled with NetBeans, which is located at: `")
-                  .append(getNbCommandLineMavenPath()).append("`\n");
+                        .append(getNbCommandLineMavenPath()).append("`\n");
             }
         } catch (Exception ex) {
             sb.append("- Error reading preferences: ").append(ex.getMessage()).append("\n");
@@ -206,23 +221,25 @@ public class Maven extends AnahataToolkit {
                 String loc = repo.isLocal() ? "Local" : "Remote";
                 String pathOrUrl = repo.getRepositoryUrl() != null ? repo.getRepositoryUrl() : repo.getRepositoryPath();
                 sb.append("| `").append(repo.getId()).append("` | ")
-                  .append(repo.getName()).append(" | ")
-                  .append(loc).append(" | ")
-                  .append(hasIndex ? "✅ Yes" : "❌ No").append(" | ")
-                  .append(lastStr).append(" | `")
-                  .append(pathOrUrl != null ? pathOrUrl : "").append("` |\n");
+                        .append(repo.getName()).append(" | ")
+                        .append(loc).append(" | ")
+                        .append(hasIndex ? "✅ Yes" : "❌ No").append(" | ")
+                        .append(lastStr).append(" | `")
+                        .append(pathOrUrl != null ? pathOrUrl : "").append("` |\n");
             }
         } catch (Exception ex) {
             sb.append("- Error inspecting repositories: ").append(ex.getMessage()).append("\n");
         }
-        
+
         ragMessage.addTextPart(sb.toString());
     }
-    
+
     //<editor-fold defaultstate="collapsed" desc="From MavenSearch.java">
     /**
-     * Unified search across configured Maven repositories with structured boolean query clauses, sorting, version collapsing, and classifier resolution.
-     * 
+     * Unified search across configured Maven repositories with structured
+     * boolean query clauses, sorting, version collapsing, and classifier
+     * resolution.
+     *
      * @param request The Maven search request parameters.
      * @return A paginated page of artifact search results.
      * @throws Exception if an error occurs during search execution.
@@ -350,8 +367,9 @@ public class Maven extends AnahataToolkit {
     }
 
     /**
-     * Executes a structured {@link MavenQueryClause} against the configured Maven repository indexes.
-     * 
+     * Executes a structured {@link MavenQueryClause} against the configured
+     * Maven repository indexes.
+     *
      * @param clause The query clause to evaluate.
      * @param repos The repositories to query.
      * @return The list of matching version records.
@@ -397,8 +415,8 @@ public class Maven extends AnahataToolkit {
         MavenQueryClause.TargetField tf = clause.getField() != null ? clause.getField() : MavenQueryClause.TargetField.ALL;
         if (tf == MavenQueryClause.TargetField.ALL) {
             List<String> allFields = List.of(
-                QueryField.FIELD_GROUPID, QueryField.FIELD_ARTIFACTID,
-                QueryField.FIELD_NAME, QueryField.FIELD_DESCRIPTION, QueryField.FIELD_CLASSES
+                    QueryField.FIELD_GROUPID, QueryField.FIELD_ARTIFACTID,
+                    QueryField.FIELD_NAME, QueryField.FIELD_DESCRIPTION, QueryField.FIELD_CLASSES
             );
             for (String fld : allFields) {
                 QueryField qf = new QueryField();
@@ -421,8 +439,9 @@ public class Maven extends AnahataToolkit {
     }
 
     /**
-     * Maps a {@link MavenQueryClause.TargetField} enum to the internal NetBeans {@link QueryField} string constant.
-     * 
+     * Maps a {@link MavenQueryClause.TargetField} enum to the internal NetBeans
+     * {@link QueryField} string constant.
+     *
      * @param targetField The target field enum.
      * @return The corresponding NetBeans QueryField constant.
      */
@@ -431,20 +450,29 @@ public class Maven extends AnahataToolkit {
             return QueryField.FIELD_ANY;
         }
         return switch (targetField) {
-            case GROUP_ID -> QueryField.FIELD_GROUPID;
-            case ARTIFACT_ID -> QueryField.FIELD_ARTIFACTID;
-            case VERSION -> QueryField.FIELD_VERSION;
-            case PACKAGING -> QueryField.FIELD_PACKAGING;
-            case NAME -> QueryField.FIELD_NAME;
-            case DESCRIPTION -> QueryField.FIELD_DESCRIPTION;
-            case CLASSES -> QueryField.FIELD_CLASSES;
-            case ALL -> QueryField.FIELD_ANY;
+            case GROUP_ID ->
+                QueryField.FIELD_GROUPID;
+            case ARTIFACT_ID ->
+                QueryField.FIELD_ARTIFACTID;
+            case VERSION ->
+                QueryField.FIELD_VERSION;
+            case PACKAGING ->
+                QueryField.FIELD_PACKAGING;
+            case NAME ->
+                QueryField.FIELD_NAME;
+            case DESCRIPTION ->
+                QueryField.FIELD_DESCRIPTION;
+            case CLASSES ->
+                QueryField.FIELD_CLASSES;
+            case ALL ->
+                QueryField.FIELD_ANY;
         };
     }
 
     /**
-     * Executes a list of {@link QueryField}s against the specified repository indexes and waits for results.
-     * 
+     * Executes a list of {@link QueryField}s against the specified repository
+     * indexes and waits for results.
+     *
      * @param fields The list of query fields.
      * @param repos The repositories to query.
      * @return The list of matching version records.
@@ -458,16 +486,17 @@ public class Maven extends AnahataToolkit {
     }
 
     /**
-     * Builds a list of {@link QueryField} objects for searching across all standard metadata fields for a single token.
-     * 
+     * Builds a list of {@link QueryField} objects for searching across all
+     * standard metadata fields for a single token.
+     *
      * @param token The search term.
      * @return The list of query fields configured with SHOULD occurrence.
      */
     private static List<QueryField> buildTokenFields(String token) {
         List<QueryField> fields = new ArrayList<>();
         List<String> fStrings = List.of(
-            QueryField.FIELD_GROUPID, QueryField.FIELD_ARTIFACTID,
-            QueryField.FIELD_NAME, QueryField.FIELD_DESCRIPTION, QueryField.FIELD_CLASSES
+                QueryField.FIELD_GROUPID, QueryField.FIELD_ARTIFACTID,
+                QueryField.FIELD_NAME, QueryField.FIELD_DESCRIPTION, QueryField.FIELD_CLASSES
         );
         for (String fld : fStrings) {
             QueryField f = new QueryField();
@@ -481,10 +510,12 @@ public class Maven extends AnahataToolkit {
     }
 
     /**
-     * Determines whether a Maven artifact version string represents a stable release.
-     * 
+     * Determines whether a Maven artifact version string represents a stable
+     * release.
+     *
      * @param version The version string to evaluate.
-     * @return true if the version does not contain alpha, beta, rc, milestone, preview, or snapshot markers.
+     * @return true if the version does not contain alpha, beta, rc, milestone,
+     * preview, or snapshot markers.
      */
     private static boolean isStableVersion(String version) {
         if (version == null) {
@@ -497,11 +528,13 @@ public class Maven extends AnahataToolkit {
     }
 
     /**
-     * Resolves all available classifiers (including sources and javadoc) for a given artifact version.
-     * 
+     * Resolves all available classifiers (including sources and javadoc) for a
+     * given artifact version.
+     *
      * @param info The artifact version information.
      * @param repos The repositories to inspect.
-     * @return A sorted list of available classifiers, or null if none are present.
+     * @return A sorted list of available classifiers, or null if none are
+     * present.
      */
     private static List<String> resolveClassifiers(NBVersionInfo info, List<RepositoryInfo> repos) {
         List<String> classifiers = new ArrayList<>();
@@ -533,12 +566,14 @@ public class Maven extends AnahataToolkit {
 
     //<editor-fold defaultstate="collapsed" desc="From MavenPom.java">
     /**
-     * Resolves a Maven property expression (e.g. '${netbeans.version}' or '${project.version}')
-     * against the active Maven project model, including all inherited parent POM and profile properties.
-     * 
+     * Resolves a Maven property expression (e.g. '${netbeans.version}' or
+     * '${project.version}') against the active Maven project model, including
+     * all inherited parent POM and profile properties.
+     *
      * @param project The open NetBeans project.
      * @param version The literal version string or property expression.
-     * @return The evaluated version string if resolved, or the original version string.
+     * @return The evaluated version string if resolved, or the original version
+     * string.
      */
     private static String resolvePropertyVersion(Project project, String version) {
         if (version == null || version.isBlank() || !version.startsWith("${") || !version.endsWith("}")) {
@@ -570,12 +605,14 @@ public class Maven extends AnahataToolkit {
     }
 
     /**
-     * Finds the managed dependency in the project's effective dependencyManagement, if present.
-     * 
+     * Finds the managed dependency in the project's effective
+     * dependencyManagement, if present.
+     *
      * @param project The open NetBeans project.
      * @param groupId The groupId of the dependency.
      * @param artifactId The artifactId of the dependency.
-     * @return The managed Dependency from the MavenProject model, or null if not managed.
+     * @return The managed Dependency from the MavenProject model, or null if
+     * not managed.
      */
     private static Dependency findManagedDependency(Project project, String groupId, String artifactId) {
         try {
@@ -598,26 +635,46 @@ public class Maven extends AnahataToolkit {
 
     /**
      * The definitive 'super-tool' for adding a Maven dependency.
-     * <p>This tool follows a safe, multi-phase process:</p>
+     * <p>
+     * This tool follows a safe, multi-phase process:</p>
      * <ol>
-     *   <li><b>Pre-flight:</b> Verifies artifact existence in remote repositories (resolving properties like {@code ${netbeans.version}}).</li>
-     *   <li><b>Modification:</b> Atomically adds the dependency to the project's {@code pom.xml} using NetBeans POM Model, with optional relative positioning and comments.</li>
-     *   <li><b>Resolution:</b> Runs {@code dependency:resolve} to ensure transitive dependencies are satisfied.</li>
-     *   <li><b>Background:</b> Triggers asynchronous download of sources and javadocs.</li>
+     * <li><b>Pre-flight:</b> Verifies artifact existence in remote repositories
+     * (resolving properties like {@code ${netbeans.version}}).</li>
+     * <li><b>Modification:</b> Atomically adds the dependency to the project's
+     * {@code pom.xml} using NetBeans POM Model, with optional relative
+     * positioning and comments.</li>
+     * <li><b>Resolution:</b> Runs {@code dependency:resolve} to ensure
+     * transitive dependencies are satisfied.</li>
+     * <li><b>Background:</b> Triggers asynchronous download of sources and
+     * javadocs.</li>
      * </ol>
-     * <p>Finally, it triggers a NetBeans project reload to reflect changes in the IDE.</p>
-     * 
+     * <p>
+     * Finally, it triggers a NetBeans project reload to reflect changes in the
+     * IDE.</p>
+     *
      * @param projectPath The absolute path of the project to modify.
      * @param groupId The groupId of the dependency.
      * @param artifactId The artifactId of the dependency.
-     * @param version The version of the dependency (supports property expressions like '${netbeans.version}', or null if managed by dependencyManagement). If omitted, the managed version is used. If specified and matches dependencyManagement, the redundant &lt;version&gt; tag is automatically omitted from pom.xml to prevent IDE warnings. If specified and different, it will explicitly override the managed version.
-     * @param scope The scope of the dependency (e.g., 'compile', 'test'). If null, defaults to 'compile'.
-     * @param classifier The classifier of the dependency (e.g., 'jdk17'). Can be null.
-     * @param type The type of the dependency (e.g., 'test-jar'). If null, defaults to 'jar'.
-     * @param beforeDependency Optional artifactId of an existing dependency to insert this dependency BEFORE.
-     * @param afterDependency Optional artifactId of an existing dependency to insert this dependency AFTER.
-     * @param comment Optional descriptive XML comment to place directly above the dependency in pom.xml.
-     * @return an AddDependencyResult object containing the outcome of each phase.
+     * @param version The version of the dependency (supports property
+     * expressions like '${netbeans.version}', or null if managed by
+     * dependencyManagement). If omitted, the managed version is used. If
+     * specified and matches dependencyManagement, the redundant &lt;version&gt;
+     * tag is automatically omitted from pom.xml to prevent IDE warnings. If
+     * specified and different, it will explicitly override the managed version.
+     * @param scope The scope of the dependency (e.g., 'compile', 'test'). If
+     * null, defaults to 'compile'.
+     * @param classifier The classifier of the dependency (e.g., 'jdk17'). Can
+     * be null.
+     * @param type The type of the dependency (e.g., 'test-jar'). If null,
+     * defaults to 'jar'.
+     * @param beforeDependency Optional artifactId of an existing dependency to
+     * insert this dependency BEFORE.
+     * @param afterDependency Optional artifactId of an existing dependency to
+     * insert this dependency AFTER.
+     * @param comment Optional descriptive XML comment to place directly above
+     * the dependency in pom.xml.
+     * @return an AddDependencyResult object containing the outcome of each
+     * phase.
      */
     @AgiTool("The definitive 'super-tool' for adding a Maven dependency. It follows a safe, multi-phase process, supports property versions like ${netbeans.version}, optional relative positioning, and XML comments.")
     public AddDependencyResult addDependency(
@@ -631,7 +688,7 @@ public class Maven extends AnahataToolkit {
             @AgiToolParam(value = "Optional artifactId of an existing dependency to insert this dependency BEFORE.", required = false) String beforeDependency,
             @AgiToolParam(value = "Optional artifactId of an existing dependency to insert this dependency AFTER.", required = false) String afterDependency,
             @AgiToolParam(value = "Optional descriptive XML comment to place directly above the dependency in pom.xml.", required = false) String comment) {
-        
+
         AddDependencyResult.AddDependencyResultBuilder resultBuilder = AddDependencyResult.builder();
         StringBuilder summary = new StringBuilder();
 
@@ -778,7 +835,7 @@ public class Maven extends AnahataToolkit {
 
             // Phase 3: Transitive Dependencies
             summary.append("Phase 3: Resolving transitive dependencies...\n");
-            
+
             MavenBuildResult resolveResult = runGoals(projectPath, Collections.singletonList("dependency:resolve"), null, null, null, null);
             resultBuilder.dependencyResolveResult(resolveResult);
             log("resolve result: " + resolveResult);
@@ -804,7 +861,7 @@ public class Maven extends AnahataToolkit {
 
         } catch (Exception e) {
             summary.append("\nFATAL ERROR: An unexpected exception occurred: ").append(e.getMessage());
-            error("FATAL ERROR: An unexpected exception occurred " + e.getMessage());            
+            error("FATAL ERROR: An unexpected exception occurred " + e.getMessage());
             LOG.log(Level.SEVERE, "Add dependency failed", e);
             return resultBuilder.summary(summary.toString()).build();
         }
@@ -812,14 +869,15 @@ public class Maven extends AnahataToolkit {
 
     /**
      * Gets the list of dependencies directly declared in the pom.xml.
+     *
      * @param projectPath The absolute path of the project to analyze.
      * @return a list of DependencyScope objects.
      * @throws Exception if an error occurs.
      */
-    @AgiTool("Gets the list of dependencies directly declared in the pom.xml, grouped by scope and groupId for maximum token efficiency.")
+    @AgiTool(value = "Gets the list of dependencies directly declared in the pom.xml, grouped by scope and groupId for maximum token efficiency.", permission = ToolPermission.APPROVE_ALWAYS)
     public static List<DependencyScope> getDeclaredDependencies(
             @AgiToolParam("The absolute path of the project to analyze.") String projectPath) throws Exception {
-        
+
         Project project = NbProjects.findOpenProject(projectPath);
         NbMavenProject nbMavenProject = project.getLookup().lookup(NbMavenProject.class);
         List<Dependency> dependencies = nbMavenProject.getMavenProject().getDependencies();
@@ -827,7 +885,9 @@ public class Maven extends AnahataToolkit {
     }
 
     /**
-     * Gets the final, fully resolved list of transitive dependencies for the project.
+     * Gets the final, fully resolved list of transitive dependencies for the
+     * project.
+     *
      * @param projectPath The absolute path of the project to analyze.
      * @return a list of ResolvedDependencyScope objects.
      * @throws Exception if an error occurs.
@@ -843,10 +903,12 @@ public class Maven extends AnahataToolkit {
     }
 
     /**
-     * Groups a list of flat Maven dependencies into a hierarchical structure by scope and groupId.
-     * 
+     * Groups a list of flat Maven dependencies into a hierarchical structure by
+     * scope and groupId.
+     *
      * @param dependencies The flat list of Maven dependencies.
-     * @return A list of DependencyScope objects representing the grouped structure.
+     * @return A list of DependencyScope objects representing the grouped
+     * structure.
      */
     private static List<DependencyScope> groupDeclaredDependencies(List<Dependency> dependencies) {
         Map<String, List<Dependency>> dependenciesByScope = dependencies.stream()
@@ -883,22 +945,24 @@ public class Maven extends AnahataToolkit {
                                 .map(ex -> ex.getGroupId() + ":" + ex.getArtifactId())
                                 .collect(Collectors.toList());
                     }
-                    
+
                     declaredArtifacts.add(new DeclaredArtifact(artifactBuilder.toString(), exclusions));
                 }
                 dependencyGroups.add(new DependencyGroup(groupId, declaredArtifacts));
             }
             result.add(new DependencyScope(scope, dependencyGroups));
         }
-        
+
         return result;
     }
-    
+
     /**
-     * Groups a collection of resolved Maven artifacts into a hierarchical structure by scope and groupId.
-     * 
+     * Groups a collection of resolved Maven artifacts into a hierarchical
+     * structure by scope and groupId.
+     *
      * @param artifacts The collection of resolved artifacts.
-     * @return A list of ResolvedDependencyScope objects representing the grouped structure.
+     * @return A list of ResolvedDependencyScope objects representing the
+     * grouped structure.
      */
     private static List<ResolvedDependencyScope> groupResolvedArtifacts(Collection<Artifact> artifacts) {
         Map<String, List<Artifact>> artifactsByScope = artifacts.stream()
@@ -928,22 +992,22 @@ public class Maven extends AnahataToolkit {
                     if (art.getType() != null && !art.getType().equals("jar")) {
                         artifactBuilder.append(':').append(art.getType());
                     }
-                    
+
                     compactArtifacts.add(artifactBuilder.toString());
                 }
                 dependencyGroups.add(new ResolvedDependencyGroup(groupId, compactArtifacts));
             }
             result.add(new ResolvedDependencyScope(scope, dependencyGroups));
         }
-        
+
         return result;
     }
     //</editor-fold>
 
     //<editor-fold defaultstate="collapsed" desc="From Maven.java">
-    
     /**
      * Executes a list of Maven goals on a Project synchronously.
+     *
      * @param projectPath The ID of the project to run the goals on.
      * @param goals A list of Maven goals to execute.
      * @param profiles A list of profiles to activate.
@@ -963,9 +1027,9 @@ public class Maven extends AnahataToolkit {
             @AgiToolParam("The maximum time to wait for the build to complete, in milliseconds.") Long timeout) throws Exception {
 
         Project project = NbProjects.findOpenProject(projectPath);
-        
+
         long effectiveTimeout = timeout != null ? timeout : DEFAULT_TIMEOUT_MS;
-        
+
         ProjectInformation info = ProjectUtils.getInformation(project);
         String displayName = info.getDisplayName();
         String goalsString = String.join(" ", goals);
@@ -996,9 +1060,9 @@ public class Maven extends AnahataToolkit {
 
         LOG.info("Executing Maven build via ExecutionEngine to avoid RunUtils deadlock...");
         ExecutorTask task = ExecutionEngine.getDefault().execute(
-            config.getTaskDisplayName(),
-            executor,
-            teeIO
+                config.getTaskDisplayName(),
+                executor,
+                teeIO
         );
         executor.setTask(task);
         LOG.info("Task launched. Attaching SAFE listener.");
@@ -1049,10 +1113,10 @@ public class Maven extends AnahataToolkit {
             out.println(fullLogContent);
         }
         logFilePath = tempLogFile.getAbsolutePath();
-        
+
         int totalLines = (int) capturedOutput.lines().count();
         int startIndex = Math.max(0, totalLines - MAX_OUTPUT_LINES);
-        
+
         // Ported from V1: Detailed build summary
         List<MavenBuildResult.BuildPhase> phases = extractBuildPhases(executor);
 
@@ -1060,8 +1124,9 @@ public class Maven extends AnahataToolkit {
     }
 
     /**
-     * Extracts the build phases and their outcomes from the Maven executor using reflection.
-     * 
+     * Extracts the build phases and their outcomes from the Maven executor
+     * using reflection.
+     *
      * @param executor The Maven executor.
      * @return A list of build phases.
      */
@@ -1072,17 +1137,21 @@ public class Maven extends AnahataToolkit {
             Field tabContextField = executor.getClass().getSuperclass().getDeclaredField("tabContext");
             tabContextField.setAccessible(true);
             Object tabContext = tabContextField.get(executor);
-            if (tabContext == null) return phases;
+            if (tabContext == null) {
+                return phases;
+            }
 
             Field overviewField = tabContext.getClass().getDeclaredField("overview");
             overviewField.setAccessible(true);
             Object overview = overviewField.get(tabContext);
-            if (overview == null) return phases;
+            if (overview == null) {
+                return phases;
+            }
 
             Field rootField = overview.getClass().getDeclaredField("root");
             rootField.setAccessible(true);
             ExecutionEventObject.Tree tree = (ExecutionEventObject.Tree) rootField.get(overview);
-            
+
             if (tree != null) {
                 collectPhases(tree, phases);
             }
@@ -1094,7 +1163,7 @@ public class Maven extends AnahataToolkit {
 
     /**
      * Recursively collects build phases from the execution event tree.
-     * 
+     *
      * @param node The current node in the tree.
      * @param phases The list to populate.
      */
@@ -1109,10 +1178,10 @@ public class Maven extends AnahataToolkit {
                 success = ExecutionEvent.Type.MojoSucceeded.equals(end.type);
             }
             phases.add(new MavenBuildResult.BuildPhase(
-                mojo.phase, 
-                mojo.plugin.getId() + ":" + mojo.goal, 
-                success, 
-                0 // Duration calculation would require timestamps from events
+                    mojo.phase,
+                    mojo.plugin.getId() + ":" + mojo.goal,
+                    success,
+                    0 // Duration calculation would require timestamps from events
             ));
         }
 
@@ -1120,18 +1189,20 @@ public class Maven extends AnahataToolkit {
             collectPhases(child, phases);
         }
     }
-    
+
     /**
      * Downloads all missing dependencies artifacts for a given Maven project.
-     * @param projectPath The absolute path of the project to download dependencies for.
+     *
+     * @param projectPath The absolute path of the project to download
+     * dependencies for.
      * @param classifiers A list of classifiers to download.
      * @return a message indicating the result of the operation.
      * @throws java.lang.Exception if an error occurs.
      */
-    @AgiTool("Downloads all missing dependencies artifacts (e.g., 'sources', 'javadoc') for a given Maven project's dependencies.")
-        public String downloadProjectDependencies(
-                @AgiToolParam("The absolute path of the project to download dependencies for.") String projectPath,
-                @AgiToolParam("A list of classifiers to download (e.g., ['sources', 'javadoc']).") List<String> classifiers) throws Exception {
+    @AgiTool(value = "Downloads all missing dependencies artifacts (e.g., 'sources', 'javadoc') for a given Maven project's dependencies.", permission = ToolPermission.APPROVE_ALWAYS, maxDepth = 2)
+    public String downloadProjectDependencies(
+            @AgiToolParam("The absolute path of the project to download dependencies for.") String projectPath,
+            @AgiToolParam("A list of classifiers to download (e.g., ['sources', 'javadoc']).") List<String> classifiers) throws Exception {
         Project project = NbProjects.findOpenProject(projectPath);
         NbMavenProject nbMavenProject = project.getLookup().lookup(NbMavenProject.class);
         if (nbMavenProject == null) {
@@ -1170,23 +1241,25 @@ public class Maven extends AnahataToolkit {
 
     /**
      * Downloads a specific classified artifact for a single dependency.
+     *
      * @param type The type of the dependency.
      * @param version The version of the dependency.
      * @param classifier The classifier of the artifact to download.
      * @param artifactId The artifactId of the dependency.
      * @param groupId The groupId of the dependency.
-     * @param projectPath The absolute path of the project to use for repository context.
+     * @param projectPath The absolute path of the project to use for repository
+     * context.
      * @return true on success, false on failure.
      * @throws java.lang.Exception if an error occurs.
      */
-    @AgiTool("Downloads a specific classified artifact (e.g., 'sources', 'javadoc', or the main artifact if classifier is null) for a single dependency. This can be used to verify an artifact exists before adding it to a POM. Returns true on success, false on failure.")
-        public boolean downloadDependencyArtifact(
-                @AgiToolParam("The absolute path of the project to use for repository context.") String projectPath,
-                @AgiToolParam("The groupId of the dependency.") String groupId,
-                @AgiToolParam("The artifactId of the dependency.") String artifactId,
-                @AgiToolParam("The version of the dependency (e.g., 'LATEST', '1.0.0').") String version,
-                @AgiToolParam(value = "The classifier of the artifact to download (e.g., 'sources', 'javadoc'). Use null for the main artifact.", required = false) String classifier,
-                @AgiToolParam(value = "The type of the dependency (e.g., 'test-jar'). If null, defaults to 'jar'.", required = false) String type) throws Exception {
+    @AgiTool(value = "Downloads a specific classified artifact (e.g., 'sources', 'javadoc', or the main artifact if classifier is null) for a single dependency. This can be used to verify an artifact exists before adding it to a POM. Returns true on success, false on failure.", permission = ToolPermission.APPROVE_ALWAYS, maxDepth = 2)
+    public boolean downloadDependencyArtifact(
+            @AgiToolParam("The absolute path of the project to use for repository context.") String projectPath,
+            @AgiToolParam("The groupId of the dependency.") String groupId,
+            @AgiToolParam("The artifactId of the dependency.") String artifactId,
+            @AgiToolParam("The version of the dependency (e.g., 'LATEST', '1.0.0').") String version,
+            @AgiToolParam(value = "The classifier of the artifact to download (e.g., 'sources', 'javadoc'). Use null for the main artifact.", required = false) String classifier,
+            @AgiToolParam(value = "The type of the dependency (e.g., 'test-jar'). If null, defaults to 'jar'.", required = false) String type) throws Exception {
         Project project = NbProjects.findOpenProject(projectPath);
         NbMavenProject nbMavenProject = project.getLookup().lookup(NbMavenProject.class);
         if (nbMavenProject == null) {
@@ -1208,17 +1281,19 @@ public class Maven extends AnahataToolkit {
 
         return downloadArtifact(embedder, nbMavenProject, temporaryArtifact, effectiveClassifier, new StringBuilder());
     }
-    
+
     /**
-     * Attempts to resolve and download a specific artifact (or classified variant like sources/javadoc) 
-     * using the provided Maven embedder.
-     * 
+     * Attempts to resolve and download a specific artifact (or classified
+     * variant like sources/javadoc) using the provided Maven embedder.
+     *
      * @param embedder The Maven embedder to use for resolution.
      * @param project The project providing the remote repository configuration.
      * @param art The base artifact to resolve.
-     * @param classifier The classifier to resolve (e.g., 'sources', 'javadoc', or null for main).
+     * @param classifier The classifier to resolve (e.g., 'sources', 'javadoc',
+     * or null for main).
      * @param errors A StringBuilder to capture any resolution error messages.
-     * @return true if the artifact was successfully resolved and downloaded to the local repository.
+     * @return true if the artifact was successfully resolved and downloaded to
+     * the local repository.
      */
     private static boolean downloadArtifact(MavenEmbedder embedder, NbMavenProject project, Artifact art, String classifier, StringBuilder errors) {
         if (Artifact.SCOPE_SYSTEM.equals(art.getScope())) {
@@ -1233,7 +1308,7 @@ public class Maven extends AnahataToolkit {
                     art.getType(),
                     classifier
             );
-            
+
             embedder.resolveArtifact(
                     artifactToResolve,
                     project.getMavenProject().getRemoteArtifactRepositories(),
@@ -1253,11 +1328,12 @@ public class Maven extends AnahataToolkit {
         }
         return false;
     }
-    
+
     /**
      * Builds a human-readable summary string for a batch download operation.
-     * 
-     * @param artifactType The name of the artifact type being downloaded (e.g., 'Sources').
+     *
+     * @param artifactType The name of the artifact type being downloaded (e.g.,
+     * 'Sources').
      * @param targetType The type of the target (e.g., 'Project', 'Artifact').
      * @param targetId The identifier of the target.
      * @param success The number of successfully downloaded artifacts.
