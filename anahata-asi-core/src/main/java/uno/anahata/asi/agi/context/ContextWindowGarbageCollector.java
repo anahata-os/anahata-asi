@@ -10,6 +10,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.Getter;
 import lombok.NonNull;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.message.AbstractMessage;
 import uno.anahata.asi.agi.message.AbstractPart;
@@ -35,6 +36,18 @@ public class ContextWindowGarbageCollector extends BasicPropertyChangeSource {
      * The parent ContextManager orchestrating the active session.
      */
     private final ContextManager contextManager;
+
+    /**
+     * Default rolling window size for Garbage Collector log rows emitted into the RAG prompt.
+     */
+    public static final int DEFAULT_MAX_LOG_DISPLAY_RECORDS = 25;
+
+    /**
+     * Maximum number of most recent Garbage Collector log records rendered in the RAG prompt
+     * ({@code 0} renders all records). Full records remain retained for cumulative token stats.
+     */
+    @Setter
+    private int maxLogDisplayRecords = DEFAULT_MAX_LOG_DISPLAY_RECORDS;
 
     /**
      * The concurrent log records of all garbage collection sweeps.
@@ -182,6 +195,9 @@ public class ContextWindowGarbageCollector extends BasicPropertyChangeSource {
      * @param message The message being garbage collected.
      */
     public void recordCollection(@NonNull AbstractMessage message) {
+        if (message.getParts(true).isEmpty()) {
+            return;
+        }
         GarbageCollectorRecord record = GarbageCollectorRecord.builder()
                 .timestamp(System.currentTimeMillis())
                 .messageId(message.getSequentialId())

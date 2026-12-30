@@ -14,6 +14,7 @@ import uno.anahata.asi.internal.TimeUtils;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.AgiConfig;
 import uno.anahata.asi.agi.context.ContextManager;
+import uno.anahata.asi.agi.context.ContextWindowGarbageCollector;
 import uno.anahata.asi.agi.context.GarbageCollectorRecord;
 import uno.anahata.asi.agi.message.AbstractMessage;
 import uno.anahata.asi.agi.message.AbstractPart;
@@ -75,7 +76,7 @@ public class History extends AnahataToolkit {
                 + "\n -PINNED"
                 + "\n -AUTO"
                 + "b) Configure history metadata position: ('In-band injection' vs 'Consolidated Index in RAG message').\n"
-                + "c) Clear the Context Window Garbage Collector logs.\n";
+                + "c) Clear or resize the Context Window Garbage Collector rolling log window.\n";
 
         s += "\n\n**History Metadata Format**: \n"
                 + "There is a sequence generator for both parts and messages that starts at 1 when a session is created but these ids will most likely not be contiguous as messages and parts can be pruned, deleted or garbage collected. The main thing about the ids of parts and messages is that they are garanteed to be unique within the session and they go in ascending order. These ids are for you to identify the parts or messages of the prompt that whose pruningState flag you want to change (they are just like primary keys for each element in the history)\n"
@@ -144,20 +145,33 @@ public class History extends AnahataToolkit {
         }
 
         sb.append("\n### Garbage Collector Logs:\n");
-        List<GarbageCollectorRecord> gcRecords = new ArrayList<>(domainAgi.getContextManager().getGarbageCollector().getLogRecords());
-        gcRecords.sort(Comparator.comparingLong(GarbageCollectorRecord::getMessageId));
-        if (gcRecords.isEmpty()) {
+        ContextWindowGarbageCollector gc = domainAgi.getContextManager().getGarbageCollector();
+        List<GarbageCollectorRecord> allRecords = gc.getLogRecords().stream()
+                .filter(lr -> lr.getPartsSummary() != null && !"[]".equals(lr.getPartsSummary().trim()))
+                .sorted(Comparator.comparingLong(GarbageCollectorRecord::getMessageId))
+                .toList();
+        if (allRecords.isEmpty()) {
             sb.append("\n*No garbage collector records.*\n");
         } else {
-            sb.append("\n| Msg ID | Timestamp | Type | Tokens Recycled | Parts Summary |\n");
+            int maxRows = gc.getMaxLogDisplayRecords();
+            int totalCount = allRecords.size();
+            int totalRecycledTokens = allRecords.stream().mapToInt(GarbageCollectorRecord::getTokenCount).sum();
+            List<GarbageCollectorRecord> visibleRecords = (maxRows > 0 && totalCount > maxRows)
+                    ? allRecords.subList(totalCount - maxRows, totalCount)
+                    : allRecords;
+            sb.append(String.format(Locale.US,
+                    "\n*Showing latest %d of %d collected messages (total recycled: %,d tokens; window=%s).*\n\n",
+                    visibleRecords.size(), totalCount, totalRecycledTokens,
+                    maxRows > 0 ? String.valueOf(maxRows) : "all"));
+            sb.append("| Msg ID | Timestamp | Type | Tokens Recycled | Parts Summary |\n");
             sb.append("|---|---|---|---|---|\n");
-            for (GarbageCollectorRecord lr : gcRecords) {
+            for (GarbageCollectorRecord lr : visibleRecords) {
                 sb.append(String.format(Locale.US, "| %d | %s | %s | %,d | %s |\n",
                         lr.getMessageId(),
                         TimeUtils.formatSmartTimestamp(Instant.ofEpochMilli(lr.getTimestamp())),
                         lr.getType(),
                         lr.getTokenCount(),
-                        lr.getPartsSummary() != null ? lr.getPartsSummary() : ""));
+                        lr.getPartsSummary()));
             }
         }
 
@@ -201,6 +215,23 @@ public class History extends AnahataToolkit {
         List<GarbageCollectorRecord> lr = getAgi().getContextManager().getGarbageCollector().getLogRecords();
         getAgi().getContextManager().getGarbageCollector().clearLog();
         return lr.size() + " records cleared";
+    }
+
+    /**
+     * Configures the maximum number of most recent Garbage Collector log rows displayed in the RAG prompt.
+     *
+     * @param maxRecords Maximum number of recent GC records to show ({@code 0} shows all records).
+     * @return Confirmation message describing the active rolling window size.
+     */
+    @AgiTool(value = "Configures the rolling window size of Garbage Collector log rows displayed in the RAG prompt (default 25; 0 displays all).",
+            permission = ToolPermission.APPROVE_ALWAYS)
+    public String setGarbageCollectorLogSize(
+            @AgiToolParam("Maximum number of most recent GC log records to display (0 = show all).") int maxRecords) {
+        int normalized = Math.max(0, maxRecords);
+        getAgi().getContextManager().getGarbageCollector().setMaxLogDisplayRecords(normalized);
+        return normalized == 0
+                ? "Garbage Collector log display window set to show all records."
+                : "Garbage Collector log display window set to latest " + normalized + " record(s).";
     }
 
     /**
