@@ -240,7 +240,7 @@ public class SwingTask<T> {
     }
 
     /** 
-     * Propagates results or errors to the EDT callbacks.
+     * Propagates results or errors (including {@link Error}s) to the EDT callbacks.
      */
     private void handleCompletion() {
         try {
@@ -250,13 +250,14 @@ public class SwingTask<T> {
             }
         } catch (CancellationException ce) {
             log.info("Task '{}' was cancelled.", taskName);
-        } catch (InterruptedException | ExecutionException e) {
-            log.error("Execution error in task: {}", taskName, e);
+        } catch (Throwable t) {
+            Throwable cause = (t instanceof ExecutionException && t.getCause() != null) ? t.getCause() : t;
+            log.error("Execution error in task: {}", taskName, cause);
             if (showError) {
-                ExceptionDialog.show(owner, taskName, "An error occurred during background task: " + taskName, e);
+                ExceptionDialog.show(owner, taskName, "An error occurred during background task: " + taskName, cause);
             }
             if (onError != null) {
-                onError.accept(e instanceof ExecutionException ? (Exception) e.getCause() : e);
+                onError.accept(cause instanceof Exception ex ? ex : new RuntimeException(cause));
             }
         } finally {
             SwingTaskManager.getInstance().taskFinished(this);
