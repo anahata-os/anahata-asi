@@ -509,34 +509,7 @@ public class ResourceManager extends BasicPropertyChangeSource implements Rebind
                         tokens,
                         pct));
             }
-            ragMessage.addTextPart(sb.toString());
-        }
-
-        List<Resource> systemResources = getResourcesList().stream()
-                .filter(r -> r.isEffectivelyProviding() && r.getRole() == ResourceRole.SYSTEM_INSTRUCTION)
-                .collect(Collectors.toList());
-
-        if (!systemResources.isEmpty()) {
-            StringBuilder sb = new StringBuilder("\n--- **SYSTEM INSTRUCTION RESOURCE HEADERS** ---\n"
-                    + "The following resources are loaded with SYSTEM_INSTRUCTION role. "
-                    + "These are their corresponding resource headers for your convenience to quickly locate `lastModified` and `resource uuid` values. "
-                    + "The body has been omitted here as the full content of each of these resources is already available to you in the system instructions.\n");
-            for (Resource r : systemResources) {
-                sb.append("\n").append(r.getHeader());
-            }
-            ragMessage.addTextPart(sb.toString());
-        }
-
-        List<Resource> disabled = getResourcesList().stream()
-                .filter(r -> !r.isEffectivelyProviding())
-                .collect(Collectors.toList());
-
-        if (!disabled.isEmpty()) {
-            StringBuilder sb = new StringBuilder("**Disabled Resources (V2)** (Registered but not effectively providing context):\n");
-            for (Resource r : disabled) {
-                sb.append("\n").append(r.getHeader());
-            }
-            sb.append("\nYou can suggest the user to enable these resources if you need them.");
+            sb.append("\n*All managed resources (SYSTEM_INSTRUCTION and WORKSPACE_CONTEXT, enabled and disabled) are indexed above with authoritative `UUID` and `Last Modified` keys.*\n");
             ragMessage.addTextPart(sb.toString());
         }
 
