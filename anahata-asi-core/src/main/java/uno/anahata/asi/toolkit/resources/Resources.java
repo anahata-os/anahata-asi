@@ -88,6 +88,25 @@ public class Resources extends AnahataToolkit {
     }
 
     /**
+     * Parses a resource URI string, tolerating raw absolute filesystem paths and
+     * unencoded spaces inside {@code file://} or remote URIs.
+     *
+     * @param uriString The raw URI or absolute filesystem path string.
+     * @return The normalized {@link URI}.
+     */
+    private static URI parseUri(String uriString) {
+        String trimmed = uriString.trim();
+        if (!trimmed.contains("://") && !trimmed.startsWith("file:")) {
+            return Paths.get(trimmed).toUri();
+        }
+        try {
+            return URI.create(trimmed);
+        } catch (IllegalArgumentException e) {
+            return URI.create(trimmed.replace(" ", "%20"));
+        }
+    }
+
+    /**
      * Intelligently resolves the actor string for registration heritage.
      * <p>
      * <b>Technical Purity:</b> Inspects the current tool execution context to
@@ -153,7 +172,7 @@ public class Resources extends AnahataToolkit {
                 continue;
             }
 
-            URI uri = URI.create(uriString);
+            URI uri = parseUri(uriString);
             ResourceHandle handle = getAgi().getConfig().createResourceHandle(uri);
             if (!handle.exists()) {
                 log.warn("Resource does not exist: {}", uriString);
