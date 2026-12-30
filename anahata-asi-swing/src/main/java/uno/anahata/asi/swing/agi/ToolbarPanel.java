@@ -15,14 +15,15 @@ import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.agi.SwingAgiConfig;
-import java.util.Optional;
+import java.util.Comparator;
+import java.util.Map;
+import uno.anahata.asi.agi.tool.spi.AbstractToolkit;
 import uno.anahata.asi.swing.icons.ActionIconKey;
 import uno.anahata.asi.swing.icons.IconUtils;
-import uno.anahata.asi.swing.icons.ScreenShareIcon;
-import uno.anahata.asi.swing.toolkit.Screens;
 import uno.anahata.asi.swing.icons.LeafIcon;
 import uno.anahata.asi.swing.icons.LeafIcon.LeafState;
 import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
+import uno.anahata.asi.swing.toolkit.render.ToolkitUiRegistry;
 
 /**
  * The vertical toolbar panel for the agi UI, containing primary action toggles.
@@ -52,8 +53,8 @@ public class ToolbarPanel extends JPanel {
     private JToggleButton togglePrunedButton;
     /** Button to clear the agi history. */
     private JButton clearAgiButton;
-    /** Button for live screen sharing. */
-    private JButton screenShareButton;
+    /** Container holding dynamic toolbar buttons contributed by registered {@code ToolkitUI} strategies. */
+    private JPanel toolkitButtonsPanel;
 
     /**
      * Constructs a new ToolbarPanel.
@@ -102,27 +103,40 @@ public class ToolbarPanel extends JPanel {
         toggleAutoreplyButton.addActionListener(this::toggleAutoreply);
         add(toggleAutoreplyButton);
 
-        // 6. Screen Share Button (Middle)
-        screenShareButton = config.createSquareButton(ActionIconKey.SCREEN_SHARE, ICON_SIZE, "Configure or toggle live screen sharing.");
-        screenShareButton.addActionListener(e -> {
-            new SharedScreenEditorFrame(agiPanel).setVisible(true);
-        });
-        add(screenShareButton);
+        // 6. Toolkit-contributed buttons (Middle, decoupled via ToolkitUI)
+        toolkitButtonsPanel = new JPanel();
+        toolkitButtonsPanel.setLayout(new BoxLayout(toolkitButtonsPanel, BoxLayout.Y_AXIS));
+        toolkitButtonsPanel.setOpaque(false);
+        add(toolkitButtonsPanel);
+        populateToolkitButtons();
 
         // Vertical Glue to keep the toggles in the middle
         add(Box.createVerticalGlue());
 
-        // Declarative, thread-safe binding to tool enablement changes.
-        // We only listen to serverToolsEnabled as it is fired by both setters in AgiConfig.
+        // Declarative, thread-safe bindings to independent tool enablement changes.
+        new EdtPropertyChangeListener(this, config, "localToolsEnabled", evt -> syncToggles());
         new EdtPropertyChangeListener(this, config, "hostedToolsEnabled", evt -> syncToggles());
 
         // Initial state sync
         syncToggles();
+    }
 
-        // Listen for screen sharing changes
-        agi.getToolkit(Screens.class).ifPresent(s -> {
-            new EdtPropertyChangeListener(this, s, "sharingChanged", evt -> syncToggles());
-        });
+    /**
+     * Rebuilds the dynamic section of the toolbar from all registered toolkits whose
+     * {@code ToolkitUI} strategy contributes a button via {@link ToolkitUiRegistry}.
+     */
+    private void populateToolkitButtons() {
+        toolkitButtonsPanel.removeAll();
+        ToolkitUiRegistry registry = ToolkitUiRegistry.getInstance();
+        agi.getToolManager().getToolkits().entrySet().stream()
+                .sorted(Map.Entry.comparingByKey(Comparator.naturalOrder()))
+                .forEach(entry -> {
+                    AbstractToolkit<?> toolkit = entry.getValue();
+                    registry.createToolbarButton(toolkit, agiPanel, ICON_SIZE)
+                            .ifPresent(toolkitButtonsPanel::add);
+                });
+        toolkitButtonsPanel.revalidate();
+        toolkitButtonsPanel.repaint();
     }
 
     /**
@@ -131,7 +145,7 @@ public class ToolbarPanel extends JPanel {
     public void reload() {
         this.agi = agiPanel.getAgi();
         this.config = agiPanel.getAgiConfig();
-        
+        populateToolkitButtons();
         syncToggles();
     }
 
@@ -205,22 +219,6 @@ public class ToolbarPanel extends JPanel {
         toggleAutoreplyButton.setSelected(config.isAutoReplyTools());
         toggleAutoreplyButton.setToolTipText(config.isAutoReplyTools()
                 ? "Auto reply tools enabled: click to disable" : "Auto reply tools disabled: click to enable");
-
-        int sharedCount = 0;
-        Optional<Screens> screens = agi.getToolkit(Screens.class);
-        if (screens.isPresent()) {
-            sharedCount = screens.get().getSharedCount();
-            screenShareButton.setEnabled(true);
-            if (sharedCount > 0) {
-                screenShareButton.setToolTipText("Live screen sharing active (" + sharedCount + " " + (sharedCount == 1 ? "source" : "sources") + "). Click to configure.");
-            } else {
-                screenShareButton.setToolTipText("Configure or toggle live screen sharing.");
-            }
-        } else {
-            screenShareButton.setEnabled(false);
-            screenShareButton.setToolTipText("Screen sharing unavailable (Screens toolkit not present).");
-        }
-        screenShareButton.setIcon(new ScreenShareIcon(ICON_SIZE, sharedCount));
     }
 
     /**

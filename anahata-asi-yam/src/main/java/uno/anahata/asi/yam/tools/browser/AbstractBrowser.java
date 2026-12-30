@@ -52,6 +52,24 @@ public abstract class AbstractBrowser extends AnahataToolkit implements Rebindab
     protected final Map<String, BrowserDrone> drones = new ConcurrentHashMap<>();
 
     /**
+     * {@inheritDoc}
+     * <p>
+     * Closes all active browser drones owned by this toolkit when the AGI session shuts down.
+     * </p>
+     */
+    @Override
+    public void shutdown() {
+        super.shutdown();
+        for (String droneId : new ArrayList<>(drones.keySet())) {
+            try {
+                close(droneId);
+            } catch (Exception e) {
+                log.warn("Failed to close browser drone '{}' during shutdown: {}", droneId, e.getMessage());
+            }
+        }
+    }
+
+    /**
      * Resolves the active WebDriver for the requested drone. 
      * <p>Implementation details: This is an internal lifecycle method. If the 
      * connection is lost, concrete implementations should attempt to 

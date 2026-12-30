@@ -463,4 +463,19 @@ public class ToolManager extends BasicPropertyChangeSource implements ContextPro
             toolkit.postActivate();
         }
     }
+
+    /**
+     * Propagates the shutdown signal to all registered toolkits so active
+     * background threads, native devices, and UI windows are released cleanly.
+     */
+    public void shutdown() {
+        log.info("Shutting down ToolManager...");
+        for (AbstractToolkit<?> toolkit : toolkits.values()) {
+            try {
+                toolkit.shutdown();
+            } catch (Exception e) {
+                log.error("Failed to shut down toolkit: {}", toolkit.getName(), e);
+            }
+        }
+    }
 }

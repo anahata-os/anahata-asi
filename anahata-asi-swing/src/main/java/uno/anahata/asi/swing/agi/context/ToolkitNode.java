@@ -5,9 +5,11 @@ package uno.anahata.asi.swing.agi.context;
 
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.Icon;
 import uno.anahata.asi.agi.context.ContextProvider;
 import uno.anahata.asi.agi.tool.spi.AbstractToolkit;
 import uno.anahata.asi.swing.agi.AgiPanel;
+import uno.anahata.asi.swing.toolkit.render.ToolkitUiRegistry;
 
 /**
  * A context tree node representing an {@link AbstractToolkit}.
@@ -45,6 +47,18 @@ public class ToolkitNode extends AbstractContextNode<AbstractToolkit<?>> {
     @Override
     public String getDescription() {
         return userObject.getDescription();
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Delegates to {@link ToolkitUiRegistry} so toolkits with registered UI strategies
+     * display their state-aware icons directly in the Context tree.
+     * </p>
+     */
+    @Override
+    public Icon getIcon() {
+        return ToolkitUiRegistry.getInstance().getIcon(userObject, 16);
     }
 
     /**

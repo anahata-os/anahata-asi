@@ -142,6 +142,18 @@ public class Radio extends AnahataToolkit {
     }
 
     /**
+     * {@inheritDoc}
+     * <p>
+     * Stops any active radio stream playback and releases hardware audio lines when the owning AGI shuts down.
+     * </p>
+     */
+    @Override
+    public void shutdown() {
+        super.shutdown();
+        stop();
+    }
+
+    /**
      * Selects the system's default audio output line and binds it to this
      * toolkit. This ensures that audio is routed to the user's preferred
      * device unless explicitly overridden.

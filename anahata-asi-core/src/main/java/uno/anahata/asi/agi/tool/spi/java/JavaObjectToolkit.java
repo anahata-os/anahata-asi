@@ -252,4 +252,17 @@ public class JavaObjectToolkit extends AbstractToolkit<JavaMethodTool> implement
             at.postActivate();
         }
     }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Delegates shutdown cleanup to the underlying {@link AnahataToolkit} instance.
+     * </p>
+     */
+    @Override
+    public void shutdown() {
+        if (toolkitInstance instanceof AnahataToolkit at) {
+            at.shutdown();
+        }
+    }
 }

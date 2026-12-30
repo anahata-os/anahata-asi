@@ -120,4 +120,12 @@ public abstract class AbstractToolkit<T extends AbstractTool<?,?>> {
     public void postActivate() {
         // Subclasses can override
     }
+
+    /**
+     * Releases any runtime resources held by this toolkit when the owning Agi
+     * session shuts down or is disposed.
+     */
+    public void shutdown() {
+        // Subclasses can override
+    }
 }

@@ -4,7 +4,6 @@
 package uno.anahata.asi.swing.agi.message.part;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Font;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -12,6 +11,7 @@ import javax.swing.JPanel;
 import lombok.NonNull;
 import uno.anahata.asi.agi.message.code.HostedCodeExecutionCallPart;
 import uno.anahata.asi.swing.agi.AgiPanel;
+import uno.anahata.asi.swing.agi.SwingAgiConfig.HostedToolColors;
 import uno.anahata.asi.swing.agi.message.part.text.CodeBlockSegmentRenderer;
 
 /**
@@ -54,14 +54,15 @@ public class ModelCodeExecutionCallPartPanel extends AbstractPartPanel<HostedCod
             getCentralContainer().removeAll();
             
             // 1. Create a specialized header for the execution block
+            HostedToolColors colors = agiConfig.getTheme().getHostedToolCallColors();
             JPanel callHeader = new JPanel(new BorderLayout());
             callHeader.setOpaque(true);
-            callHeader.setBackground(new Color(60, 63, 65));
+            callHeader.setBackground(colors.headerBg());
             callHeader.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
             
             JLabel label = new JLabel("EXECUTING " + part.getLanguage().toUpperCase());
             label.setFont(new Font("Monospaced", Font.BOLD, 10));
-            label.setForeground(new Color(187, 187, 187));
+            label.setForeground(colors.titleFg());
             callHeader.add(label, BorderLayout.WEST);
             
             getCentralContainer().add(callHeader);

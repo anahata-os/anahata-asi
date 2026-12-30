@@ -2,6 +2,8 @@
 package uno.anahata.asi.swing.toolkit.render;
 
 import java.util.Optional;
+import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JPanel;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -94,5 +96,45 @@ public class ToolkitUiRegistry {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Creates an optional toolbar button for the given toolkit wrapper, if a UI strategy is
+     * registered and contributes one.
+     *
+     * @param toolkit The abstract toolkit wrapper.
+     * @param parent The parent AgiPanel.
+     * @param iconSize The nominal square icon dimension in pixels.
+     * @return An Optional containing the configured JButton if contributed.
+     */
+    public Optional<JButton> createToolbarButton(AbstractToolkit<?> toolkit, AgiPanel parent, int iconSize) {
+        if (toolkit instanceof JavaObjectToolkit jot && jot.getToolkitInstance() != null) {
+            Object instance = jot.getToolkitInstance();
+            Optional<ToolkitUI<Object>> uiOpt = uis.find(instance.getClass());
+            if (uiOpt.isPresent()) {
+                JButton button = uiOpt.get().createToolbarButton(instance, parent, iconSize);
+                return Optional.ofNullable(button);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Resolves an optional state-aware icon for the given toolkit wrapper, if a UI
+     * strategy is registered and supplies one.
+     *
+     * @param toolkit The abstract toolkit wrapper.
+     * @param iconSize The nominal square icon dimension in pixels.
+     * @return The toolkit-specific icon, or {@code null} if none is registered.
+     */
+    public Icon getIcon(AbstractToolkit<?> toolkit, int iconSize) {
+        if (toolkit instanceof JavaObjectToolkit jot && jot.getToolkitInstance() != null) {
+            Object instance = jot.getToolkitInstance();
+            Optional<ToolkitUI<Object>> uiOpt = uis.find(instance.getClass());
+            if (uiOpt.isPresent()) {
+                return uiOpt.get().getIcon(instance, iconSize);
+            }
+        }
+        return null;
     }
 }

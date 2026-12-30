@@ -14,6 +14,8 @@ import uno.anahata.asi.agi.message.TextPart;
 import uno.anahata.asi.agi.tool.spi.AbstractToolCall;
 import uno.anahata.asi.agi.message.code.HostedCodeExecutionCallPart;
 import uno.anahata.asi.agi.message.code.HostedCodeExecutionResultPart;
+import uno.anahata.asi.agi.message.tool.HostedToolCallPart;
+import uno.anahata.asi.agi.message.tool.HostedToolResultPart;
 import uno.anahata.asi.agi.message.web.WebSearchCallPart;
 import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.agi.message.part.tool.ToolCallPanel;
@@ -44,6 +46,10 @@ public final class PartPanelFactory {
             return new ModelCodeExecutionCallPartPanel(agiPanel, codeCallPart);
         } else if (part instanceof HostedCodeExecutionResultPart codeOutputPart) {
             return new ModelCodeExecutionResultPartPanel(agiPanel, codeOutputPart);
+        } else if (part instanceof HostedToolCallPart hostedToolCallPart) {
+            return new HostedToolCallPartPanel(agiPanel, hostedToolCallPart);
+        } else if (part instanceof HostedToolResultPart hostedToolResultPart) {
+            return new HostedToolResultPartPanel(agiPanel, hostedToolResultPart);
         } else if (part instanceof WebSearchCallPart searchCallPart) {
             return new ModelSearchCallPartPanel(agiPanel, searchCallPart);
         } else if (part instanceof ModelTextPart modelTextPart) {

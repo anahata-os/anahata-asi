@@ -116,6 +116,15 @@ public abstract class AnahataToolkit extends ToolContext implements ContextProvi
     public void postActivate() {
         log.debug("Post-activate toolkit: {}", getName());
     }
+
+    /**
+     * Lifecycle hook invoked when the owning Agi session is shut down or disposed.
+     * Subclasses holding background threads, native device handles, or floating UI
+     * windows should override this method to release resources deterministically.
+     */
+    public void shutdown() {
+        log.debug("Shutting down toolkit: {}", getName());
+    }
 //</editor-fold>
 
 //<editor-fold defaultstate="collapsed" desc="Context Provider">    

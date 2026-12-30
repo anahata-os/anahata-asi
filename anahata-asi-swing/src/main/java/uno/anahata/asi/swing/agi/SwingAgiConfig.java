@@ -60,6 +60,7 @@ import uno.anahata.asi.swing.icons.StopIcon;
 import uno.anahata.asi.swing.icons.TableIcon;
 import uno.anahata.asi.swing.icons.TemplatesIcon;
 import uno.anahata.asi.swing.toolkit.Screens;
+import uno.anahata.asi.swing.toolkit.Webcam;
 import uno.anahata.asi.swing.toolkit.DesktopJava;
 import uno.anahata.asi.toolkit.java.Java;
 import uno.anahata.asi.yam.tools.chrome.Chrome;
@@ -117,6 +118,7 @@ public class SwingAgiConfig extends AgiConfig {
         getToolClasses().remove(Java.class);
         getToolClasses().add(DesktopJava.class);
         getToolClasses().add(Screens.class);
+        getToolClasses().add(Webcam.class);
         // Add yam tools
         getToolClasses().add(Radio.class);
         getToolClasses().add(Chrome.class);
@@ -196,8 +198,6 @@ public class SwingAgiConfig extends AgiConfig {
                 new Color(23, 162, 184); // CYAN
             case AUTO_EXECUTING_TOOLS ->
                 new Color(128, 0, 128); // PURPLE
-            case TOOL_EXECUTION_ERROR ->
-                Color.ORANGE; // ORANGE
             case WAITING_WITH_BACKOFF ->
                 new Color(255, 0, 0); // RED
             case MAX_RETRIES_REACHED ->
@@ -208,6 +208,8 @@ public class SwingAgiConfig extends AgiConfig {
                 Color.GRAY; // GRAY
             case IDLE ->
                 new Color(0, 128, 0); // GREEN
+            case LIVE_STREAMING ->
+                new Color(230, 40, 40); // Bright Live Red
         };
     }
 
@@ -509,6 +511,26 @@ public class SwingAgiConfig extends AgiConfig {
     }
 
     /**
+     * Immutable color palette for rendering server-side hosted tool call and result cards.
+     *
+     * @param headerBg Header strip background color.
+     * @param titleFg Header title foreground color.
+     * @param idBadgeBg Provider call ID badge background color.
+     * @param idBadgeFg Provider call ID badge foreground color.
+     * @param sigBadgeBg Thought signature byte-size badge background color.
+     * @param sigBadgeFg Thought signature byte-size badge foreground color.
+     */
+    public record HostedToolColors(
+            Color headerBg,
+            Color titleFg,
+            Color idBadgeBg,
+            Color idBadgeFg,
+            Color sigBadgeBg,
+            Color sigBadgeFg
+    ) {
+    }
+
+    /**
      * A collection of color and font definitions that define the visual
      * identity of the Anahata Swing UI, dynamically adjusting between light and
      * dark aesthetics based on the active Look and Feel.
@@ -693,6 +715,44 @@ public class SwingAgiConfig extends AgiConfig {
          * Foreground color for function error text.
          */
         private final Color functionErrorFg = new Color(255, 80, 80);
+
+        /**
+         * Theme-adaptive color palette for hosted tool call part cards.
+         */
+        private final HostedToolColors hostedToolCallColors = isDarkLaf()
+                ? new HostedToolColors(
+                        new Color(52, 58, 68),
+                        new Color(180, 210, 255),
+                        new Color(75, 82, 95),
+                        new Color(210, 215, 225),
+                        new Color(62, 92, 128),
+                        Color.WHITE)
+                : new HostedToolColors(
+                        new Color(224, 236, 250),
+                        new Color(24, 74, 140),
+                        new Color(204, 220, 240),
+                        new Color(36, 62, 96),
+                        new Color(56, 108, 172),
+                        Color.WHITE);
+
+        /**
+         * Theme-adaptive color palette for hosted tool result part cards.
+         */
+        private final HostedToolColors hostedToolResultColors = isDarkLaf()
+                ? new HostedToolColors(
+                        new Color(43, 52, 46),
+                        new Color(142, 198, 130),
+                        new Color(68, 78, 71),
+                        new Color(210, 222, 212),
+                        new Color(62, 108, 72),
+                        Color.WHITE)
+                : new HostedToolColors(
+                        new Color(222, 242, 227),
+                        new Color(28, 102, 48),
+                        new Color(202, 230, 210),
+                        new Color(34, 82, 46),
+                        new Color(46, 128, 68),
+                        Color.WHITE);
 
         /**
          * Background color for grounding metadata headers.
