@@ -231,26 +231,16 @@ public class Session extends AnahataToolkit {
     }
 
     /**
-     * Switches the session to server-side tool mode.
-     * <p>
-     * <b>CRITICAL:</b> After calling this, local Java tools are disabled until
-     * manually re-enabled by the user. Use this only when a capability provided
-     * by the model host (e.g., Google Search) is explicitly required.
-     * </p>
+     * Enables hosted server-side tools for this session alongside local Java
+     * tools.
      *
-     * @return Confirmation message describing the impact.
+     * @return Confirmation message describing the updated capability state.
      */
-    @AgiTool(value = "Disables local Java tools (if enabled) and enables hosted server tools (e.g., Google Search, Maps, etc.). "
-            + "CRITICAL: Local tools and hosted tools are mutually exclusive. After calling this tool, you will loose access to local java tools until the user manually "
-            + "clicks the Cigar icon in the toolbar. Use this only if you specifically need a server-side capability like hosted google search and on your next response "
-            + "ask the user to re-enable local tools ('please click on the cigar icon on the tool bar so i can continue using local tools')"
-            + " (when local tools are enabled the ui shows a java coffee cup logo and when they are disabled, it shows a smoking cigar icon so if the user had local tools"
-            + " enabled when you changed to hosted tools, he would have seen the icon changing from a coffe cup to a cigar) "
-            + " .")
+    @AgiTool(value = "Enables hosted server-side tools (e.g., Google Search, URL Context, Google Maps, Code Execution) "
+            + "for this session. Hosted tools run alongside local Java tools without disabling them.")
     public String enableHostedTools() {
         getAgi().getConfig().setHostedToolsEnabled(true);
-        return "Server tools have been enabled. Local tools are now disabled. "
-                + "You can now use tools like Google Search or Maps if supported by the model.";
+        return "Hosted server tools have been enabled alongside local Java tools.";
     }
 
     /**
@@ -300,8 +290,8 @@ public class Session extends AnahataToolkit {
             List<ServerTool> serverTools = domainAgi.getSelectedModel().getAvailableServerTools();
             if (!serverTools.isEmpty()) {
                 sb.append("\n Available Hosted Tools (Currently Disabled):\n");
-                sb.append("The following tools are available but cannot be used while Local Tools are enabled. "
-                        + "Use `enableHostedTools()` to switch modes.\n");
+                sb.append("The following hosted tools are available and can run alongside Local Tools. "
+                        + "Use `enableHostedTools()` to enable them.\n");
                 for (ServerTool st : serverTools) {
                     sb.append("- **").append(st.getDisplayName()).append("**: ").append(st.getDescription()).append("\n");
                 }

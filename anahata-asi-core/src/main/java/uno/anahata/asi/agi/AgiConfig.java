@@ -4,6 +4,7 @@
 package uno.anahata.asi.agi;
 
 import java.net.URI;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -460,40 +461,31 @@ public class AgiConfig extends BasicPropertyChangeSource {
     }
 
     /**
-     * Configures the session to utilize local Java-based toolkits.
-     * <p>
-     * Enabling local tools automatically disables hosted server tools to
-     * maintain environmental consistency.
-     * </p>
+     * Configures the session to utilize local Java-based toolkits independently
+     * of hosted server-side tools.
      *
      * @param enabled true to enable local toolkits.
      */
     public void setLocalToolsEnabled(boolean enabled) {
-        boolean oldServer = this.hostedToolsEnabled;
-        this.localToolsEnabled = enabled;
-        if (enabled) {
-            this.hostedToolsEnabled = false;
+        boolean oldLocal = this.localToolsEnabled;
+        if (oldLocal != enabled) {
+            this.localToolsEnabled = enabled;
+            propertyChangeSupport.firePropertyChange("localToolsEnabled", oldLocal, enabled);
         }
-        propertyChangeSupport.firePropertyChange("hostedToolsEnabled", oldServer, this.hostedToolsEnabled);
     }
 
     /**
      * Configures the session to utilize hosted server-side tools (e.g., Google
-     * Search).
-     * <p>
-     * Enabling hosted tools automatically disables local Java toolkits to
-     * prevent capability conflicts.
-     * </p>
+     * Search, URL Context, Google Maps) independently of local Java toolkits.
      *
      * @param enabled true to enable server-side tools.
      */
     public void setHostedToolsEnabled(boolean enabled) {
         boolean oldServer = this.hostedToolsEnabled;
-        this.hostedToolsEnabled = enabled;
-        if (enabled) {
-            this.localToolsEnabled = false;
+        if (oldServer != enabled) {
+            this.hostedToolsEnabled = enabled;
+            propertyChangeSupport.firePropertyChange("hostedToolsEnabled", oldServer, enabled);
         }
-        propertyChangeSupport.firePropertyChange("hostedToolsEnabled", oldServer, enabled);
     }
 
     /**
@@ -517,7 +509,7 @@ public class AgiConfig extends BasicPropertyChangeSource {
      */
     public ResourceHandle createResourceHandle(URI uri) {
         if ("file".equalsIgnoreCase(uri.getScheme())) {
-            return new PathHandle(uri.getPath());
+            return new PathHandle(Paths.get(uri).toString());
         }
         return new UrlHandle(uri.toString());
     }
