@@ -1,16 +1,21 @@
 package uno.anahata.asi.desktop;
 
-import uno.anahata.asi.desktop.swing.AsiDesktopMainPanel;
 import java.awt.BorderLayout;
 import java.awt.Desktop;
 import java.awt.Dimension;
+import java.awt.Image;
+import java.awt.SplashScreen;
 import java.awt.Taskbar;
+import java.util.List;
 import java.util.prefs.Preferences;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import lombok.extern.slf4j.Slf4j;
+import uno.anahata.asi.agi.provider.AbstractAiProvider;
 import uno.anahata.asi.desktop.swing.AsiDesktopAsiContainer;
+import uno.anahata.asi.desktop.swing.AsiDesktopMainPanel;
+import uno.anahata.asi.desktop.swing.AsiDesktopSplashWindow;
 import uno.anahata.asi.swing.components.ExceptionDialog;
 import uno.anahata.asi.swing.icons.IconUtils;
 
@@ -32,17 +37,10 @@ public class Main {
     /**
      * The main entry point for the standalone Swing application.
      * <p>
-     * This method performs the following initialization sequence:
+     * Displays {@link AsiDesktopSplashWindow} immediately on the Event Dispatch Thread (EDT)
+     * while loading AI providers, cached models, JavaFX runtime, and scaled UI icons on a
+     * background boot thread before presenting the primary {@code JFrame}.
      * </p>
-     * <ol>
-     * <li>Configures the SLF4J simple logger level.</li>
-     * <li>Initializes the FlatLaf Light Look-and-Feel.</li>
-     * <li>Instantiates the standalone ASI container.</li>
-     * <li>Assembles and displays the primary {@code JFrame} on the Event
-     * Dispatch Thread (EDT).</li>
-     * <li>Configures a global uncaught exception handler for background
-     * threads.</li>
-     * </ol>
      *
      * @param args Command-line arguments (currently unused).
      */
@@ -56,41 +54,74 @@ public class Main {
 
         log.info("Starting Anahata ASI Desktop...");
 
-        try {
-            String lafClassName = Preferences.userNodeForPackage(Main.class).get("laf", "com.formdev.flatlaf.FlatDarkLaf");
-            UIManager.setLookAndFeel(lafClassName);
-        } catch (Exception e) {
-            log.error("Failed to initialize Look and Feel", e);
-        }
+        Thread.setDefaultUncaughtExceptionHandler((thread, thrwbl) -> {
+            log.error("Uncaught exception in thread {}", thread.getName(), thrwbl);
+            SwingUtilities.invokeLater(() -> ExceptionDialog.show(null, "Unexpected Error", "Unexpected Error", thrwbl));
+        });
 
-        // Core application setup
+        SwingUtilities.invokeLater(() -> {
+            try {
+                String lafClassName = Preferences.userNodeForPackage(Main.class).get("laf", "com.formdev.flatlaf.FlatDarkLaf");
+                UIManager.setLookAndFeel(lafClassName);
+            } catch (Exception e) {
+                log.error("Failed to initialize Look and Feel", e);
+            }
+
+            SplashScreen nativeSplash = SplashScreen.getSplashScreen();
+            if (nativeSplash != null && nativeSplash.isVisible()) {
+                nativeSplash.close();
+            }
+
+            AsiDesktopSplashWindow splash = new AsiDesktopSplashWindow();
+            splash.setVisible(true);
+            splash.updateStatus("Loading AI providers, models & JavaFX runtime...", -1);
+
+            Thread.ofPlatform().name("anahata-desktop-boot").start(() -> bootContainerAndShowFrame(splash));
+        });
+    }
+
+    /**
+     * Initializes the {@link AsiDesktopAsiContainer} and pre-warms UI icons off the EDT,
+     * then transitions cleanly from the splash window to the main application frame.
+     *
+     * @param splash The active startup splash window.
+     */
+    private static void bootContainerAndShowFrame(AsiDesktopSplashWindow splash) {
         try {
             final AsiDesktopAsiContainer container = new AsiDesktopAsiContainer();
 
+            splash.updateStatus("Pre-warming UI icons...", 75);
+            List<Image> logoImages = IconUtils.getLogoImages();
+            for (AbstractAiProvider p : container.getAllProviders()) {
+                var icon = IconUtils.getIcon("aiproviders/" + p.getClass().getName() + ".png", 16, 16);
+                if (icon != null && !p.isEffectivelyEnabled()) {
+                    IconUtils.getDisabledIcon(icon);
+                }
+            }
+
+            splash.updateStatus("Opening Anahata ASI workspace...", 95);
             SwingUtilities.invokeLater(() -> {
                 JFrame frame = new JFrame("Anahata ASI");
                 frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
                 frame.setPreferredSize(new Dimension(1200, 900));
 
                 try {
-                    // Provide multiple icon sizes for better OS integration
-                    frame.setIconImages(IconUtils.getLogoImages());
+                    frame.setIconImages(logoImages);
                 } catch (Exception e) {
                     log.warn("Could not load frame icons", e);
                 }
 
                 try {
-                    if (Taskbar.isTaskbarSupported()) {
+                    if (Taskbar.isTaskbarSupported() && !logoImages.isEmpty()) {
                         Taskbar taskbar = Taskbar.getTaskbar();
                         if (taskbar.isSupported(Taskbar.Feature.ICON_IMAGE)) {
-                            taskbar.setIconImage(IconUtils.getLogoImages().getLast());
+                            taskbar.setIconImage(logoImages.getLast());
                         }
                     }
                 } catch (Exception e) {
                     log.warn("Could not set taskbar icon", e);
                 }
 
-                // Create the StandaloneMainPanel which manages multiple sessions
                 AsiDesktopMainPanel mainPanel = new AsiDesktopMainPanel(container);
                 frame.add(mainPanel, BorderLayout.CENTER);
 
@@ -98,9 +129,7 @@ public class Main {
                     if (Desktop.isDesktopSupported()) {
                         Desktop desktop = Desktop.getDesktop();
                         if (desktop.isSupported(Desktop.Action.APP_PREFERENCES)) {
-                            desktop.setPreferencesHandler(evt -> {
-                                SwingUtilities.invokeLater(() -> mainPanel.showPreferences());
-                            });
+                            desktop.setPreferencesHandler(evt -> SwingUtilities.invokeLater(mainPanel::showPreferences));
                         }
                     }
                 } catch (Exception e) {
@@ -110,20 +139,17 @@ public class Main {
                 frame.pack();
                 frame.setLocationRelativeTo(null);
                 frame.setVisible(true);
+                splash.dispose();
 
-                // Start the panel after the frame is visible to ensure listeners are active
                 mainPanel.start();
             });
-
-            Thread.setDefaultUncaughtExceptionHandler((thread, thrwbl) -> {
-                log.error("Uncaught exception in thread {}", thread.getName(), thrwbl);
-                ExceptionDialog.show(null, "Unexpected Error", "Unexpected Error", thrwbl);
-            });
-
         } catch (Exception e) {
             log.error("Could not start AsiDesktopAsiContainer", e);
-            ExceptionDialog.show(null, "Boot", "Booting error", e);
-            System.exit(0);
+            SwingUtilities.invokeLater(() -> {
+                splash.dispose();
+                ExceptionDialog.show(null, "Boot", "Booting error", e);
+                System.exit(1);
+            });
         }
     }
 }

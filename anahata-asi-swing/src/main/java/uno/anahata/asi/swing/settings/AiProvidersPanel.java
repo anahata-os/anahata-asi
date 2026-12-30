@@ -37,6 +37,7 @@ import uno.anahata.asi.swing.AbstractAiProviderPanel;
 import uno.anahata.asi.swing.icons.AddIcon;
 import uno.anahata.asi.swing.icons.IconUtils;
 import uno.anahata.asi.swing.provider.AiProviderRenderer;
+import uno.anahata.asi.swing.provider.AiProviderUiRegistry;
 
 /**
  * A dedicated master-detail management panel for AI Providers in the ASI Container.
@@ -161,7 +162,7 @@ public class AiProvidersPanel extends JPanel {
     private void updateDetailPanel(AbstractAiProvider provider) {
         detailPanelContainer.removeAll();
         if (provider != null) {
-            this.detailPanel = uno.anahata.asi.swing.provider.AiProviderUiRegistry.getInstance()
+            this.detailPanel = AiProviderUiRegistry.getInstance()
                     .createPanel(container, provider, () -> removeCurrentProvider());
             detailPanelContainer.add(detailPanel, BorderLayout.CENTER);
         } else {

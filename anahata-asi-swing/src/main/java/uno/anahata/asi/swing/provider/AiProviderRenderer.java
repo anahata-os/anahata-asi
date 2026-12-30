@@ -75,7 +75,7 @@ public class AiProviderRenderer extends DefaultListCellRenderer implements Table
                 boolean effectivelyEnabled = p.isEffectivelyEnabled();
                 label.setEnabled(effectivelyEnabled);
                 if (!effectivelyEnabled && icon != null) {
-                    Icon disabledIcon = UIManager.getLookAndFeel().getDisabledIcon(label, icon);
+                    Icon disabledIcon = IconUtils.getDisabledIcon(icon);
                     label.setIcon(disabledIcon != null ? disabledIcon : icon);
                 } else {
                     label.setIcon(icon);

@@ -16,6 +16,7 @@ import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.agi.SwingAgiConfig;
 import uno.anahata.asi.swing.agi.resources.ResourceNode;
 import uno.anahata.asi.swing.icons.AtomsIcon;
+import uno.anahata.asi.swing.icons.CopyIcon;
 import uno.anahata.asi.swing.icons.DoubleToolIconRefined;
 import uno.anahata.asi.swing.icons.IconUtils;
 import uno.anahata.asi.swing.icons.ToolIcon;
@@ -53,7 +54,7 @@ public class ContextTreeCellRenderer extends DefaultTreeCellRenderer {
     /** Default icon for individual messages. */
     private final Icon messageIcon = IconUtils.getIcon("email.png", 16); 
     /** Default icon for individual message parts. */
-    private final Icon partIcon = IconUtils.getIcon("copy.png", 16);
+    private final Icon partIcon = new CopyIcon(16);
 
     /**
      * Constructs a ContextTreeCellRenderer bound to an AgiPanel.

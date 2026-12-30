@@ -6,24 +6,16 @@ package uno.anahata.asi.swing.agi;
 import java.awt.Dimension;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
-import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import uno.anahata.asi.AbstractAsiContainer;
-import uno.anahata.asi.agi.AgiConfig;
 import java.util.List;
-import java.util.stream.Collectors;
 import javax.swing.*;
 import lombok.extern.slf4j.Slf4j;
 import net.miginfocom.swing.MigLayout;
 import org.jdesktop.swingx.JXTextField;
 import org.jdesktop.swingx.autocomplete.AutoCompleteDecorator;
 import uno.anahata.asi.agi.Agi;
-import uno.anahata.asi.persistence.kryo.KryoUtils;
 import uno.anahata.asi.agi.provider.AbstractAiProvider;
 import uno.anahata.asi.agi.provider.AbstractModel;
-import uno.anahata.asi.swing.agi.SwingAgiConfig;
 import uno.anahata.asi.swing.components.ExceptionDialog;
 import uno.anahata.asi.swing.icons.ActionIconKey;
 import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
@@ -336,60 +328,16 @@ public class HeaderPanel extends JPanel {
      * Saves the current AGI session or template.
      */
     private void saveSession() {
-        if (agi.isTemplate()) {
-            new SwingTask<>(agiPanel, "Save Template", () -> {
-                agi.save();
-                log.info("Template {} saved successfully.", agi.getConfig().getSessionId());
-                JOptionPane.showMessageDialog(this,
-                        "Template '" + agi.getConfig().getSessionId() + "' saved successfully.",
-                        "Template Saved", JOptionPane.INFORMATION_MESSAGE);
-                return null;
-            }).start();
-            return;
-        }
-
-        new SwingTask<>(agiPanel, "Save Session", () -> {
-            // 1. Perform standard auto-save
+        String title = agi.isTemplate() ? "Save Template" : "Save Session";
+        new SwingTask<>(agiPanel, title, () -> {
             agi.save();
-
-            // 2. Open File Chooser for manual "Save As"
-            SwingUtilities.invokeLater(() -> {
-                AgiConfig config = agi.getConfig();
-                AbstractAsiContainer container = config.getAsiContainer();
-                Path savedDir = container.getSavedSessionsDir();
-
-                String nickname = agi.getNickname();
-                String defaultName = (nickname != null && !nickname.isBlank()) ? nickname : config.getSessionId();
-                if (!defaultName.endsWith(".kryo")) {
-                    defaultName += ".kryo";
-                }
-
-                JFileChooser chooser = new JFileChooser(savedDir.toFile());
-                chooser.setDialogTitle("Save Session As...");
-                chooser.setSelectedFile(new File(savedDir.toFile(), defaultName));
-                chooser.setFileFilter(new FileNameExtensionFilter("Anahata Sessions (*.kryo)", "kryo"));
-
-                if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
-                    File targetFile = chooser.getSelectedFile();
-                    if (!targetFile.getName().endsWith(".kryo")) {
-                        targetFile = new File(targetFile.getParentFile(), targetFile.getName() + ".kryo");
-                    }
-
-                    final File finalFile = targetFile;
-                    new SwingTask<>(agiPanel, "Exporting Session", () -> {
-                        try {
-                            byte[] data = KryoUtils.serialize(agi);
-                            Files.write(finalFile.toPath(), data);
-                            log.info("Session exported successfully to: {}", finalFile.getAbsolutePath());
-                        } catch (Exception ex) {
-                            log.error("Failed to export session", ex);
-                            throw ex;
-                        }
-                        return null;
-                    }).start();
-                }
-            });
             return null;
+        }, done -> {
+            String name = agi.getDisplayName();
+            String msg = (agi.isTemplate() ? "Template '" : "Session '") + name + "' saved successfully.";
+            JOptionPane.showMessageDialog(this, msg, title, JOptionPane.INFORMATION_MESSAGE);
+        }, error -> {
+            ExceptionDialog.show(this, title, "Failed to save " + (agi.isTemplate() ? "template" : "session"), error);
         }).start();
     }
 

@@ -3,6 +3,8 @@ package uno.anahata.asi.swing.settings;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import javax.swing.JFrame;
@@ -73,8 +75,8 @@ public class AsiContainerSettingsFrame extends JFrame {
         container.setSettingsFrame(this);
 
         setMinimumSize(new Dimension(800, 600));
-        setPreferredSize(new Dimension(1400, 900));
-        pack();
+        Rectangle maxBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setBounds(maxBounds);
         setExtendedState(JFrame.MAXIMIZED_BOTH);
     }
 }

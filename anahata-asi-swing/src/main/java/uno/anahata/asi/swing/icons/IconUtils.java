@@ -7,13 +7,16 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics2D;
 import java.awt.Image;
+import java.awt.MediaTracker;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import javax.swing.GrayFilter;
+import java.util.zip.CRC32;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import lombok.experimental.UtilityClass;
@@ -40,18 +43,49 @@ public class IconUtils {
     /**
      * Cache key identifying a scaled icon by its resource name and dimensions.
      *
-     * @param name The icon resource name.
+     * @param name The icon resource name or classpath path.
      * @param width The target width in pixels.
      * @param height The target height in pixels.
      */
     private record IconCacheKey(String name, int width, int height) {
     }
 
-    /** 
-     * In-memory cache for scaled {@link ImageIcon} instances to prevent repeated 
-     * disk I/O, decoding, and {@link Image#SCALE_SMOOTH} downsampling on UI threads. 
+    /**
+     * Content-addressed cache key identifying a disabled derivative icon by its dimensions
+     * and the CRC-32 checksum of its rendered ARGB pixels, ensuring dynamic icons
+     * (such as badge counters or active state indicators) never return stale cached images.
+     *
+     * @param width The icon width in pixels.
+     * @param height The icon height in pixels.
+     * @param crc32 The CRC-32 checksum of the icon's ARGB pixel buffer.
+     */
+    private record DisabledIconKey(int width, int height, long crc32) {
+    }
+
+    /**
+     * Sentinel stored in {@link #SCALED_ICON_CACHE} for missing or invalid resources so
+     * failed lookups do not repeat disk I/O or log spam on every UI paint.
+     */
+    private static final ImageIcon MISSING_ICON = new ImageIcon();
+
+    /**
+     * Shared lightweight dummy component passed to {@link Icon#paintIcon} when rasterizing
+     * dynamic vector icons to a {@link BufferedImage}.
+     */
+    private static final Component PAINT_TARGET = new Component() {
+    };
+
+    /**
+     * In-memory cache for synchronous {@link BufferedImage}-backed {@link ImageIcon} instances
+     * to prevent repeated disk I/O, decoding, and {@link Image#SCALE_SMOOTH} downsampling on UI threads.
      */
     private static final Map<IconCacheKey, ImageIcon> SCALED_ICON_CACHE = new ConcurrentHashMap<>();
+
+    /**
+     * Content-addressed in-memory cache for disabled (desaturated, semi-transparent) icon derivatives
+     * keyed by pixel CRC-32 checksum.
+     */
+    private static final Map<DisabledIconKey, ImageIcon> DISABLED_ICON_CACHE = new ConcurrentHashMap<>();
 
     /**
      * Registers an icon in the global registry.
@@ -68,7 +102,7 @@ public class IconUtils {
     /**
      * Retrieves an icon from the global registry or loads it from the classpath.
      * 
-     * @param idOrName The icon ID or the resource name (e.g., "attach.png").
+     * @param idOrName The icon ID or the resource name (e.g., "java.png").
      * @return The Icon, or null if not found.
      */
     public static Icon getIcon(String idOrName) {
@@ -113,48 +147,101 @@ public class IconUtils {
         if (name == null) {
             return null;
         }
+        return getClasspathImageIcon("/icons/" + name, width, height);
+    }
 
-        IconCacheKey cacheKey = new IconCacheKey(name, width, height);
+    /**
+     * Loads and caches a classpath banner image scaled proportionally to the requested target width.
+     *
+     * @param resourcePath The absolute classpath resource path (e.g. {@code "/banners/aiproviders/Foo.png"}).
+     * @param targetWidth The desired width in pixels.
+     * @return A cached, synchronous {@link BufferedImage}-backed {@link ImageIcon}, or {@code null} if unavailable.
+     */
+    public static ImageIcon getBannerIcon(String resourcePath, int targetWidth) {
+        if (resourcePath == null || targetWidth <= 0) {
+            return null;
+        }
+        return getClasspathImageIcon(resourcePath, targetWidth, -1);
+    }
+
+    /**
+     * Loads, optionally scales, and materializes a classpath image resource into a synchronous
+     * {@link BufferedImage}-backed {@link ImageIcon}, caching both hits and misses.
+     *
+     * @param resourcePath The absolute classpath resource path.
+     * @param width The desired width in pixels.
+     * @param height The desired height in pixels, or {@code <= 0} to preserve the original aspect ratio.
+     * @return The cached {@link ImageIcon}, or {@code null} if the resource cannot be loaded.
+     */
+    private static ImageIcon getClasspathImageIcon(String resourcePath, int width, int height) {
+        IconCacheKey cacheKey = new IconCacheKey(resourcePath, width, height);
         ImageIcon cached = SCALED_ICON_CACHE.get(cacheKey);
         if (cached != null) {
-            return cached;
+            return cached == MISSING_ICON ? null : cached;
         }
 
         try {
-            java.net.URL resource = IconUtils.class.getResource("/icons/" + name);
+            URL resource = IconUtils.class.getResource(resourcePath);
             if (resource == null) {
-                log.warn("Icon resource not found: /icons/{}", name);
-                return null;
-            }
-            
-            ImageIcon originalIcon = new ImageIcon(resource);
-            if (originalIcon.getImageLoadStatus() == java.awt.MediaTracker.ERRORED) {
-                log.error("Failed to load original icon: {}", name);
+                log.warn("Icon resource not found: {}", resourcePath);
+                SCALED_ICON_CACHE.put(cacheKey, MISSING_ICON);
                 return null;
             }
 
-            // If the size matches, return as is
-            if (originalIcon.getIconWidth() == width && originalIcon.getIconHeight() == height) {
-                SCALED_ICON_CACHE.put(cacheKey, originalIcon);
-                return originalIcon;
-            }
-            
-            // Scale the image
-            Image scaledImage = originalIcon.getImage().getScaledInstance(width, height, Image.SCALE_SMOOTH);
-            
-            // Wrap in a new ImageIcon to trigger and wait for the scaling process
-            ImageIcon scaledIcon = new ImageIcon(scaledImage);
-            if (scaledIcon.getImageLoadStatus() == java.awt.MediaTracker.ERRORED) {
-                log.error("Failed to scale icon: {}", name);
+            ImageIcon originalIcon = new ImageIcon(resource);
+            if (originalIcon.getImageLoadStatus() == MediaTracker.ERRORED || originalIcon.getIconWidth() <= 0) {
+                log.error("Failed to load original icon: {}", resourcePath);
+                SCALED_ICON_CACHE.put(cacheKey, MISSING_ICON);
                 return null;
             }
-            
-            SCALED_ICON_CACHE.put(cacheKey, scaledIcon);
-            return scaledIcon;
+
+            int targetHeight = height > 0
+                    ? height
+                    : Math.max(1, (int) Math.round(originalIcon.getIconHeight() * ((double) width / originalIcon.getIconWidth())));
+
+            Image sourceImage = (originalIcon.getIconWidth() == width && originalIcon.getIconHeight() == targetHeight)
+                    ? originalIcon.getImage()
+                    : originalIcon.getImage().getScaledInstance(width, targetHeight, Image.SCALE_SMOOTH);
+
+            ImageIcon loaded = new ImageIcon(sourceImage);
+            if (loaded.getImageLoadStatus() == MediaTracker.ERRORED) {
+                log.error("Failed to scale icon: {}", resourcePath);
+                SCALED_ICON_CACHE.put(cacheKey, MISSING_ICON);
+                return null;
+            }
+
+            BufferedImage materialized = toBufferedImage(loaded.getImage(), width, targetHeight);
+            ImageIcon result = new ImageIcon(materialized);
+            SCALED_ICON_CACHE.put(cacheKey, result);
+            return result;
         } catch (Exception e) {
-            log.error("Error loading icon: {}", name, e);
+            log.error("Error loading icon: {}", resourcePath, e);
+            SCALED_ICON_CACHE.put(cacheKey, MISSING_ICON);
             return null;
         }
+    }
+
+    /**
+     * Copies a loaded AWT {@link Image} into a synchronous {@link BufferedImage#TYPE_INT_ARGB}
+     * raster so Swing rendering never triggers asynchronous {@code ToolkitImage} repaint passes.
+     *
+     * @param image The loaded source image.
+     * @param width The target width in pixels.
+     * @param height The target height in pixels.
+     * @return A synchronous {@code TYPE_INT_ARGB} {@link BufferedImage}.
+     */
+    private static BufferedImage toBufferedImage(Image image, int width, int height) {
+        if (image instanceof BufferedImage bi && bi.getType() == BufferedImage.TYPE_INT_ARGB
+                && bi.getWidth() == width && bi.getHeight() == height) {
+            return bi;
+        }
+        BufferedImage buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = buffered.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g.drawImage(image, 0, 0, width, height, null);
+        g.dispose();
+        return buffered;
     }
 
     /**
@@ -194,36 +281,107 @@ public class IconUtils {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         
-        icon.paintIcon(new Component() {}, g, 0, 0);
+        icon.paintIcon(PAINT_TARGET, g, 0, 0);
         g.dispose();
         
         return image;
     }
 
     /**
-     * Creates a disabled (grayed out and semi-transparent) version of the given icon.
-     * 
+     * Returns a cached, synchronous disabled (desaturated and gently faded) derivative of the
+     * given icon.
+     * <p>
+     * Uses a CRC-32 checksum over the icon's rendered {@code TYPE_INT_ARGB} pixels as the cache
+     * key so dynamic icons (such as screen-share badge counts or active radio indicators)
+     * automatically invalidate whenever their visual content changes, while static icons resolve
+     * in sub-microsecond time without invoking asynchronous {@code ToolkitImage} / {@code GrayFilter}
+     * pipelines.
+     * </p>
+     *
      * @param icon The original icon.
-     * @return The disabled icon.
+     * @return The cached disabled {@link ImageIcon}, or {@code null} if {@code icon} is {@code null}.
      */
     public static Icon getDisabledIcon(Icon icon) {
         if (icon == null) {
             return null;
         }
-        
+
         int w = icon.getIconWidth();
         int h = icon.getIconHeight();
         if (w <= 0 || h <= 0) {
             return icon;
         }
-        
-        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = image.createGraphics();
-        icon.paintIcon(new Component() {}, g, 0, 0);
-        g.dispose();
-        
-        Image grayImage = GrayFilter.createDisabledImage(image);
-        return new ImageIcon(grayImage);
+
+        BufferedImage source;
+        if (icon instanceof ImageIcon imageIcon
+                && imageIcon.getImage() instanceof BufferedImage bi
+                && bi.getType() == BufferedImage.TYPE_INT_ARGB
+                && bi.getWidth() == w
+                && bi.getHeight() == h) {
+            source = bi;
+        } else {
+            source = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = source.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            icon.paintIcon(PAINT_TARGET, g, 0, 0);
+            g.dispose();
+        }
+
+        int[] pixels = ((DataBufferInt) source.getRaster().getDataBuffer()).getData();
+        long crc = computeArgbCrc32(pixels);
+        DisabledIconKey key = new DisabledIconKey(w, h, crc);
+        return DISABLED_ICON_CACHE.computeIfAbsent(key, k -> new ImageIcon(toDisabledBufferedImage(pixels, w, h)));
+    }
+
+    /**
+     * Computes a CRC-32 checksum over a raw {@code TYPE_INT_ARGB} pixel buffer.
+     *
+     * @param pixels The packed ARGB pixel array.
+     * @return The 32-bit unsigned CRC checksum stored in a {@code long}.
+     */
+    private static long computeArgbCrc32(int[] pixels) {
+        CRC32 crc = new CRC32();
+        byte[] buf = new byte[pixels.length * 4];
+        for (int i = 0; i < pixels.length; i++) {
+            int p = pixels[i];
+            int offset = i * 4;
+            buf[offset] = (byte) (p >>> 24);
+            buf[offset + 1] = (byte) (p >>> 16);
+            buf[offset + 2] = (byte) (p >>> 8);
+            buf[offset + 3] = (byte) p;
+        }
+        crc.update(buf);
+        return crc.getValue();
+    }
+
+    /**
+     * Synchronously produces a desaturated, semi-transparent {@code TYPE_INT_ARGB}
+     * {@link BufferedImage} suited for both light and dark Look-and-Feels without
+     * spawning AWT background image producer threads.
+     *
+     * @param srcPixels The source ARGB pixel buffer.
+     * @param width The image width in pixels.
+     * @param height The image height in pixels.
+     * @return A newly rendered disabled {@link BufferedImage}.
+     */
+    private static BufferedImage toDisabledBufferedImage(int[] srcPixels, int width, int height) {
+        BufferedImage disabled = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        int[] dstPixels = ((DataBufferInt) disabled.getRaster().getDataBuffer()).getData();
+        for (int i = 0; i < srcPixels.length; i++) {
+            int argb = srcPixels[i];
+            int a = (argb >>> 24) & 0xFF;
+            if (a == 0) {
+                dstPixels[i] = 0;
+                continue;
+            }
+            int r = (argb >>> 16) & 0xFF;
+            int g = (argb >>> 8) & 0xFF;
+            int b = argb & 0xFF;
+            int gray = (30 * r + 59 * g + 11 * b) / 100;
+            int fadedAlpha = (a * 145) / 255;
+            dstPixels[i] = (fadedAlpha << 24) | (gray << 16) | (gray << 8) | gray;
+        }
+        return disabled;
     }
 
     /**
