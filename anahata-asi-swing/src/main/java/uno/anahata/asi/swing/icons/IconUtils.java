@@ -9,6 +9,7 @@ import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.MediaTracker;
 import java.awt.RenderingHints;
+import java.awt.Window;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.net.URL;
@@ -16,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntFunction;
 import java.util.zip.CRC32;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
@@ -285,6 +287,48 @@ public class IconUtils {
         g.dispose();
         
         return image;
+    }
+
+    /**
+     * Renders a size-parameterized vector or bitmap icon factory at standard OS window icon
+     * resolutions ({@code 16}, {@code 32}, {@code 48}, {@code 64} px) for crisp titlebar and
+     * taskbar display via {@link Window#setIconImages(List)}.
+     *
+     * @param iconFactory Function producing an {@link Icon} for the requested square pixel size.
+     * @return List of rendered {@link Image} instances (empty if the factory returns {@code null}).
+     */
+    public static List<Image> toWindowImages(IntFunction<Icon> iconFactory) {
+        List<Image> images = new ArrayList<>();
+        if (iconFactory == null) {
+            return images;
+        }
+        int[] sizes = {16, 32, 48, 64};
+        for (int size : sizes) {
+            Icon icon = iconFactory.apply(size);
+            if (icon != null) {
+                Image img = toImage(icon);
+                if (img != null) {
+                    images.add(img);
+                }
+            }
+        }
+        return images;
+    }
+
+    /**
+     * Applies an {@link Icon} as the window icon of the specified {@link Window}, if non-null.
+     *
+     * @param window The target Swing/AWT window or frame.
+     * @param icon The icon to convert and apply, or {@code null} to leave default unchanged.
+     */
+    public static void applyWindowIcon(Window window, Icon icon) {
+        if (window == null || icon == null) {
+            return;
+        }
+        Image img = toImage(icon);
+        if (img != null) {
+            window.setIconImage(img);
+        }
     }
 
     /**

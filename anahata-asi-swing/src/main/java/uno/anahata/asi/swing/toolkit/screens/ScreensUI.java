@@ -7,6 +7,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.swing.agi.AgiPanel;
+import uno.anahata.asi.swing.icons.IconUtils;
 import uno.anahata.asi.swing.icons.ScreenShareIcon;
 import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
 import uno.anahata.asi.swing.toolkit.Screens;
@@ -65,6 +66,9 @@ public class ScreensUI implements ToolkitUI<Screens> {
             Agi agi = agiPanel.getAgi();
             String label = agi.getNickname() != null ? agi.getNickname() : agi.getShortId();
             JFrame frame = new JFrame("Live Screen Sharing - " + label);
+            frame.setIconImages(IconUtils.toWindowImages(size -> getIcon(toolkit, size)));
+            new EdtPropertyChangeListener(frame.getRootPane(), toolkit, "sharingChanged",
+                    evt -> frame.setIconImages(IconUtils.toWindowImages(size -> getIcon(toolkit, size))));
             frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
             frame.setContentPane(createPanel(toolkit, agiPanel));
             frame.setSize(1000, 750);
