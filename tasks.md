@@ -30,9 +30,18 @@ This file tracks the actionable tasks and tactical goals for the Anahata ASI (V2
   - **`JdkManager` / `DevOps`:** Backed by zero-key **Foojay Disco API v3** (`https://api.foojay.io/disco/v3.0/`) to discover latest OpenJDK/Temurin/Zulu releases, manage `~/.anahata/jdks/`, verify SHA-256 checksums, switch/download JDKs in one shot, and optionally surface Jakarta EE / Eclipse GlassFish release feeds.
   - **`Security`:** Real-time CVE radar powered by zero-key **OSV.dev** (`/v1/querybatch` for Maven coords), **CISA KEV JSON**, **NIST NVD 2.0**, and **Adoptium VDR** — automatically auditing the running JVM (`java.version`), host OS/kernel, and project Maven dependencies (e.g. catching `CVE-2026-114938` "java4shell").
 
-- [ ] **Dynamic Model-Generated Child Context Providers (`ShellContextProvider` & `JavaContextProvider`) + `pinAndRunOnEveryTurn` Exploration**:
-  - Single-shot `@AgiTool` methods on `Shell` and `Java` allowing an agent to register/list/remove Kryo-persisted child `ContextProvider`s (`id`, `name`, `description`, `reason`, `refreshIntervalSeconds`, `timeoutMillis`, `zonePreference`) for live news/weather/server telemetry on every turn.
-  - Evaluate global `Session.removeContextProvider(providerId)` and whether `ToolManager` / `ContextManager` should also support a generic `pinAndRunOnEveryTurn` parameter on any `@AgiTool`.
+- [ ] **Dynamic Model-Generated Child Context Providers (`ShellContextProvider` & `JavaContextProvider`)**:
+  - Dedicated child `ContextProvider`s (preferred over `pinAndRunOnEveryTurn` because LLM APIs forbid re-sending/mutating existing `FunctionResponse` IDs and arbitrary `@AgiTool` methods expect a live `ToolContext`).
+  - Design choice to settle: dedicated `addContextProvider(...)` / `removeContextProvider(...)` single-shot tools on `Shell` & `Java` (allowing `id`, `name`, `description`, `reason`, `refreshIntervalSeconds`, `timeoutMillis`, `zonePreference`) vs. a boolean flag on `runAndWait` / `compileAndExecute`.
+  - Governance: strictly Human-in-the-Loop Tool Execution Consensus (`PROMPT` / `APPROVE_ALWAYS` / `DENY`) — zero artificial LLM guardrails; operator owns approval.
+
+- [ ] **Live Mode — `contextUpdate` Hashing & `realtimeInput.text` Barge-In Investigation**:
+  - Currently testing `realtimeInput.text` muted at `GeminiLiveSession.dispatchRealtimeText` to isolate whether Google's Live server VAD treats `realtimeInput.text` as user barge-in before filing the `googleapis/java-genai` issue.
+  - Wire per-tick hashing of `getSystemInstructions()` and enabled tool declarations to trigger `dispatchContextUpdate(...)` / session refresh only when system instructions or tool definitions genuinely change.
+
+- [ ] **Donations Strategy (Hacienda-Friendly, Spain / AEAT)**:
+  - Short-term: **Open Collective** (via Open Source Collective fiscal host for direct VPS/domain expense reimbursements without personal name exposure) or **Ko-fi** (0% fee pure voluntary tips); PayPal for direct personal/family tips.
+  - Long-term (if major sponsorship arrives): register **IFPTOASI** as a legal *Asociación sin ánimo de lucro* in Galicia (Friol or any Galician town claiming UFO sightings!).
 
 - [ ] **Hierarchical Built-In Templates (`AbstractAsiContainer.createDefaultTemplates()`) + Outdated Template Badges + Bulk Model Reset**:
   - Mirror the `AbstractAsiContainer` inheritance tree: `AbstractAsiContainer` (`default`, `media`, `tts`, `extreme-unsafe`) → `AbstractSwingAsiContainer` (`live`) → `AbstractIdeAsiContainer` (`nojava`, shared by NetBeans & IntelliJ, never Desktop).
