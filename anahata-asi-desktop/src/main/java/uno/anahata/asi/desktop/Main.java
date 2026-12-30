@@ -99,6 +99,13 @@ public class Main {
                 }
             }
 
+            splash.updateStatus("Restoring saved sessions...", 80);
+            container.loadSessions();
+            if (container.getActiveAgis().isEmpty()) {
+                log.info("No active sessions found after loading. Creating a new empty agi.");
+                container.createNewAgi();
+            }
+
             splash.updateStatus("Opening Anahata ASI workspace...", 95);
             SwingUtilities.invokeLater(() -> {
                 JFrame frame = new JFrame("Anahata ASI");
@@ -136,12 +143,11 @@ public class Main {
                     log.warn("Could not register native desktop handlers", e);
                 }
 
+                mainPanel.start();
                 frame.pack();
                 frame.setLocationRelativeTo(null);
                 frame.setVisible(true);
                 splash.dispose();
-
-                mainPanel.start();
             });
         } catch (Exception e) {
             log.error("Could not start AsiDesktopAsiContainer", e);

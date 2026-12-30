@@ -127,13 +127,24 @@ public class AsiDesktopMainPanel extends JPanel {
         asiContainerPanel.showPreferences();
     }
     /**
-     * Starts the background refresh of the session list and loads persisted
-     * sessions. If no sessions are loaded, a new empty agi is created.
+     * Starts the background refresh of the session list and synchronizes UI tabs
+     * for pre-loaded sessions, or restores persisted sessions asynchronously if
+     * none have been loaded yet.
      */
     public void start() {
         asiContainerPanel.startRefresh();
 
-        // Container-wide Session Restoration Task
+        List<Agi> existing = asiContainer.getActiveAgis();
+        if (!existing.isEmpty()) {
+            for (Agi agi : existing) {
+                if (agi.isOpen()) {
+                    ensureTabAndSelect(agi);
+                }
+            }
+            return;
+        }
+
+        // Fallback container-wide Session Restoration Task for callers that did not pre-load during splash boot
         new SwingTask<>(this, asiContainer, "Restoring Sessions", () -> {
             asiContainer.loadSessions();
             return null;
