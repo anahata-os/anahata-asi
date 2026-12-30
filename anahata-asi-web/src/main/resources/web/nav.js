@@ -286,7 +286,14 @@ document.addEventListener('DOMContentLoaded', () => {
         // Dynamic NBM interactive button on nb.html
         const nbDynamicDlBtn = document.getElementById('dynamic-dl-btn');
 
-        if (!winSnapBtn && !macSnapBtn && !linSnapBtn && !winStableBtn && !macStableBtn && !linStableBtn && !nbStableBtn && !nbSnapshotBtn && !intellijStableBtn && !intellijSnapshotBtn && !nbDynamicDlBtn)
+        // Dynamic Desktop interactive cards on desktop.html
+        const dynDesktopWinBtn = document.getElementById('dyn-dl-win');
+        const dynDesktopAppImageBtn = document.getElementById('dyn-dl-appimage');
+        const dynDesktopDebBtn = document.getElementById('dyn-dl-deb');
+        const dynDesktopMacBtn = document.getElementById('dyn-dl-mac');
+        const dynDesktopLinBtn = document.getElementById('dyn-dl-lin');
+
+        if (!winSnapBtn && !macSnapBtn && !linSnapBtn && !winStableBtn && !macStableBtn && !linStableBtn && !nbStableBtn && !nbSnapshotBtn && !intellijStableBtn && !intellijSnapshotBtn && !nbDynamicDlBtn && !dynDesktopWinBtn && !dynDesktopAppImageBtn && !dynDesktopDebBtn && !dynDesktopMacBtn && !dynDesktopLinBtn)
             return;
 
         try {
@@ -355,6 +362,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     if (deskSnapshotVer) {
                         deskSnapshotVer.textContent = snapVersion.startsWith("v") ? snapVersion : `v${snapVersion}`;
+                    }
+
+                    if (typeof updateDesktopBinariesDisplay === 'function') {
+                        updateDesktopBinariesDisplay();
                     }
 
                     // Dynamic NBM snapshot resolver (split by target: 300 / 310 / 320)
