@@ -86,21 +86,32 @@ public class GeminiResponse extends Response<GeminiModelMessage> {
     }
 
     /**
+     * Converts a native optional list of {@link ModalityTokenCount} entries into an uppercase
+     * modality-to-token-count map for {@link ResponseUsageMetadata}.
+     *
+     * @param tokenCounts Optional SDK list of modality token counts.
+     * @return Populated modality map (empty if absent or no positive counts).
+     */
+    public static Map<String, Integer> toModalityMap(Optional<List<ModalityTokenCount>> tokenCounts) {
+        Map<String, Integer> details = new HashMap<>();
+        if (tokenCounts != null && tokenCounts.isPresent()) {
+            for (ModalityTokenCount mtc : tokenCounts.get()) {
+                String modality = mtc.modality().map(m -> m.knownEnum().name()).orElse("");
+                int count = mtc.tokenCount().orElse(0);
+                if (!modality.isEmpty() && count > 0) {
+                    details.merge(modality, count, Integer::sum);
+                }
+            }
+        }
+        return details;
+    }
+
+    /**
      * Converts the native GenAI usage metadata to the V2 core model.
      * @param genaiUsage The native usage metadata.
      * @return The V2 {@code ResponseUsageMetadata}.
      */
-        private ResponseUsageMetadata convertUsageMetadata(GenerateContentResponseUsageMetadata genaiUsage) {
-        Map<String, Integer> details = new HashMap<>();
-        if (genaiUsage.promptTokensDetails().isPresent()) {
-            for (ModalityTokenCount mtc : genaiUsage.promptTokensDetails().get()) {
-                String modality = mtc.modality().map(m -> m.knownEnum().name()).orElse("");
-                int count = mtc.tokenCount().orElse(0);
-                if (!modality.isEmpty() && count > 0) {
-                    details.put(modality, count);
-                }
-            }
-        }
+    private ResponseUsageMetadata convertUsageMetadata(GenerateContentResponseUsageMetadata genaiUsage) {
         return ResponseUsageMetadata.builder()
             .promptTokenCount(genaiUsage.promptTokenCount().orElse(0))
             .candidatesTokenCount(genaiUsage.candidatesTokenCount().orElse(0))
@@ -108,7 +119,10 @@ public class GeminiResponse extends Response<GeminiModelMessage> {
             .thoughtsTokenCount(genaiUsage.thoughtsTokenCount().orElse(0))
             .toolUsePromptTokenCount(genaiUsage.toolUsePromptTokenCount().orElse(0))
             .totalTokenCount(genaiUsage.totalTokenCount().orElse(0))
-            .promptTokensDetails(details)
+            .promptTokensDetails(toModalityMap(genaiUsage.promptTokensDetails()))
+            .cacheTokensDetails(toModalityMap(genaiUsage.cacheTokensDetails()))
+            .candidatesTokensDetails(toModalityMap(genaiUsage.candidatesTokensDetails()))
+            .toolUsePromptTokensDetails(toModalityMap(genaiUsage.toolUsePromptTokensDetails()))
             .rawJson(genaiUsage.toJson())
             .build();
     }

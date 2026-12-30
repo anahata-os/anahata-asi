@@ -1,6 +1,7 @@
 /* Licensed under the Anahata Software License (ASL) v 108. See the LICENSE file for details. Força Barça! */
 package uno.anahata.asi.gemini.adapter;
 
+import com.google.genai.types.Behavior;
 import com.google.genai.types.FunctionDeclaration;
 import com.google.genai.types.Schema;
 import java.util.ArrayList;
@@ -36,6 +37,20 @@ public class GeminiFunctionDeclarationAdapter {
      * or raw JSON Schema maps for the declaration.
      */
     private final boolean useNativeSchemas;
+    /**
+     * Optional live function behavior (BLOCKING or NON_BLOCKING).
+     */
+    private final Behavior behavior;
+
+    /**
+     * Constructs a new function declaration adapter with default behavior (null/unspecified).
+     *
+     * @param anahataTool The tool to adapt.
+     * @param useNativeSchemas Whether to use native Google Schema objects.
+     */
+    public GeminiFunctionDeclarationAdapter(AbstractTool<?, ?> anahataTool, boolean useNativeSchemas) {
+        this(anahataTool, useNativeSchemas, null);
+    }
 
     /**
      * Performs the conversion from the Anahata tool to a Google GenAI FunctionDeclaration.
@@ -46,6 +61,10 @@ public class GeminiFunctionDeclarationAdapter {
             FunctionDeclaration.Builder builder = FunctionDeclaration.builder()
                 .name(anahataTool.getName())
                 .description(anahataTool.getDescription());
+
+            if (behavior != null) {
+                builder.behavior(behavior);
+            }
 
             if (useNativeSchemas) {
                 return toGoogleNative(builder);

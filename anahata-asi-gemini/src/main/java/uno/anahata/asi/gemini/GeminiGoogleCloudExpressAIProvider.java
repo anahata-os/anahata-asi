@@ -26,7 +26,7 @@ public class GeminiGoogleCloudExpressAIProvider extends GeminiAiProvider {
      */
     public GeminiGoogleCloudExpressAIProvider() {
         super("GeminiGCExpress", "Google Cloud Express Mode", true);
-        setDescription("Google Vertex AI Express Mode. 90 days free trial on pro models 2M tokens context window.");
+        setDescription("Google Vertex AI Express Mode. 90 days free trial on pro models 1M tokens context window.");
         setTokenizerType(TokenizerType.GEMINI);
         setKeysAcquisitionUri("https://console.cloud.google.com/expressmode");
     }
@@ -54,11 +54,13 @@ public class GeminiGoogleCloudExpressAIProvider extends GeminiAiProvider {
         manifest.add(createModel("gemini-3-pro-image", "Nano Banana Pro", "3.0", 131072, 32768));
         manifest.add(createModel("gemini-3-flash-preview", "Gemini 3 Flash Preview", "3-flash-preview-12-2025", 1048576, 65536));
         manifest.add(createModel("gemini-3-pro-preview", "Gemini 3 Pro (Preview)", "v3.0", 1048576, 65536));
-        manifest.add(createModel("gemini-4-argon", "Gemini 4 Argon", "v4.0", 2097152, 65536));
-        manifest.add(createModel("gemini-4-carbon", "Gemini 4 Carbon", "v4.0", 2097152, 65536));
-        manifest.add(createModel("gemini-4-neon", "Gemini 4 Neon", "v4.0", 2097152, 65536));
-        manifest.add(createModel("gemini-4-hydrogen", "Gemini 4 Hydrogen", "v4.0", 2097152, 65536));
-        manifest.add(createModel("gemini-4-krypton", "Gemini 4 Krypton", "v4.0", 2097152, 65536));
+        manifest.add(createModel("gemini-4-argon", "Gemini 4 Argon", "v4.0", 1048576, 32768));
+        manifest.add(createModel("gemini-4-carbon", "Gemini 4 Carbon", "v4.0", 1048576, 32768));
+        manifest.add(createModel("gemini-4-neon", "Gemini 4 Neon", "v4.0", 1048576, 65536));
+        manifest.add(createModel("gemini-4-helium", "Gemini 4 Helium", "v4.0", 1048576, 65536));
+        manifest.add(createModel("gemini-4-hydrogen", "Gemini 4 Hydrogen", "v4.0", 1048576, 65536));
+        manifest.add(createModel("gemini-4-live", "Gemini 4 Live", "v4.0", 131072, 65536));
+        manifest.add(createModel("gemini-4-1-live", "Gemini 4-1 Live", "v4.0", 131072, 65536));
         
 
         return manifest;
@@ -80,7 +82,9 @@ public class GeminiGoogleCloudExpressAIProvider extends GeminiAiProvider {
         m.setVersion(version);
         m.setMaxInputTokens(inputLimit);
         m.setMaxOutputTokens(outputLimit);
-        m.setSupportedActions(List.of("generateContent", "countTokens"));
+        m.setSupportedActions(id.contains("live")
+                ? List.of("bidiGenerateContent", "countTokens")
+                : List.of("generateContent", "countTokens"));
         return m;
     }
 

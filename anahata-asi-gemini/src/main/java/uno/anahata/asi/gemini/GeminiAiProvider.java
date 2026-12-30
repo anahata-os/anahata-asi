@@ -2,6 +2,7 @@
 package uno.anahata.asi.gemini;
 
 import com.google.genai.Client;
+import com.google.genai.JsonSerializable;
 import com.google.genai.Pager;
 import com.google.genai.types.HttpOptions;
 import com.google.genai.types.ListModelsConfig;
@@ -30,10 +31,36 @@ import uno.anahata.asi.agi.provider.TokenizerType;
 public class GeminiAiProvider extends AbstractAiProvider {
 
     /**
+     * Initializes global GenAI SDK constraints, raising the Jackson JSON parser string
+     * length limit to prevent {@code StreamConstraintsException} on large multimodal payloads
+     * (such as base64 inline images and audio).
+     */
+    static {
+        int maxReadLength = Integer.MAX_VALUE;
+        try {
+            String prop = System.getProperty(JsonSerializable.MAX_READ_LENGTH_PROPERTY);
+            if (prop != null && !prop.isBlank()) {
+                maxReadLength = Integer.parseInt(prop);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to parse system property '{}', using default limit of {} bytes",
+                    JsonSerializable.MAX_READ_LENGTH_PROPERTY, maxReadLength, e);
+        }
+        JsonSerializable.setMaxReadLength(maxReadLength);
+    }
+
+    /**
      * The native Google GenAI client instance. transient to prevent
      * serialization.
      */
     private transient Client client;
+
+    /**
+     * Known Google GenAI API version options exposed in provider configuration UIs.
+     * The leading empty entry represents the default behavior ({@code v1beta} for AI Studio,
+     * or the native SDK default for Vertex AI).
+     */
+    public static final List<String> SUPPORTED_API_VERSIONS = List.of("", "v1", "v1beta", "v1beta1", "v1alpha");
 
     /**
      * Whether this provider is configured to use Google Cloud Vertex AI instead
@@ -41,6 +68,13 @@ public class GeminiAiProvider extends AbstractAiProvider {
      */
     @Setter
     private boolean vertex = false;
+
+    /**
+     * Optional API version override passed via {@link HttpOptions.Builder#apiVersion(String)}
+     * (e.g., {@code "v1"}, {@code "v1beta"}, {@code "v1beta1"}, {@code "v1alpha"}).
+     * When {@code null} or blank, AI Studio defaults to {@code "v1beta"} and Vertex AI uses the SDK default.
+     */
+    private String apiVersion;
 
     /**
      * Creates a new Gemini Provider with default settings.
@@ -72,34 +106,47 @@ public class GeminiAiProvider extends AbstractAiProvider {
      */
     public synchronized Client getClient() {
         if (client == null) {
-
+            HttpOptions httpOptions = buildHttpOptions();
             if (isApiKeyRequired()) {
                 String apiKey = getCurrentKey();
                 log.info("Got api key from " + getUuid() + " " + StringUtils.abbreviate(apiKey, 8));
                 if (apiKey != null) {
-                    Client.Builder builder = Client.builder()
+                    client = Client.builder()
                             .vertexAI(vertex)
-                            .apiKey(apiKey);
-                    HttpOptions.Builder httpOpts = HttpOptions.builder();
-                    if (!vertex) {
-                        httpOpts.apiVersion("v1beta");
-                    }
-                    if (isBaseUrlConfigurable() && getBaseUrl() != null && !getBaseUrl().isBlank()) {
-                        httpOpts.baseUrl(getBaseUrl());
-                    }
-                    builder.httpOptions(httpOpts.build());
-                    client = builder.build();
+                            .apiKey(apiKey)
+                            .httpOptions(httpOptions)
+                            .build();
                 } else {
                     throw new IllegalStateException("Could not load an API key for Gemini. Check " + getKeysFilePath());
                 }
             } else {
                 client = Client.builder()
                         .vertexAI(vertex)
+                        .httpOptions(httpOptions)
                         .build();
             }
 
         }
         return client;
+    }
+
+    /**
+     * Builds the {@link HttpOptions} instance applying the configured {@link #apiVersion}
+     * (or default {@code v1beta} for AI Studio) and optional base URL override.
+     *
+     * @return The configured {@link HttpOptions} instance for the GenAI client.
+     */
+    private HttpOptions buildHttpOptions() {
+        HttpOptions.Builder httpOpts = HttpOptions.builder();
+        if (StringUtils.isNotBlank(apiVersion)) {
+            httpOpts.apiVersion(apiVersion.trim());
+        } else if (!vertex) {
+            httpOpts.apiVersion("v1beta");
+        }
+        if (isBaseUrlConfigurable() && getBaseUrl() != null && !getBaseUrl().isBlank()) {
+            httpOpts.baseUrl(getBaseUrl());
+        }
+        return httpOpts.build();
     }
 
     /**
@@ -141,6 +188,18 @@ public class GeminiAiProvider extends AbstractAiProvider {
     @Override
     public synchronized void setBaseUrl(String baseUrl) {
         super.setBaseUrl(baseUrl);
+        this.client = null;
+    }
+
+    /**
+     * Sets the optional Google GenAI API version override and invalidates the cached
+     * native client so subsequent requests pick up the change immediately.
+     *
+     * @param apiVersion The API version string (e.g. {@code "v1"}, {@code "v1beta"},
+     * {@code "v1beta1"}, {@code "v1alpha"}), or {@code null}/blank for default behavior.
+     */
+    public synchronized void setApiVersion(String apiVersion) {
+        this.apiVersion = StringUtils.trimToNull(apiVersion);
         this.client = null;
     }
 

@@ -68,6 +68,22 @@ public class RequestConfig extends BasicPropertyChangeSource {
     /** If true, in-band metadata headers are injected into the prompt for history pruning purposes. */
     private boolean injectInbandMetadata = false;
 
+    /** If true, sending a user message or content during an active Live session immediately interrupts model speech (turnComplete: true). Defaults to false. */
+    private boolean interruptOnSend = false;
+
+    /**
+     * Sets whether sending a message during an active Live session interrupts the model and fires a property change event.
+     *
+     * @param interruptOnSend true to interrupt model speech on send.
+     */
+    public void setInterruptOnSend(boolean interruptOnSend) {
+        boolean old = this.interruptOnSend;
+        if (old != interruptOnSend) {
+            this.interruptOnSend = interruptOnSend;
+            propertyChangeSupport.firePropertyChange("interruptOnSend", old, interruptOnSend);
+        }
+    }
+
     /**
      * Sets the default media resolution for multimodal visual assets and fires a property change event.
      *
@@ -131,9 +147,9 @@ public class RequestConfig extends BasicPropertyChangeSource {
     }
 
     /**
-     * Gets the tools for this request, determined just-in-time based on the
-     * agi's configuration (local vs. server-side).
-     * @return A list of AbstractTools, or null if server-side tools are active.
+     * Gets the local Java tools enabled for this request, determined just-in-time
+     * from the session configuration. Can be active alongside server-side tools.
+     * @return A list of AbstractTools, or null if local tools are disabled.
      */
     public List<? extends AbstractTool> getLocalTools() {
         if (agi.getConfig().isLocalToolsEnabled()) {

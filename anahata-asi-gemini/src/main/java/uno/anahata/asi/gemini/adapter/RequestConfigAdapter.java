@@ -12,11 +12,15 @@ import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.GoogleMaps;
 import com.google.genai.types.GoogleSearch;
 import com.google.genai.types.GoogleSearchRetrieval;
+import com.google.genai.types.ImageSearch;
 import com.google.genai.types.Part;
+import com.google.genai.types.SearchTypes;
 import com.google.genai.types.ThinkingConfig;
 import com.google.genai.types.Tool;
 import com.google.genai.types.ToolCodeExecution;
 import com.google.genai.types.ToolConfig;
+import com.google.genai.types.UrlContext;
+import com.google.genai.types.WebSearch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -24,14 +28,15 @@ import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import uno.anahata.asi.agi.provider.AbstractModel;
 import uno.anahata.asi.agi.provider.MediaResolution;
 import uno.anahata.asi.internal.TokenizerUtils;
 import uno.anahata.asi.agi.provider.RequestConfig;
+import uno.anahata.asi.agi.provider.ResponseModality;
 import uno.anahata.asi.agi.provider.ThinkingLevel;
 import uno.anahata.asi.agi.provider.ServerTool;
 import uno.anahata.asi.agi.provider.TokenizerType;
 import uno.anahata.asi.agi.tool.spi.AbstractTool;
+import uno.anahata.asi.gemini.GeminiModel;
 
 /**
  * A focused adapter responsible for converting our model-agnostic RequestConfig
@@ -60,7 +65,7 @@ public final class RequestConfigAdapter {
         builder.shouldReturnHttpResponse(false);
         builder.clearHttpOptions();
 
-        AbstractModel model = requestConfig.getAgi() != null ? requestConfig.getAgi().getSelectedModel() : null;
+        GeminiModel model = (GeminiModel) requestConfig.getAgi().getSelectedModel();
         TokenizerType tokenizerType = model != null ? model.getTokenizerType() : TokenizerType.GEMINI;
 
         if (!requestConfig.getSystemInstructions().isEmpty()) {
@@ -80,32 +85,14 @@ public final class RequestConfigAdapter {
             builder.systemInstruction(sysInstContent);
         }
 
-        List<uno.anahata.asi.agi.provider.ResponseModality> modalities = requestConfig.getResponseModalities();
+        List<ResponseModality> modalities = requestConfig.getResponseModalities();
         if (modalities != null && !modalities.isEmpty()) {
             builder.responseModalities(modalities.stream().map(Enum::name).collect(Collectors.toList()));
         } else {
             builder.responseModalities("TEXT");
         }
 
-        // Adapt Thinking Config based on session settings and thinking level
-        ThinkingConfig.Builder thinkingBuilder = ThinkingConfig.builder();
-        boolean includeThoughts = requestConfig.getAgi().getConfig().isIncludeThoughts();
-
-
-        ThinkingLevel ourLevel = requestConfig.getThinkingLevel();
-        if (ourLevel != null && ourLevel != ThinkingLevel.THINKING_LEVEL_UNSPECIFIED) {
-            com.google.genai.types.ThinkingLevel.Known googleLevel = switch (ourLevel) {
-                case NONE, MINIMAL -> com.google.genai.types.ThinkingLevel.Known.MINIMAL;
-                case LOW -> com.google.genai.types.ThinkingLevel.Known.LOW;
-                case MEDIUM -> com.google.genai.types.ThinkingLevel.Known.MEDIUM;
-                case HIGH -> com.google.genai.types.ThinkingLevel.Known.HIGH;
-                case XHIGH -> com.google.genai.types.ThinkingLevel.Known.XHIGH;
-                default -> com.google.genai.types.ThinkingLevel.Known.THINKING_LEVEL_UNSPECIFIED;
-            };
-            thinkingBuilder.thinkingLevel(new com.google.genai.types.ThinkingLevel(googleLevel));
-        }
-
-        builder.thinkingConfig(thinkingBuilder.includeThoughts(includeThoughts).build());
+        builder.thinkingConfig(toGoogleThinkingConfig(requestConfig));
 
         Optional.ofNullable(requestConfig.getTemperature()).ifPresent(builder::temperature);
         Optional.ofNullable(requestConfig.getMaxOutputTokens()).ifPresent(builder::maxOutputTokens);
@@ -119,14 +106,12 @@ public final class RequestConfigAdapter {
             builder.candidateCount(requestConfig.getCandidateCount());
         }
 
-        MediaResolution ourResolution = requestConfig.getMediaResolution();
-        com.google.genai.types.MediaResolution.Known googleRes = switch (ourResolution) {
-            case MEDIA_RESOLUTION_UNSPECIFIED -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_UNSPECIFIED;
-            case LOW -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_LOW;
-            case MEDIUM -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_MEDIUM;
-            case HIGH, ULTRA_HIGH -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_HIGH;
-        };
-        builder.mediaResolution(googleRes);
+        builder.mediaResolution(toGoogleMediaResolution(requestConfig.getMediaResolution()));
+
+        List<Tool> tools = new ArrayList<>();
+        boolean hasLocalDeclarations = false;
+        boolean hasServerTools = false;
+        boolean isVertex = model.getProvider().isVertex();
 
         List<? extends AbstractTool> localTools = requestConfig.getLocalTools();
         if (localTools != null && !localTools.isEmpty()) {
@@ -138,57 +123,118 @@ public final class RequestConfigAdapter {
             for (AbstractTool<?, ?> tool : localTools) {
                 FunctionDeclaration fd = new GeminiFunctionDeclarationAdapter(tool, useNativeSchemas).toGoogle();
                 if (fd != null) {
-                    //String rawJson = fd.toJson();
-                    //int tokenCount = model != null ? model.countTokens(rawJson) : TokenizerUtils.countTokens(rawJson, tokenizerType);
-                    // Note: We don't have a direct way to set this back on the tool here without casting,
-                    // but we log it for now. The tool itself should ideally hold its provider-specific count.
-                    //log.debug("Tool {}: {} tokens", tool.getName(), tokenCount);
                     declarations.add(fd);
                 }
             }
 
             if (!declarations.isEmpty()) {
-                Tool tool = Tool.builder().functionDeclarations(declarations).build();
-                builder.tools(tool);
-
-                FunctionCallingConfig.Builder fccb = FunctionCallingConfig.builder();
-
-                fccb.mode(FunctionCallingConfigMode.Known.AUTO);
-
-                ToolConfig tc = ToolConfig.builder()
-                                .functionCallingConfig(fccb.build())
-                        .build();
-                builder.toolConfig(tc);
+                tools.add(Tool.builder().functionDeclarations(declarations).build());
+                hasLocalDeclarations = true;
             }
-        } else if (requestConfig.isServerToolsEnabled()) {
+        }
+
+        if (requestConfig.isServerToolsEnabled()) {
             List<ServerTool> enabledTools = requestConfig.getEnabledServerTools();
             if (enabledTools != null && !enabledTools.isEmpty()) {
-                log.info("Server tools enabled, adding {} tools", enabledTools.size());
-                Tool.Builder toolBuilder = Tool.builder();
+                log.info("Server tools enabled, adding {} tools (vertex={})", enabledTools.size(), isVertex);
                 for (ServerTool st : enabledTools) {
                     Object id = st.getId();
                     if (id == GoogleSearch.class) {
-                        toolBuilder.googleSearch(GoogleSearch.builder().build());
-                    } else if (id == GoogleSearchRetrieval.class) {
-                        toolBuilder.googleSearchRetrieval(GoogleSearchRetrieval.builder().build());
-                    } else if (id == ToolCodeExecution.class) {
-                        toolBuilder.codeExecution(ToolCodeExecution.builder().build());
+                        SearchTypes.Builder searchTypes = SearchTypes.builder()
+                                .webSearch(WebSearch.builder().build());
+                        if (!isVertex) {
+                            searchTypes.imageSearch(ImageSearch.builder().build());
+                        }
+                        tools.add(Tool.builder()
+                                .googleSearch(GoogleSearch.builder().searchTypes(searchTypes.build()).build())
+                                .build());
+                        hasServerTools = true;
+                    } else if (id == UrlContext.class) {
+                        tools.add(Tool.builder().urlContext(UrlContext.builder().build()).build());
+                        hasServerTools = true;
                     } else if (id == GoogleMaps.class) {
-                        toolBuilder.googleMaps(GoogleMaps.builder().build());
+                        tools.add(Tool.builder().googleMaps(GoogleMaps.builder().build()).build());
+                        hasServerTools = true;
+                    } else if (id == ToolCodeExecution.class) {
+                        tools.add(Tool.builder().codeExecution(ToolCodeExecution.builder().build()).build());
+                        hasServerTools = true;
+                    } else if (id == GoogleSearchRetrieval.class) {
+                        tools.add(Tool.builder().googleSearchRetrieval(GoogleSearchRetrieval.builder().build()).build());
+                        hasServerTools = true;
                     } else if (id == EnterpriseWebSearch.class) {
-                        toolBuilder.enterpriseWebSearch(EnterpriseWebSearch.builder().build());
+                        tools.add(Tool.builder().enterpriseWebSearch(EnterpriseWebSearch.builder().build()).build());
+                        hasServerTools = true;
                     } else if (id == FileSearch.class) {
-                        toolBuilder.fileSearch(FileSearch.builder().build());
+                        tools.add(Tool.builder().fileSearch(FileSearch.builder().build()).build());
+                        hasServerTools = true;
                     } else if (id == ComputerUse.class) {
-                        toolBuilder.computerUse(ComputerUse.builder().build());
+                        tools.add(Tool.builder().computerUse(ComputerUse.builder().build()).build());
+                        hasServerTools = true;
                     }
                 }
-                builder.tools(toolBuilder.build());
             }
+        }
+
+        if (!tools.isEmpty()) {
+            builder.tools(tools);
+            ToolConfig.Builder tcb = ToolConfig.builder();
+            if (hasLocalDeclarations) {
+                tcb.functionCallingConfig(FunctionCallingConfig.builder()
+                        .mode(FunctionCallingConfigMode.Known.AUTO)
+                        .build());
+            }
+            if (hasServerTools && !isVertex) {
+                tcb.includeServerSideToolInvocations(true);
+            }
+            builder.toolConfig(tcb.build());
         } else {
             log.info("Both local and server tools are disabled.");
         }
 
         return builder.build();
+    }
+
+    /**
+     * Converts Anahata's {@link ThinkingLevel} and {@code includeThoughts} session setting into a native
+     * Google GenAI {@link ThinkingConfig}. Shared by both REST ({@code generateContent}) and Live WebSocket setups.
+     *
+     * @param requestConfig The session request configuration.
+     * @return The corresponding native {@link ThinkingConfig}.
+     */
+    public static ThinkingConfig toGoogleThinkingConfig(RequestConfig requestConfig) {
+        ThinkingConfig.Builder thinkingBuilder = ThinkingConfig.builder();
+        boolean includeThoughts = requestConfig.getAgi().getConfig().isIncludeThoughts();
+        ThinkingLevel ourLevel = requestConfig.getThinkingLevel();
+        if (ourLevel != null && ourLevel != ThinkingLevel.THINKING_LEVEL_UNSPECIFIED) {
+            com.google.genai.types.ThinkingLevel.Known googleLevel = switch (ourLevel) {
+                case NONE, MINIMAL -> com.google.genai.types.ThinkingLevel.Known.MINIMAL;
+                case LOW -> com.google.genai.types.ThinkingLevel.Known.LOW;
+                case MEDIUM -> com.google.genai.types.ThinkingLevel.Known.MEDIUM;
+                case HIGH -> com.google.genai.types.ThinkingLevel.Known.HIGH;
+                case XHIGH -> com.google.genai.types.ThinkingLevel.Known.XHIGH;
+                default -> com.google.genai.types.ThinkingLevel.Known.THINKING_LEVEL_UNSPECIFIED;
+            };
+            thinkingBuilder.thinkingLevel(new com.google.genai.types.ThinkingLevel(googleLevel));
+        }
+        return thinkingBuilder.includeThoughts(includeThoughts).build();
+    }
+
+    /**
+     * Converts Anahata's {@link MediaResolution} enum into the native Google GenAI enum
+     * (clamping {@code ULTRA_HIGH} to {@code MEDIA_RESOLUTION_HIGH} at the global config level).
+     *
+     * @param resolution The Anahata media resolution.
+     * @return The corresponding native GenAI {@code MediaResolution.Known} value.
+     */
+    public static com.google.genai.types.MediaResolution.Known toGoogleMediaResolution(MediaResolution resolution) {
+        if (resolution == null) {
+            return com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_UNSPECIFIED;
+        }
+        return switch (resolution) {
+            case MEDIA_RESOLUTION_UNSPECIFIED -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_UNSPECIFIED;
+            case LOW -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_LOW;
+            case MEDIUM -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_MEDIUM;
+            case HIGH, ULTRA_HIGH -> com.google.genai.types.MediaResolution.Known.MEDIA_RESOLUTION_HIGH;
+        };
     }
 }

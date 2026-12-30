@@ -13,14 +13,10 @@ import java.net.URI;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.openapi.wm.WindowManager;
-import com.intellij.ui.JBColor;
 import com.intellij.ui.content.Content;
 import com.intellij.ui.content.ContentFactory;
 import java.awt.Component;
-import java.beans.PropertyChangeListener;
 import java.io.IOException;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
@@ -28,13 +24,13 @@ import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.agi.AgiConfig;
 import uno.anahata.asi.intellij.tools.java.coderefiner.CodeRefinementBatch;
 import uno.anahata.asi.intellij.ui.media.JcefMediaViewerImpl;
+import uno.anahata.asi.swing.agi.render.MediaRenderer;
 import uno.anahata.asi.swing.agi.render.MediaViewerComponent;
 import uno.anahata.asi.intellij.ui.IntellijJavaCodeParameterRenderer;
 import uno.anahata.asi.intellij.ui.IntellijTextResourceWriteRenderer;
 import uno.anahata.asi.intellij.ui.resources.IntellijResourceUI;
 import uno.anahata.asi.ide.AbstractIdeAsiContainer;
 import uno.anahata.asi.swing.agi.AgiPanel;
-import uno.anahata.asi.swing.agi.SwingAgiConfig;
 import uno.anahata.asi.swing.agi.message.part.tool.param.ParameterRendererFactory;
 import uno.anahata.asi.swing.agi.resources.ResourceUiRegistry;
 import uno.anahata.asi.toolkit.resources.text.FullTextResourceUpdate;
@@ -145,14 +141,14 @@ public class IntellijAsiContainer extends AbstractIdeAsiContainer implements Dis
     /**
      * {@inheritDoc}
      * <p>
-     * Provides native HTML5 video playback using IntelliJ's embedded Chromium (JCEF)
-     * when available, returning {@code null} otherwise so {@link uno.anahata.asi.swing.agi.render.MediaRenderer}
+     * Provides native HTML5 video playback and embedded HTML rendering using IntelliJ's embedded
+     * Chromium (JCEF) when available, returning {@code null} otherwise so {@link MediaRenderer}
      * can apply standard fallbacks.
      * </p>
      */
     @Override
     public MediaViewerComponent createHostMediaViewer(byte[] data, String mimeType, String displayName, URI sourceUri, AgiPanel agiPanel) {
-        if (mimeType.startsWith("video/") && JBCefApp.isSupported()) {
+        if ((mimeType.startsWith("video/") || MediaRenderer.isHtmlMime(mimeType)) && JBCefApp.isSupported()) {
             JcefMediaViewerImpl viewer = new JcefMediaViewerImpl(agiPanel);
             viewer.load(data, mimeType, displayName, sourceUri);
             return viewer;

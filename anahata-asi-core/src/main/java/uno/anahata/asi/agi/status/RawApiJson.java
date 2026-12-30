@@ -4,6 +4,9 @@
 package uno.anahata.asi.agi.status;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Ephemeral wire-level debug snapshot of an AI API exchange.
@@ -16,27 +19,90 @@ import java.io.Serializable;
  *
  * @param requestConfigJson The raw JSON of the request configuration (system instructions, tools, etc.).
  * @param historyJson The raw JSON of the conversation history sent in the HTTP payload.
- * @param responseJson The raw JSON response returned by the AI provider.
+ * @param responseChunks The raw JSON response chunks returned by the AI provider (one entry for non-streaming calls).
  *
  * @author anahata
  */
 public record RawApiJson(
         String requestConfigJson,
         String historyJson,
-        String responseJson
+        List<String> responseChunks
 ) implements Serializable {
 
     /**
      * An empty fallback instance when no API exchange has occurred.
      */
-    public static final RawApiJson EMPTY = new RawApiJson("", "", "");
+    public static final RawApiJson EMPTY = new RawApiJson("", "", List.of());
 
     /**
-     * Returns a new {@code RawApiJson} with the specified chunk appended to the response JSON array.
+     * Normalizes {@code responseChunks} to a non-null unmodifiable list.
+     *
+     * @param requestConfigJson The raw JSON of the request configuration.
+     * @param historyJson The raw JSON of the conversation history.
+     * @param responseChunks The list of response chunks (null becomes empty).
+     */
+    public RawApiJson {
+        responseChunks = responseChunks == null ? List.of() : Collections.unmodifiableList(responseChunks);
+    }
+
+    /**
+     * Convenience constructor accepting a single raw response JSON string.
      * <p>
-     * If {@code responseJson} is null or blank, wraps the chunk in a JSON array.
-     * For subsequent chunks, the chunk is appended before the closing array bracket,
-     * maintaining a valid JSON array format for syntax highlighting and inspection in the UI.
+     * Preserves source compatibility for non-streaming providers and streaming
+     * initialization with an empty string.
+     * </p>
+     *
+     * @param requestConfigJson The raw JSON of the request configuration.
+     * @param historyJson The raw JSON of the conversation history.
+     * @param responseJson The single raw JSON response string, or blank/null if not yet received.
+     */
+    public RawApiJson(String requestConfigJson, String historyJson, String responseJson) {
+        this(
+                requestConfigJson,
+                historyJson,
+                (responseJson == null || responseJson.isBlank()) ? List.of() : List.of(responseJson.trim())
+        );
+    }
+
+    /**
+     * Returns whether at least one response payload or streaming chunk has been recorded.
+     * <p>
+     * Runs in {@code O(1)} without assembling the combined JSON string, making it safe
+     * for frequent UI timer polls (such as {@code StatusPanel}).
+     * </p>
+     *
+     * @return {@code true} if any response content is present, {@code false} otherwise.
+     */
+    public boolean hasResponse() {
+        return !responseChunks.isEmpty();
+    }
+
+    /**
+     * Lazily assembles and returns the full response JSON text.
+     * <p>
+     * Returns an empty string if no chunks exist, the single raw payload directly when
+     * only one entry is present, or a formatted JSON array when multiple streaming chunks
+     * have been accumulated.
+     * </p>
+     *
+     * @return The assembled raw JSON response string.
+     */
+    public String responseJson() {
+        if (responseChunks.isEmpty()) {
+            return "";
+        }
+        if (responseChunks.size() == 1) {
+            return responseChunks.get(0);
+        }
+        return "[\n" + String.join(",\n", responseChunks) + "\n]";
+    }
+
+    /**
+     * Returns a new {@code RawApiJson} with the specified chunk appended to the chunk list.
+     * <p>
+     * Avoids quadratic string copying during streaming by storing references to individual
+     * chunks in a list and deferring JSON array concatenation until {@link #responseJson()}
+     * is requested.
      * </p>
      *
      * @param chunk The raw JSON chunk to append.
@@ -46,23 +112,9 @@ public record RawApiJson(
         if (chunk == null || chunk.isBlank()) {
             return this;
         }
-        String trimmedChunk = chunk.trim();
-        String newResponse;
-        if (this.responseJson == null || this.responseJson.isBlank()) {
-            newResponse = "[\n" + trimmedChunk + "\n]";
-        } else {
-            String trimmed = this.responseJson.trim();
-            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-                String inner = trimmed.substring(1, trimmed.length() - 1).trim();
-                if (inner.isEmpty()) {
-                    newResponse = "[\n" + trimmedChunk + "\n]";
-                } else {
-                    newResponse = "[\n" + inner + ",\n" + trimmedChunk + "\n]";
-                }
-            } else {
-                newResponse = "[\n" + trimmed + ",\n" + trimmedChunk + "\n]";
-            }
-        }
-        return new RawApiJson(this.requestConfigJson, this.historyJson, newResponse);
+        List<String> updated = new ArrayList<>(this.responseChunks.size() + 1);
+        updated.addAll(this.responseChunks);
+        updated.add(chunk.trim());
+        return new RawApiJson(this.requestConfigJson, this.historyJson, updated);
     }
 }

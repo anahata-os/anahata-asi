@@ -12,6 +12,8 @@ import com.google.genai.types.MediaProcessing;
 import com.google.genai.types.Part;
 import com.google.genai.types.PartMediaResolution;
 import com.google.genai.types.PartMediaResolutionLevel;
+import com.google.genai.types.ToolCall;
+import com.google.genai.types.ToolResponse;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +25,8 @@ import uno.anahata.asi.agi.message.BlobPart;
 import uno.anahata.asi.agi.message.ModelBlobPart;
 import uno.anahata.asi.agi.message.code.HostedCodeExecutionCallPart;
 import uno.anahata.asi.agi.message.code.HostedCodeExecutionResultPart;
+import uno.anahata.asi.agi.message.tool.HostedToolCallPart;
+import uno.anahata.asi.agi.message.tool.HostedToolResultPart;
 import uno.anahata.asi.agi.message.ModelTextPart;
 import uno.anahata.asi.agi.message.TextPart;
 import uno.anahata.asi.agi.message.ThoughtSignature;
@@ -106,6 +110,28 @@ public class GeminiPartAdapter {
                 .outcome(o)
                 .output(mcop.getText());
             return partBuilder.codeExecutionResult(cerb.build()).build();
+        }
+        if (anahataPart instanceof HostedToolCallPart htc) {
+            ToolCall.Builder tcb = ToolCall.builder().toolType(htc.getToolType());
+            if (htc.getProviderId() != null) {
+                tcb.id(htc.getProviderId());
+            }
+            if (htc.getArgs() != null && !htc.getArgs().isEmpty()) {
+                Map<String, Object> safeArgs = (Map<String, Object>) JacksonUtils.toJsonPrimitives(htc.getArgs());
+                tcb.args(safeArgs);
+            }
+            return partBuilder.toolCall(tcb.build()).build();
+        }
+        if (anahataPart instanceof HostedToolResultPart htr) {
+            ToolResponse.Builder trb = ToolResponse.builder().toolType(htr.getToolType());
+            if (htr.getProviderId() != null) {
+                trb.id(htr.getProviderId());
+            }
+            if (htr.getResponse() != null && !htr.getResponse().isEmpty()) {
+                Map<String, Object> safeResponse = (Map<String, Object>) JacksonUtils.toJsonPrimitives(htr.getResponse());
+                trb.response(safeResponse);
+            }
+            return partBuilder.toolResponse(trb.build()).build();
         }
         if (anahataPart instanceof ModelBlobPart) {
             ModelBlobPart modelBlob = (ModelBlobPart) anahataPart;

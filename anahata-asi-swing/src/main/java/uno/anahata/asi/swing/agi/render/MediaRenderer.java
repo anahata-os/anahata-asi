@@ -14,10 +14,13 @@ import java.awt.Image;
 import java.awt.event.ItemEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
@@ -173,6 +176,64 @@ public class MediaRenderer {
     }
 
     /**
+     * Returns {@code true} if the given MIME type represents HTML content suitable for embedded web viewing.
+     *
+     * @param mimeType The raw or normalized MIME type string.
+     * @return {@code true} for {@code text/html} or {@code application/xhtml+xml}.
+     */
+    public static boolean isHtmlMime(String mimeType) {
+        if (mimeType == null) {
+            return false;
+        }
+        String clean = mimeType.toLowerCase().split(";")[0].trim();
+        return "text/html".equals(clean) || "application/xhtml+xml".equals(clean);
+    }
+
+    /**
+     * Creates the optimal {@link MediaViewerComponent} for rendering HTML content
+     * (host browser such as JCEF, JavaFX {@code WebView} via bridge classloader, or fallback card).
+     *
+     * @param html The UTF-8 HTML document markup.
+     * @param displayName An optional human-readable display name.
+     * @param sourceUri An optional source URI on disk or network.
+     * @param container The active ASI container.
+     * @param agiPanel The parent {@link AgiPanel} providing session context.
+     * @return A configured {@link MediaViewerComponent}.
+     */
+    public static MediaViewerComponent createHtmlViewer(String html, String displayName, URI sourceUri, AbstractSwingAsiContainer container, @NonNull AgiPanel agiPanel) {
+        byte[] bytes = html != null ? html.getBytes(StandardCharsets.UTF_8) : new byte[0];
+        return createViewer(bytes, "text/html", displayName, sourceUri, container, agiPanel);
+    }
+
+    /**
+     * Displays HTML content inside a non-modal popup dialog backed by the optimal embedded web viewer.
+     *
+     * @param html The UTF-8 HTML document markup.
+     * @param title The dialog title and display name.
+     * @param sourceUri Optional source URI for navigation or external open.
+     * @param parent The parent component anchoring the dialog.
+     */
+    public static void showHtmlPopup(String html, String title, URI sourceUri, Component parent) {
+        AgiPanel agiPanel = (AgiPanel) SwingUtilities.getAncestorOfClass(AgiPanel.class, parent);
+        AbstractSwingAsiContainer container = (AbstractSwingAsiContainer) agiPanel.getAgi().getConfig().getAsiContainer();
+        MediaViewerComponent viewer = createHtmlViewer(html, title, sourceUri, container, agiPanel);
+
+        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(parent), title != null ? title : "HTML Preview", Dialog.ModalityType.MODELESS);
+        dialog.setLayout(new BorderLayout());
+        dialog.add(viewer.getComponent(), BorderLayout.CENTER);
+        dialog.setSize(new Dimension(820, 580));
+        dialog.setLocationRelativeTo(parent);
+        dialog.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                viewer.dispose();
+            }
+        });
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        dialog.setVisible(true);
+    }
+
+    /**
      * Creates the optimal {@link MediaViewerComponent} based on MIME type and container runtime capabilities.
      *
      * @param data The raw binary data.
@@ -199,7 +260,7 @@ public class MediaRenderer {
             return createPdfViewer(data, cleanMime, displayName, sourceUri, agiPanel);
         }
 
-        // 2. Host-provided media viewer (e.g. JCEF in IntelliJ)
+        // 3. Host-provided viewer (e.g. JCEF Chromium in IntelliJ for video and HTML)
         if (container != null) {
             MediaViewerComponent hostViewer = container.createHostMediaViewer(data, cleanMime, displayName, sourceUri, agiPanel);
             if (hostViewer != null) {
@@ -207,37 +268,87 @@ public class MediaRenderer {
             }
         }
 
-        // 3. Hardware-accelerated Video & Audio with JavaFX
+        // 4. JavaFX bridge viewers (Video/Audio via MediaView, HTML via WebView)
         boolean fxAvailable = container != null && container.isJavaFxAvailable();
-        if (fxAvailable && (cleanMime.startsWith("video/") || cleanMime.startsWith("audio/"))) {
+        if (fxAvailable) {
             ClassLoader fxLoader = container.getJavaFxClassLoader();
             if (fxLoader != null) {
-                ClassLoader prevCl = Thread.currentThread().getContextClassLoader();
-                try {
-                    JavaFxBridgeClassLoader bridge = new JavaFxBridgeClassLoader(MediaRenderer.class.getClassLoader(), fxLoader);
-                    Thread.currentThread().setContextClassLoader(bridge);
-                    Class<?> viewerCls = bridge.loadClass("uno.anahata.asi.swing.agi.render.JavaFxMediaViewerImpl");
-                    MediaViewerComponent viewer = (MediaViewerComponent) viewerCls.getDeclaredConstructor(AgiPanel.class).newInstance(agiPanel);
-                    viewer.load(data, cleanMime, displayName, sourceUri);
-                    return viewer;
-                } catch (Throwable t) {
-                    //this is an error, if there is a javafx class loader and we get here, we have an error
-                    log.error("Failed to instantiate JavaFxMediaViewer via bridge, falling back to Swing audio or card: {}", t);
-                } finally {
-                    Thread.currentThread().setContextClassLoader(prevCl);
+                if (cleanMime.startsWith("video/") || cleanMime.startsWith("audio/")) {
+                    MediaViewerComponent fxMedia = loadJavaFxViewer(
+                            "uno.anahata.asi.swing.agi.render.JavaFxMediaViewerImpl",
+                            fxLoader, data, cleanMime, displayName, sourceUri, agiPanel);
+                    if (fxMedia != null) {
+                        return fxMedia;
+                    }
+                } else if (isHtmlMime(cleanMime) && isClassAvailable(fxLoader, "javafx.scene.web.WebView")) {
+                    MediaViewerComponent fxWeb = loadJavaFxViewer(
+                            "uno.anahata.asi.swing.agi.render.JavaFxWebViewerImpl",
+                            fxLoader, data, cleanMime, displayName, sourceUri, agiPanel);
+                    if (fxWeb != null) {
+                        return fxWeb;
+                    }
                 }
             }
         }
 
-        // 3. Pure Swing Audio fallback (JavaSound)
+        // 5. Pure Swing Audio fallback (JavaSound)
         if (cleanMime.startsWith("audio/")) {
             SwingAudioViewer audioViewer = new SwingAudioViewer(agiPanel);
             audioViewer.load(data, cleanMime, displayName, sourceUri);
             return audioViewer;
         }
 
-        // 4. Generic Binary File card with MediaToolbar
+        // 6. Generic Binary/HTML card with MediaToolbar (Save As / Open External)
         return new GenericMediaCard(data, cleanMime, displayName, sourceUri, agiPanel);
+    }
+
+    /**
+     * Checks whether the specified class can be resolved through the given {@link ClassLoader}.
+     *
+     * @param loader The target classloader.
+     * @param className The fully qualified binary class name.
+     * @return {@code true} if the class exists on the loader.
+     */
+    private static boolean isClassAvailable(ClassLoader loader, String className) {
+        try {
+            loader.loadClass(className);
+            return true;
+        } catch (ClassNotFoundException e) {
+            log.debug("Optional JavaFX class not available on bridge loader: {}", className);
+            return false;
+        }
+    }
+
+    /**
+     * Instantiates and loads a JavaFX-backed {@link MediaViewerComponent} inside a
+     * {@link JavaFxBridgeClassLoader} isolating external JavaFX linkage.
+     *
+     * @param className The viewer implementation class name.
+     * @param fxLoader The container's JavaFX runtime classloader.
+     * @param data The raw binary content.
+     * @param mimeType The normalized MIME type.
+     * @param displayName An optional human-readable display name.
+     * @param sourceUri An optional source URI.
+     * @param agiPanel The parent {@link AgiPanel}.
+     * @return The loaded viewer, or {@code null} if instantiation fails.
+     */
+    private static MediaViewerComponent loadJavaFxViewer(
+            String className, ClassLoader fxLoader, byte[] data, String mimeType,
+            String displayName, URI sourceUri, AgiPanel agiPanel) {
+        ClassLoader prevCl = Thread.currentThread().getContextClassLoader();
+        try {
+            JavaFxBridgeClassLoader bridge = new JavaFxBridgeClassLoader(MediaRenderer.class.getClassLoader(), fxLoader);
+            Thread.currentThread().setContextClassLoader(bridge);
+            Class<?> viewerCls = bridge.loadClass(className);
+            MediaViewerComponent viewer = (MediaViewerComponent) viewerCls.getDeclaredConstructor(AgiPanel.class).newInstance(agiPanel);
+            viewer.load(data, mimeType, displayName, sourceUri);
+            return viewer;
+        } catch (Throwable t) {
+            log.error("Failed to instantiate {} via JavaFxBridgeClassLoader, falling back: {}", className, t.getMessage(), t);
+            return null;
+        } finally {
+            Thread.currentThread().setContextClassLoader(prevCl);
+        }
     }
 
     /**

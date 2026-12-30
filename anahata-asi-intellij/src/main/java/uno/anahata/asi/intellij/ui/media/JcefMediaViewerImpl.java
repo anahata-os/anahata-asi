@@ -28,6 +28,7 @@ import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.internal.TikaUtils;
 import uno.anahata.asi.swing.agi.AgiPanel;
+import uno.anahata.asi.swing.agi.render.MediaRenderer;
 import uno.anahata.asi.swing.agi.render.MediaToolbar;
 import uno.anahata.asi.swing.agi.render.MediaViewerComponent;
 
@@ -78,6 +79,11 @@ public class JcefMediaViewerImpl extends JPanel implements MediaViewerComponent 
      * Cached MIME type string.
      */
     private String mimeType;
+
+    /**
+     * Tracks whether the currently loaded content is raw HTML rather than wrapped video media.
+     */
+    private boolean htmlContent;
 
     /**
      * Constructs a new JcefMediaViewerImpl.
@@ -135,6 +141,22 @@ public class JcefMediaViewerImpl extends JPanel implements MediaViewerComponent 
         toolbar.updateMetadata(null);
 
         this.mimeType = mimeType;
+        this.htmlContent = MediaRenderer.isHtmlMime(mimeType);
+
+        if (htmlContent) {
+            this.currentPlayUri = sourceUri;
+            if (browser != null) {
+                if (data != null && data.length > 0) {
+                    loadHtmlString(new String(data, StandardCharsets.UTF_8));
+                } else if (sourceUri != null) {
+                    browser.loadURL(sourceUri.toString());
+                } else {
+                    log.warn("JcefMediaViewer: No HTML bytes or source URI supplied.");
+                }
+            }
+            return;
+        }
+
         this.currentPlayUri = resolveMediaUri(data, mimeType, displayName, sourceUri);
         if (currentPlayUri == null) {
             log.warn("JcefMediaViewer: Unable to resolve a playable media URI.");
@@ -142,19 +164,28 @@ public class JcefMediaViewerImpl extends JPanel implements MediaViewerComponent 
         }
 
         if (browser != null) {
-            String html = generateHtml5VideoPlayer(currentPlayUri.toString(), mimeType);
-            try {
-                if (tempHtmlFile != null && tempHtmlFile.exists()) {
-                    tempHtmlFile.delete();
-                }
-                this.tempHtmlFile = File.createTempFile("jcef_player_", ".html");
-                this.tempHtmlFile.deleteOnExit();
-                Files.writeString(tempHtmlFile.toPath(), html, StandardCharsets.UTF_8);
-                browser.loadURL(tempHtmlFile.toURI().toString());
-            } catch (IOException ex) {
-                log.error("JcefMediaViewer: Failed to write temp player HTML, falling back to loadHTML", ex);
-                browser.loadHTML(html);
+            loadHtmlString(generateHtml5VideoPlayer(currentPlayUri.toString(), mimeType));
+        }
+    }
+
+    /**
+     * Writes HTML markup to a temporary file for clean origin resolution and loads it in JCEF,
+     * falling back to {@link JBCefBrowserBase#loadHTML(String)} if writing fails.
+     *
+     * @param html The HTML document markup to display.
+     */
+    private void loadHtmlString(String html) {
+        try {
+            if (tempHtmlFile != null && tempHtmlFile.exists()) {
+                tempHtmlFile.delete();
             }
+            this.tempHtmlFile = File.createTempFile("jcef_content_", ".html");
+            this.tempHtmlFile.deleteOnExit();
+            Files.writeString(tempHtmlFile.toPath(), html, StandardCharsets.UTF_8);
+            browser.loadURL(tempHtmlFile.toURI().toString());
+        } catch (IOException ex) {
+            log.error("JcefMediaViewer: Failed to write temp HTML file, falling back to loadHTML", ex);
+            browser.loadHTML(html);
         }
     }
 
@@ -286,7 +317,7 @@ public class JcefMediaViewerImpl extends JPanel implements MediaViewerComponent 
      */
     @Override
     public void stop() {
-        if (browser != null && browser.getCefBrowser() != null) {
+        if (!htmlContent && browser != null && browser.getCefBrowser() != null) {
             try {
                 browser.getCefBrowser().executeJavaScript(
                         "var v = document.getElementById('player'); if (v) { v.pause(); }",

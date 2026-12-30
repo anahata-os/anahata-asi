@@ -68,7 +68,7 @@ public class JavaFxBridgeClassLoader extends URLClassLoader {
             }
         }
 
-        if ("uno.anahata.asi.swing.agi.render.JavaFxMediaViewerImpl".equals(name)) {
+        if (isBridgedViewerClass(name)) {
             Class<?> loaded = findLoadedClass(name);
             if (loaded != null) {
                 return loaded;
@@ -89,5 +89,19 @@ public class JavaFxBridgeClassLoader extends URLClassLoader {
         }
 
         return super.loadClass(name, resolve);
+    }
+
+    /**
+     * Checks whether the requested class name belongs to a JavaFX viewer implementation
+     * (or one of its nested classes) that must be defined inside this bridge classloader.
+     *
+     * @param name The binary class name being loaded.
+     * @return {@code true} if the class must be defined by this bridge loader.
+     */
+    private static boolean isBridgedViewerClass(String name) {
+        return "uno.anahata.asi.swing.agi.render.JavaFxMediaViewerImpl".equals(name)
+                || name.startsWith("uno.anahata.asi.swing.agi.render.JavaFxMediaViewerImpl$")
+                || "uno.anahata.asi.swing.agi.render.JavaFxWebViewerImpl".equals(name)
+                || name.startsWith("uno.anahata.asi.swing.agi.render.JavaFxWebViewerImpl$");
     }
 }

@@ -7,13 +7,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
+import lombok.AllArgsConstructor;
 import uno.anahata.asi.agi.message.AbstractMessage;
 import uno.anahata.asi.agi.message.AbstractModelMessage;
 import uno.anahata.asi.agi.message.AbstractPart;
-import uno.anahata.asi.agi.message.RagMessage;
+import uno.anahata.asi.agi.message.BlobPart;
+import uno.anahata.asi.agi.message.ModelTextPart;
 import uno.anahata.asi.agi.message.Role;
 import uno.anahata.asi.agi.message.ThoughtSignature;
+import uno.anahata.asi.agi.tool.ToolExecutionStatus;
 import uno.anahata.asi.agi.tool.spi.AbstractToolCall;
 import uno.anahata.asi.agi.tool.spi.AbstractToolResponse;
 
@@ -29,7 +31,7 @@ import uno.anahata.asi.agi.tool.spi.AbstractToolResponse;
  *
  * @author anahata
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 public class GeminiContentAdapter {
 
     /**
@@ -47,6 +49,38 @@ public class GeminiContentAdapter {
      * Used to ensure thought signatures are only replayed to the originating provider.
      */
     private final String targetProviderUuid;
+
+    /**
+     * Whether to include local tool call parts and their synthesized tool response turns.
+     */
+    private final boolean includeToolCalls;
+
+    /**
+     * Whether to include model reasoning thought parts.
+     */
+    private final boolean includeThoughts;
+
+    /**
+     * Whether to include binary media blob parts.
+     */
+    private final boolean includeMedia;
+
+    /**
+     * When {@code true}, omits tool calls whose responses are still {@code PENDING} or {@code EXECUTING}
+     * (used when replaying prior turns into a fresh Live session).
+     */
+    private final boolean completedToolCallsOnly;
+
+    /**
+     * Constructs a full-fidelity adapter including tool calls, thoughts, and media parts.
+     *
+     * @param anahataMessage The Anahata message to convert.
+     * @param includePruned Whether to include effectively pruned parts.
+     * @param targetProviderUuid Target provider UUID for thought-signature compatibility checks.
+     */
+    public GeminiContentAdapter(AbstractMessage anahataMessage, boolean includePruned, String targetProviderUuid) {
+        this(anahataMessage, includePruned, targetProviderUuid, true, true, true, false);
+    }
 
     /**
      * Performs the conversion from the Anahata message to a list of Google
@@ -142,13 +176,16 @@ public class GeminiContentAdapter {
         }
 
         // --- 2. Synthesize the TOOL role content (Responses) ---
-        // CRITICAL: We only include tool responses if the corresponding tool call 
-        // is visible (not effectively pruned) or if includePruned is explicitly set.
-        List<AbstractToolResponse<?>> executedResponses = modelMsg.getToolCalls().stream()
-                .filter(tc -> includePruned || !tc.isEffectivelyPruned())
-                .map(AbstractToolCall::getResponse)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList());
+        // CRITICAL: We only include tool responses if tool calls are enabled and the corresponding
+        // tool call is visible (not effectively pruned) or if includePruned is explicitly set.
+        List<AbstractToolResponse<?>> executedResponses = includeToolCalls
+                ? modelMsg.getToolCalls().stream()
+                        .filter(tc -> includePruned || !tc.isEffectivelyPruned())
+                        .filter(this::isToolCallEligible)
+                        .map(AbstractToolCall::getResponse)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toList())
+                : List.of();
 
         if (!executedResponses.isEmpty()) {
             //tool role not supported any more since 3.6-flash
@@ -180,6 +217,16 @@ public class GeminiContentAdapter {
      * @param part        The Anahata part to process.
      */
     private void addPartWithMetadata(List<Part> googleParts, AbstractPart part) {
+        if (part instanceof AbstractToolCall<?, ?> tc && (!includeToolCalls || !isToolCallEligible(tc))) {
+            return;
+        }
+        if (!includeThoughts && part instanceof ModelTextPart mtp && mtp.isThought()) {
+            return;
+        }
+        if (!includeMedia && part instanceof BlobPart) {
+            return;
+        }
+
         boolean isEffectivelyPruned = part.isEffectivelyPruned();
         boolean shouldIncludeContent = !isEffectivelyPruned || includePruned;
 
@@ -228,6 +275,20 @@ public class GeminiContentAdapter {
         return Part.builder()
                 .text(text);
         //.thought(true);
+    }
+
+    /**
+     * Checks whether a tool call should be emitted based on the {@link #completedToolCallsOnly} policy.
+     *
+     * @param toolCall The tool call to evaluate.
+     * @return {@code true} if the tool call is eligible for conversion.
+     */
+    private boolean isToolCallEligible(AbstractToolCall<?, ?> toolCall) {
+        if (!completedToolCallsOnly) {
+            return true;
+        }
+        ToolExecutionStatus status = toolCall.getResponse().getStatus();
+        return status != null && status != ToolExecutionStatus.PENDING && status != ToolExecutionStatus.EXECUTING;
     }
 
     /**

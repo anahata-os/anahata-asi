@@ -316,28 +316,14 @@ public class OpenAiModelMessage extends AbstractModelMessage<OpenAiResponse> {
      * @param rawJson The raw JSON from the provider.
      */
     private void updateGroundingMetadata(List<String> queries, List<String> texts, List<GroundingSource> sources, String html, String rawJson) {
-        GroundingMetadata existing = getGroundingMetadata();
-        
-        List<String> mergedQueries = new ArrayList<>(queries);
-        List<String> mergedTexts = new ArrayList<>(texts);
-        List<GroundingSource> mergedSources = new ArrayList<>(sources);
-        String mergedHtml = html;
-        String mergedRawJson = rawJson;
-
-        if (existing != null) {
-            // High Fidelity Merge: Preserve all existing metadata components
-            if (existing.getWebSearchQueries() != null) mergedQueries.addAll(existing.getWebSearchQueries());
-            if (existing.getSupportingTexts() != null) mergedTexts.addAll(existing.getSupportingTexts());
-            if (existing.getSources() != null) mergedSources.addAll(existing.getSources());
-            if (mergedHtml == null) mergedHtml = existing.getSearchEntryPointHtml();
-            if (mergedRawJson == null) mergedRawJson = existing.getRawJson();
-        }
-
-        // Distinct check to avoid duplicates in aggregate processing
-        mergedQueries = mergedQueries.stream().distinct().collect(Collectors.toList());
-        mergedTexts = mergedTexts.stream().distinct().collect(Collectors.toList());
-
-        setGroundingMetadata(new GroundingMetadata(mergedQueries, mergedTexts, mergedSources, mergedHtml, mergedRawJson));
+        GroundingMetadata incoming = GroundingMetadata.builder()
+                .webSearchQueries(queries)
+                .supportingTexts(texts)
+                .sources(sources)
+                .searchEntryPointHtml(html)
+                .rawJson(rawJson)
+                .build();
+        setGroundingMetadata(GroundingMetadata.merge(getGroundingMetadata(), incoming));
     }
 
 

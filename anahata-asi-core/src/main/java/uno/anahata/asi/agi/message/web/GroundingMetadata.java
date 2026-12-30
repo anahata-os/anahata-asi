@@ -3,41 +3,154 @@
  */
 package uno.anahata.asi.agi.message.web;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import lombok.AllArgsConstructor;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.Builder;
 import lombok.Value;
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 
 /**
- * Metadata about the grounding sources used by the model.
+ * Metadata about the grounding sources, search queries, Maps places, and URL
+ * context entries used by the model during generation.
  *
  * @author anahata
  */
 @Value
-@AllArgsConstructor
+@Builder
 public class GroundingMetadata {
 
     /**
-     * A list of search queries that the model suggests for further exploration.
+     * Web search queries executed or suggested by the model.
      */
     List<String> webSearchQueries;
 
     /**
-     * A list of text segments from the sources that directly support the model's response.
+     * Image search queries executed or suggested by the model.
+     */
+    List<String> imageSearchQueries;
+
+    /**
+     * Text segments from grounding sources that directly support the response.
      */
     List<String> supportingTexts;
 
     /**
-     * A list of web sources (citations) used for grounding.
+     * Web sources (citations) used for grounding.
      */
     List<GroundingSource> sources;
-    
+
     /**
-     * The rendered HTML for the Google Search entry point (the "Google Search" button/chip).
+     * Image sources returned by image search grounding.
+     */
+    List<GroundingImageSource> imageSources;
+
+    /**
+     * Place and routing entries returned by Google Maps grounding.
+     */
+    List<GroundingMapsSource> mapsSources;
+
+    /**
+     * URL retrieval outcomes returned by server-side URL context tools.
+     */
+    List<UrlContextEntry> urlContextEntries;
+
+    /**
+     * Rendered HTML for the Google Search entry point (the "Google Search" chip).
      */
     String searchEntryPointHtml;
 
     /**
-     * The raw JSON representation of the native grounding metadata object.
+     * Optional opaque context token used to render an interactive Google Maps widget.
+     */
+    String googleMapsWidgetContextToken;
+
+    /**
+     * The raw JSON representation of the native grounding/context metadata object.
      */
     String rawJson;
+
+    /**
+     * Merges an incoming {@link GroundingMetadata} snapshot with an existing one,
+     * preserving insertion order and deduplicating queries, supporting texts,
+     * sources, Maps entries, and URL context entries across streaming chunks.
+     *
+     * @param existing The previously recorded metadata, or {@code null}.
+     * @param incoming The newly arrived metadata snapshot, or {@code null}.
+     * @return The merged and deduplicated metadata instance, or {@code existing} when {@code incoming} is {@code null}.
+     */
+    public static GroundingMetadata merge(GroundingMetadata existing, GroundingMetadata incoming) {
+        if (incoming == null) {
+            return existing;
+        }
+        return GroundingMetadata.builder()
+                .webSearchQueries(mergeStrings(
+                        existing != null ? existing.webSearchQueries : null, incoming.webSearchQueries))
+                .imageSearchQueries(mergeStrings(
+                        existing != null ? existing.imageSearchQueries : null, incoming.imageSearchQueries))
+                .supportingTexts(mergeStrings(
+                        existing != null ? existing.supportingTexts : null, incoming.supportingTexts))
+                .sources(mergeByKey(
+                        existing != null ? existing.sources : null, incoming.sources,
+                        s -> StringUtils.firstNonBlank(s.getUri(), s.getTitle())))
+                .imageSources(mergeByKey(
+                        existing != null ? existing.imageSources : null, incoming.imageSources,
+                        s -> StringUtils.firstNonBlank(s.getImageUri(), s.getSourceUri())))
+                .mapsSources(mergeByKey(
+                        existing != null ? existing.mapsSources : null, incoming.mapsSources,
+                        s -> StringUtils.firstNonBlank(s.getPlaceId(), s.getUri(), s.getTitle())))
+                .urlContextEntries(mergeByKey(
+                        existing != null ? existing.urlContextEntries : null, incoming.urlContextEntries,
+                        UrlContextEntry::getRetrievedUrl))
+                .searchEntryPointHtml(ObjectUtils.firstNonNull(
+                        incoming.searchEntryPointHtml, existing != null ? existing.searchEntryPointHtml : null))
+                .googleMapsWidgetContextToken(ObjectUtils.firstNonNull(
+                        incoming.googleMapsWidgetContextToken, existing != null ? existing.googleMapsWidgetContextToken : null))
+                .rawJson(ObjectUtils.firstNonNull(
+                        incoming.rawJson, existing != null ? existing.rawJson : null))
+                .build();
+    }
+
+    /**
+     * Merges and deduplicates non-blank strings across two nullable lists in encounter order.
+     *
+     * @param first  The first list (may be {@code null}).
+     * @param second The second list (may be {@code null}).
+     * @return An order-preserving list of unique non-blank strings.
+     */
+    private static List<String> mergeStrings(List<String> first, List<String> second) {
+        return Stream.of(first, second)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList();
+    }
+
+    /**
+     * Merges and deduplicates typed entries across two nullable lists by a derived key, preserving first-seen order.
+     *
+     * @param <T>          The element type.
+     * @param first        The first list (may be {@code null}).
+     * @param second       The second list (may be {@code null}).
+     * @param keyExtractor Function producing the deduplication key for each entry.
+     * @return An order-preserving list of unique entries.
+     */
+    private static <T> List<T> mergeByKey(List<T> first, List<T> second, Function<T, String> keyExtractor) {
+        return new ArrayList<>(Stream.of(first, second)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(
+                        item -> ObjectUtils.firstNonNull(keyExtractor.apply(item), item.toString()),
+                        Function.identity(),
+                        (firstSeen, duplicate) -> firstSeen,
+                        LinkedHashMap::new))
+                .values());
+    }
 }

@@ -56,6 +56,24 @@ public class ResponseUsageMetadata {
     Map<String, Integer> promptTokensDetails = new HashMap<>();
 
     /**
+     * A map detailing the cached content token breakdown by modality.
+     */
+    @Builder.Default
+    Map<String, Integer> cacheTokensDetails = new HashMap<>();
+
+    /**
+     * A map detailing the generated candidate/response token breakdown by modality.
+     */
+    @Builder.Default
+    Map<String, Integer> candidatesTokensDetails = new HashMap<>();
+
+    /**
+     * A map detailing the tool-use prompt token breakdown by modality (e.g. TEXT, VIDEO).
+     */
+    @Builder.Default
+    Map<String, Integer> toolUsePromptTokensDetails = new HashMap<>();
+
+    /**
      * The raw JSON representation of the native usage metadata object.
      */
     String rawJson;
