@@ -26,6 +26,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -40,6 +41,11 @@ import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.components.DisplayableListCellRenderer;
 import uno.anahata.asi.swing.components.ExceptionDialog;
 import uno.anahata.asi.swing.icons.DeleteIcon;
+import uno.anahata.asi.swing.icons.LinkIcon;
+import uno.anahata.asi.swing.icons.PipIcon;
+import uno.anahata.asi.swing.icons.PreviewEyeIcon;
+import uno.anahata.asi.swing.icons.SearchIcon;
+import uno.anahata.asi.swing.icons.StopIcon;
 import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
 import uno.anahata.asi.swing.toolkit.Webcam;
 import uno.anahata.asi.swing.toolkit.Webcam.CameraInstance;
@@ -130,6 +136,11 @@ public class WebcamPanel extends JPanel {
     private final Map<String, WebcamFeedCanvas> mountedCanvases = new HashMap<>();
 
     /**
+     * PiP toggle buttons currently mounted in {@link #camerasContainer}, synced with live {@link WebcamPipWindow} visibility.
+     */
+    private final Map<String, JToggleButton> mountedPipButtons = new HashMap<>();
+
+    /**
      * Lightweight ~15 FPS repaint timer active only while this panel is attached
      * to a displayable window hierarchy.
      */
@@ -151,9 +162,9 @@ public class WebcamPanel extends JPanel {
 
         JPanel toolbar = new JPanel(new BorderLayout(8, 0));
         JPanel leftActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        this.scanButton = new JButton("Scan USB");
-        JButton addUrlButton = new JButton("+ Add Stream URL");
-        this.stopAllButton = new JButton("Stop All");
+        this.scanButton = new JButton("Scan USB", new SearchIcon(16));
+        JButton addUrlButton = new JButton("Add Stream URL", new LinkIcon(16));
+        this.stopAllButton = new JButton("Stop All", new StopIcon(16));
         leftActions.add(scanButton);
         leftActions.add(addUrlButton);
         leftActions.add(stopAllButton);
@@ -211,7 +222,7 @@ public class WebcamPanel extends JPanel {
     }
 
     /**
-     * Repaints canvases for actively shared cameras without disturbing idle cards.
+     * Repaints canvases for actively shared cameras and synchronizes PiP toggle button state.
      */
     private void repaintLiveCanvases() {
         if (!isShowing() || mountedCanvases.isEmpty()) {
@@ -219,8 +230,17 @@ public class WebcamPanel extends JPanel {
         }
         for (Map.Entry<String, WebcamFeedCanvas> entry : mountedCanvases.entrySet()) {
             CameraInstance cam = webcam.getCamera(entry.getKey());
-            if (cam != null && cam.isShared()) {
-                entry.getValue().repaint();
+            if (cam != null) {
+                if (cam.isShared()) {
+                    entry.getValue().repaint();
+                }
+                JToggleButton pipToggle = mountedPipButtons.get(entry.getKey());
+                if (pipToggle != null) {
+                    boolean open = WebcamPipWindow.isOpen(webcam, cam);
+                    if (pipToggle.isSelected() != open) {
+                        pipToggle.setSelected(open);
+                    }
+                }
             }
         }
     }
@@ -297,6 +317,7 @@ public class WebcamPanel extends JPanel {
     private void rebuildCameraCards() {
         camerasContainer.removeAll();
         mountedCanvases.clear();
+        mountedPipButtons.clear();
 
         List<CameraInstance> list = webcam.getCameraInstances();
         int sharedCount = webcam.getSharedCount();
@@ -398,11 +419,12 @@ public class WebcamPanel extends JPanel {
         JCheckBox shareCheck = new JCheckBox("Share", isShared);
         shareCheck.setToolTipText("Share live frames to AI turns and open floating PiP");
 
-        JButton previewBtn = new JButton("Preview");
-        previewBtn.setToolTipText("Grab a single test frame without keeping the camera open");
+        JToggleButton previewBtn = new JToggleButton("Preview", new PreviewEyeIcon(14), previewCache.containsKey(id));
+        previewBtn.setToolTipText("Toggle single-frame test preview without keeping the camera open");
 
-        JButton pipBtn = new JButton(WebcamPipWindow.isOpen(webcam, cam) ? "Hide PiP" : "PiP");
-        pipBtn.setToolTipText("Open or hide floating translucent FaceTime PiP window");
+        JToggleButton pipBtn = new JToggleButton("PiP", new PipIcon(14), WebcamPipWindow.isOpen(webcam, cam));
+        pipBtn.setToolTipText("Toggle floating FaceTime Picture-in-Picture window");
+        mountedPipButtons.put(id, pipBtn);
 
         JCheckBox mirrorCheck = new JCheckBox("Mirror", cam.isMirror());
         mirrorCheck.setToolTipText("Flip local preview horizontally");
@@ -412,20 +434,29 @@ public class WebcamPanel extends JPanel {
             runBackground("Toggle Camera " + cam.getDisplayLabel(), () -> {
                 webcam.setCameraShared(id, wantShared);
                 if (wantShared) {
-                    SwingUtilities.invokeLater(() -> WebcamPipWindow.openOrFocus(webcam, cam));
+                    SwingUtilities.invokeLater(() -> {
+                        WebcamPipWindow.openOrFocus(webcam, cam);
+                        pipBtn.setSelected(true);
+                    });
                 }
             });
         });
 
-        previewBtn.addActionListener(e -> capturePreviewAsync(id, canvas, previewBtn));
+        previewBtn.addActionListener(e -> {
+            if (previewBtn.isSelected()) {
+                capturePreviewAsync(id, canvas, previewBtn);
+            } else {
+                previewCache.remove(id);
+                canvas.setFallbackImage(null);
+                canvas.repaint();
+            }
+        });
 
         pipBtn.addActionListener(e -> {
-            if (WebcamPipWindow.isOpen(webcam, cam)) {
-                WebcamPipWindow.close(webcam, cam);
-                pipBtn.setText("PiP");
-            } else {
+            if (pipBtn.isSelected()) {
                 WebcamPipWindow.openOrFocus(webcam, cam);
-                pipBtn.setText("Hide PiP");
+            } else {
+                WebcamPipWindow.close(webcam, cam);
             }
         });
 
@@ -525,7 +556,7 @@ public class WebcamPanel extends JPanel {
      * @param canvas Canvas to update with the captured image.
      * @param previewButton Button disabled while capture is in flight.
      */
-    private void capturePreviewAsync(String cameraId, WebcamFeedCanvas canvas, JButton previewButton) {
+    private void capturePreviewAsync(String cameraId, WebcamFeedCanvas canvas, JToggleButton previewButton) {
         previewButton.setEnabled(false);
         Thread worker = new Thread(() -> {
             try {
@@ -537,12 +568,15 @@ public class WebcamPanel extends JPanel {
                 });
             } catch (Exception e) {
                 log.error("Failed to capture preview from camera {}", cameraId, e);
-                SwingUtilities.invokeLater(() -> ExceptionDialog.show(
-                        WebcamPanel.this,
-                        "Webcam Preview",
-                        "Failed to capture preview from camera " + cameraId + ".",
-                        e
-                ));
+                SwingUtilities.invokeLater(() -> {
+                    previewButton.setSelected(false);
+                    ExceptionDialog.show(
+                            WebcamPanel.this,
+                            "Webcam Preview",
+                            "Failed to capture preview from camera " + cameraId + ".",
+                            e
+                    );
+                });
             } finally {
                 SwingUtilities.invokeLater(() -> previewButton.setEnabled(true));
             }
