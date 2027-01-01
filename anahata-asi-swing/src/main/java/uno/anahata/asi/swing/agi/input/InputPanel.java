@@ -35,6 +35,7 @@ import uno.anahata.asi.agi.status.AgiStatus;
 import uno.anahata.asi.swing.agi.SwingAgiConfig;
 import uno.anahata.asi.swing.agi.AgiTransferHandler;
 import uno.anahata.asi.swing.icons.ActionIconKey;
+import uno.anahata.asi.swing.icons.MicrophoneIcon;
 import uno.anahata.asi.swing.icons.PrismIcon;
 import uno.anahata.asi.swing.internal.AnyChangeDocumentListener;
 import uno.anahata.asi.swing.internal.SwingTask;
@@ -42,7 +43,9 @@ import uno.anahata.asi.swing.internal.UICapture;
 import uno.anahata.asi.swing.audio.MicrophonePanel;
 import java.net.URI;
 import uno.anahata.asi.agi.message.AbstractModelMessage;
+import uno.anahata.asi.agi.provider.AbstractModel;
 import uno.anahata.asi.swing.agi.AgiPanel;
+import uno.anahata.asi.swing.agi.live.SwingLiveSessionBridge;
 import uno.anahata.asi.swing.components.ExceptionDialog;
 import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
 
@@ -78,6 +81,10 @@ public class InputPanel extends JPanel {
     private JButton declineAndSendButton;
     /** The button to stop the current API call. */
     private JButton stopButton;
+    /** The button to connect or disconnect a Live streaming session. */
+    private JButton connectLiveButton;
+    /** The button to re-transmit all active Context Providers into an active Live session. */
+    private JButton resendLiveContextButton;
     /** The button to attach files. */
     private JButton attachButton;
     /** The button to attach a desktop screenshot. */
@@ -122,6 +129,9 @@ public class InputPanel extends JPanel {
     private JLabel truncatedSummaryLabel;
     private JLabel directoriesSummaryLabel;
 
+    /** Live session bridge managing full-duplex WebSocket, audio lines, and video streaming. */
+    private SwingLiveSessionBridge liveSessionBridge;
+
     /**
      * Reactive property change listener for staged user messages.
      */
@@ -164,6 +174,8 @@ public class InputPanel extends JPanel {
 
         this.stagedListener = new EdtPropertyChangeListener(this, agi, "stagedUserMessage", evt -> updateStagedMessageUI());
         this.statusListener = new EdtPropertyChangeListener(this, agi.getStatusManager(), "currentStatus", evt -> updateSendButtonState());
+        new EdtPropertyChangeListener(this, agi, "selectedModel", evt -> updateSendButtonState());
+        new EdtPropertyChangeListener(this, agi, "activeLiveSession", evt -> updateSendButtonState());
         this.activeTurnListener = new EdtPropertyChangeListener(this, agi, "activeTurnMessage", evt -> {
             bindRemainingToolsListener(agi.getToolPromptMessage());
             updateSendButtonState();
@@ -290,6 +302,29 @@ public class InputPanel extends JPanel {
         JPanel actionButtonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
         actionButtonPanel.setOpaque(false);
 
+        connectLiveButton = new JButton("Connect Live", new MicrophoneIcon(16));
+        connectLiveButton.setToolTipText("Connect or disconnect full-duplex Live streaming session");
+        connectLiveButton.addActionListener(e -> {
+            if (liveSessionBridge != null && liveSessionBridge.isStreaming()) {
+                liveSessionBridge.stopLiveSession();
+                updateSendButtonState();
+            } else {
+                startLiveSession();
+            }
+        });
+        connectLiveButton.setVisible(false);
+        actionButtonPanel.add(connectLiveButton);
+
+        resendLiveContextButton = config.createSquareButton(ActionIconKey.REFRESH, 16, "Re-transmit all active Context Providers to the Live session");
+        resendLiveContextButton.addActionListener(e -> {
+            if (liveSessionBridge != null && liveSessionBridge.isStreaming()) {
+                liveSessionBridge.getLiveSession().clearTransmittedHashes();
+                showNotification("Re-syncing live context...");
+            }
+        });
+        resendLiveContextButton.setVisible(false);
+        actionButtonPanel.add(resendLiveContextButton);
+
         microphonePanel = new MicrophonePanel(this);
         actionButtonPanel.add(microphonePanel);
 
@@ -358,7 +393,14 @@ public class InputPanel extends JPanel {
         sendButton.addActionListener(e -> handleSendAction());
 
         stopButton = new JButton("Stop", config.getActionIcon(ActionIconKey.STOP, 16));
-        stopButton.addActionListener(e -> agi.stop());
+        stopButton.addActionListener(e -> {
+            if (liveSessionBridge != null && liveSessionBridge.isStreaming()) {
+                liveSessionBridge.stopLiveSession();
+                updateSendButtonState();
+            } else {
+                agi.stop();
+            }
+        });
         stopButton.setVisible(false);
 
         eastButtonPanel.add(declineAndSendButton);
@@ -374,36 +416,7 @@ public class InputPanel extends JPanel {
         updateSendButtonState();
     }
 
-    /**
-     * Resynchronizes the input panel with the current Agi session state,
-     * rebinding all listeners including tool countdowns.
-     */
-    public void reload() {
-        this.agi = agiPanel.getAgi();
 
-        if (stagedListener != null) {
-            stagedListener.unbind();
-        }
-        this.stagedListener = new EdtPropertyChangeListener(this, agi, "stagedUserMessage", evt -> updateStagedMessageUI());
-
-        if (statusListener != null) {
-            statusListener.unbind();
-        }
-        this.statusListener = new EdtPropertyChangeListener(this, agi.getStatusManager(), "currentStatus", evt -> updateSendButtonState());
-
-        if (activeTurnListener != null) {
-            activeTurnListener.unbind();
-        }
-        this.activeTurnListener = new EdtPropertyChangeListener(this, agi, "activeTurnMessage", evt -> {
-            bindRemainingToolsListener(agi.getToolPromptMessage());
-            updateSendButtonState();
-        });
-        bindRemainingToolsListener(agi.getToolPromptMessage());
-
-        resetMessage();
-        updateStagedMessageUI();
-        updateSendButtonState();
-    }
 
     /**
      * Binds the remaining tools property change listener to the active tool
@@ -420,7 +433,6 @@ public class InputPanel extends JPanel {
             this.remainingToolsListener = new EdtPropertyChangeListener(this, promptMessage, "remainingTools", evt -> updateSendButtonState());
         }
     }
-    /** Updates the underlying message model with the text area content. */
     /** 
      * Updates the underlying message model with the text area content. 
      * This method is triggered by document changes to keep the live {@link InputUserMessage}
@@ -536,11 +548,6 @@ public class InputPanel extends JPanel {
 
     /**
      * Displays a transient notification message in the action panel.
-     * 
-     * @param text The message text.
-     */
-    /**
-     * Displays a transient notification message in the action panel.
      * These notifications provide non-intrusive feedback for background operations
      * like resource registration.
      * 
@@ -593,7 +600,6 @@ public class InputPanel extends JPanel {
         }
     }
 
-    /** Opens file chooser and registers selected files as resources. */
     /** 
      * Opens a file chooser dialog and registers selected files as managed resources.
      * This is the primary way for users to add persistent file context to the session.
@@ -607,7 +613,6 @@ public class InputPanel extends JPanel {
         }
     }
 
-    /** Captures desktop screenshot and attaches to history. */
     /** 
      * Captures a desktop screenshot of all screens and attaches them directly 
      * to the composition history of the current message.
@@ -621,7 +626,6 @@ public class InputPanel extends JPanel {
         });
     }
 
-    /** Captures application frames and attaches to history. */
     /** 
      * Captures high-fidelity frames of all open application windows and attaches 
      * them to the composition history.
@@ -655,6 +659,25 @@ public class InputPanel extends JPanel {
         }
         sendMessage();
     }
+
+    /**
+     * Starts the full-duplex live session with the selected model.
+     */
+    private void startLiveSession() {
+        if (liveSessionBridge == null) {
+            liveSessionBridge = new SwingLiveSessionBridge(agiPanel);
+        }
+        executeTask("Starting Live Session", () -> {
+            liveSessionBridge.startLiveSession(agi.getLiveSessionConfig());
+            return null;
+        }, done -> {
+            updateSendButtonState();
+        }, error -> {
+            log.error("Failed to start Live session", error);
+            ExceptionDialog.show(this, "Live Session", "Failed to connect Live session", error);
+            updateSendButtonState();
+        });
+    }
     /**
      * Orchestrates the asynchronous sending of the current message without disabling input actions, preserving full compose and attach capabilities while background operations or turns are active.
      */
@@ -662,7 +685,11 @@ public class InputPanel extends JPanel {
         final InputUserMessage messageToSend = this.currentMessage;
         resetMessage();
         executeTask("Send Message", () -> {
-            agi.sendMessage(messageToSend);
+            if (liveSessionBridge != null && liveSessionBridge.isStreaming()) {
+                liveSessionBridge.sendUserMessage(messageToSend);
+            } else {
+                agi.sendMessage(messageToSend);
+            }
             return null;
         }, (result) -> {
             SwingUtilities.invokeLater(() -> inputTextArea.requestFocusInWindow());
@@ -704,20 +731,45 @@ public class InputPanel extends JPanel {
 
     /**
      * Updates the state, text, and countdown label of the send and stop buttons
-     * based on current AgiStatus and remaining tools.
+     * based on current AgiStatus, live streaming state, and remaining tools.
      */
     private void updateSendButtonState() {
+        AbstractModel model = agi.getSelectedModel();
+        boolean isLiveModel = model != null && model.isSupportsLive();
+        boolean isLiveStreaming = liveSessionBridge != null && liveSessionBridge.isStreaming();
+
+        updateContextSummaryLabel();
+
+        if (connectLiveButton != null) {
+            connectLiveButton.setVisible(isLiveModel || isLiveStreaming);
+            connectLiveButton.setEnabled(isLiveModel || isLiveStreaming);
+            if (isLiveStreaming) {
+                connectLiveButton.setText("Disconnect Live");
+                connectLiveButton.setIcon(agiPanel.getAgiConfig().getActionIcon(ActionIconKey.STOP, 16));
+            } else {
+                connectLiveButton.setText("Connect Live");
+                connectLiveButton.setIcon(new MicrophoneIcon(16));
+            }
+        }
+        if (resendLiveContextButton != null) {
+            resendLiveContextButton.setVisible(isLiveStreaming);
+            resendLiveContextButton.setEnabled(isLiveStreaming);
+        }
+
         AgiStatus status = agi.getStatusManager().getCurrentStatus();
         boolean isStoppable = status == AgiStatus.AWAKENING_KUNDALINI
                 || status == AgiStatus.API_CALL_IN_PROGRESS
                 || status == AgiStatus.WAITING_WITH_BACKOFF
-                || status == AgiStatus.AUTO_EXECUTING_TOOLS;
+                || status == AgiStatus.AUTO_EXECUTING_TOOLS
+                || isLiveStreaming;
         stopButton.setVisible(isStoppable);
         stopButton.setEnabled(isStoppable);
 
         AbstractModelMessage promptMsg = agi.getToolPromptMessage();
         int remaining = (promptMsg != null) ? promptMsg.getRemainingToolCallsCount() : 0;
-        if (status == AgiStatus.AUTO_EXECUTING_TOOLS && remaining > 0) {
+        if (isLiveStreaming) {
+            stopButton.setText("Disconnect Live");
+        } else if (status == AgiStatus.AUTO_EXECUTING_TOOLS && remaining > 0) {
             stopButton.setText("Stop Remaining (" + remaining + ")");
         } else {
             stopButton.setText("Stop");
@@ -725,7 +777,6 @@ public class InputPanel extends JPanel {
 
         boolean canSend = status != AgiStatus.CANDIDATE_CHOICE_PROMPT;
         sendButton.setEnabled(canSend);
-        updateContextSummaryLabel();
         if (status == AgiStatus.TOOL_PROMPT && promptMsg != null) {
             sendButton.setText("Run Pending & Send");
             sendButton.setIcon(agiPanel.getAgiConfig().getActionIcon(ActionIconKey.RUN_AND_SEND, 16));

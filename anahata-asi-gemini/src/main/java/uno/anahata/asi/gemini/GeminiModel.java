@@ -11,10 +11,12 @@ import com.google.genai.types.FunctionDeclaration;
 import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.GenerateContentResponse;
 import com.google.genai.types.GenerateContentResponseUsageMetadata;
+import com.google.genai.types.GoogleMaps;
 import com.google.genai.types.GoogleSearch;
 import com.google.genai.types.Model;
 import com.google.genai.types.Part;
 import com.google.genai.types.ToolCodeExecution;
+import com.google.genai.types.UrlContext;
 import java.io.InterruptedIOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,6 +34,7 @@ import uno.anahata.asi.agi.message.AbstractModelMessage;
 import uno.anahata.asi.agi.message.AbstractPart;
 import uno.anahata.asi.agi.provider.GenerationRequest;
 import uno.anahata.asi.agi.message.ModelTextPart;
+import uno.anahata.asi.agi.message.web.GroundingMetadata;
 import uno.anahata.asi.agi.provider.RequestConfig;
 import uno.anahata.asi.agi.provider.Response;
 import uno.anahata.asi.agi.provider.StreamObserver;
@@ -46,6 +49,10 @@ import uno.anahata.asi.agi.status.RawApiJson;
 import uno.anahata.asi.agi.tool.ToolResponseAttachment;
 import uno.anahata.asi.agi.tool.spi.AbstractToolCall;
 import uno.anahata.asi.agi.tool.spi.AbstractToolResponse;
+import uno.anahata.asi.agi.live.LiveSession;
+import uno.anahata.asi.agi.live.LiveSessionConfig;
+import uno.anahata.asi.agi.live.LiveSessionListener;
+import uno.anahata.asi.gemini.live.GeminiLiveSession;
 import uno.anahata.asi.gemini.adapter.GeminiPartAdapter;
 import com.google.genai.LocalTokenizer;
 import uno.anahata.asi.internal.MediaMetadata;
@@ -74,6 +81,9 @@ public class GeminiModel extends AbstractModel {
      */
     private transient Model genaiModel;
 
+    /**
+     * The cached local offline tokenizer instance for exact token counting.
+     */
     private transient LocalTokenizer localTokenizer;
 
     /**
@@ -160,7 +170,7 @@ public class GeminiModel extends AbstractModel {
      * @return The token count, or 0 if the text is null or empty.
      */
     @Override
-    public int countTokens(java.lang.String text) {
+    public int countTokens(String text) {
         if (text == null || text.isEmpty()) {
             return 0;
         }
@@ -222,7 +232,8 @@ public class GeminiModel extends AbstractModel {
      * @param data The raw binary data.
      * @return The precise token count, or 0 if the data is null or empty.
      */
-    @Override public int countTokens(byte[] data, java.lang.String mimeType) {
+    @Override
+    public int countTokens(byte[] data, String mimeType) {
         if (data == null || data.length == 0) {
             return 0;
         }
@@ -361,6 +372,61 @@ public class GeminiModel extends AbstractModel {
         return getSupportedActions().contains("createCachedContent");
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Returns true if the model declares support for bidirectional streaming (bidiGenerateContent or bidiGenerateMusic),
+     * or if its identifier indicates an official Gemini live preview model.
+     * </p>
+     */
+    @Override
+    public boolean isSupportsLive() {
+        if (getSupportedActions().contains("bidiGenerateContent") || getSupportedActions().contains("bidiGenerateMusic")) {
+            return true;
+        }
+        String id = getModelId() != null ? getModelId().toLowerCase() : "";
+        return id.contains("live") || (id.contains("2.0-flash-exp") && !id.contains("thinking"));
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Establishes an active full-duplex WebSocket connection for Gemini Multimodal Live streaming.
+     * </p>
+     */
+    @Override
+    public LiveSession openLiveSession(LiveSessionConfig config, LiveSessionListener listener) throws Exception {
+        return new GeminiLiveSession(this, config, listener);
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Returns the pre-built speech synthesis voice names supported by Google Gemini Live models.
+     * </p>
+     */
+    @Override
+    public List<String> getSupportedVoiceNames() {
+        if (isSupportsLive()) {
+            return List.of("Puck", "Charon", "Kore", "Fenrir", "Aoede");
+        }
+        return Collections.emptyList();
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Returns the available avatar options supported for Gemini Live sessions.
+     * </p>
+     */
+    @Override
+    public List<String> getSupportedAvatarNames() {
+        if (isSupportsLive()) {
+            return List.of("Default Server Avatar");
+        }
+        return Collections.emptyList();
+    }
+
 
     /**
      * {@inheritDoc}
@@ -368,10 +434,11 @@ public class GeminiModel extends AbstractModel {
     @Override
     public List<ServerTool> getAvailableServerTools() {
         List<ServerTool> tools = new ArrayList<>();
-        tools.add(new ServerTool(GoogleSearch.class, "Google Search", "Search the web using Google."));
-        //tools.add(new ServerTool(GoogleSearchRetrieval.class, "Google Search Retrieval", "Specialized retrieval tool powered by Google Search."));
+        tools.add(new ServerTool(GoogleSearch.class, "Google Search", "Search the web and images using Google (image search is automatically omitted on Vertex AI / GCE Express)."));
+        tools.add(new ServerTool(UrlContext.class, "URL Context", "Fetch and analyze web page content directly from Google servers."));
+        tools.add(new ServerTool(GoogleMaps.class, "Google Maps", "Search places, reviews, and routing data using Google Maps."));
         tools.add(new ServerTool(ToolCodeExecution.class, "Code Execution", "Enables the model to execute Python code as part of generation."));
-        //tools.add(new ServerTool(GoogleMaps.class, "Google Maps", "Tool to support Google Maps in Model."));
+        //tools.add(new ServerTool(GoogleSearchRetrieval.class, "Google Search Retrieval", "Specialized retrieval tool powered by Google Search."));
         //tools.add(new ServerTool(EnterpriseWebSearch.class, "Enterprise Web Search", "Search the web using Enterprise Search."));
         //tools.add(new ServerTool(FileSearch.class, "File Search", "Search through uploaded files."));
         //tools.add(new ServerTool(ComputerUse.class, "Computer Use", "Enables the model to interact with a computer."));
@@ -675,9 +742,16 @@ public class GeminiModel extends AbstractModel {
             target.setCitationMetadata(citations);
         });
 
-        // 3. Grounding
+        // 3. Grounding & URL Context (merged across streaming chunks)
         c.groundingMetadata().ifPresent(gm -> {
-            target.setGroundingMetadata(GeminiModelMessage.toAnahataGroundingMetadata(gm));
+            target.setGroundingMetadata(GroundingMetadata.merge(
+                    target.getGroundingMetadata(),
+                    GeminiModelMessage.toAnahataGroundingMetadata(gm)));
+        });
+        c.urlContextMetadata().ifPresent(ucm -> {
+            target.setGroundingMetadata(GroundingMetadata.merge(
+                    target.getGroundingMetadata(),
+                    GeminiModelMessage.toAnahataUrlContextMetadata(ucm)));
         });
     }
 
@@ -692,6 +766,11 @@ public class GeminiModel extends AbstractModel {
 
     /**
      * {@inheritDoc}
+     * <p>
+     * Returns the user-facing display name of this model, or falls back to the model ID if blank.
+     * </p>
+     *
+     * @return The model display name or identifier.
      */
     @Override
     public String toString() {

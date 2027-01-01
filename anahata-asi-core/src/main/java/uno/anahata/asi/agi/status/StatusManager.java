@@ -31,14 +31,23 @@ public class StatusManager extends BasicPropertyChangeSource {
     /** List of all recorded API errors captured during this session. */
     private final List<ApiErrorRecord> apiErrors = new ArrayList<>();
 
-    /** The current real-time operational status of the AGI session. */
-    private AgiStatus currentStatus = AgiStatus.IDLE; 
-    /** The epoch timestamp of the most recent status transition. */
-    private long statusChangeTime = System.currentTimeMillis();
-    /** The duration of the last completed execution phase, in milliseconds. */
-    private long lastOperationDuration;
-    /** The current active backoff duration in milliseconds for transient API retries. */
-    private long currentBackoffAmount; 
+    /**
+     * The current real-time operational status of the AGI session.
+     */
+    private volatile AgiStatus currentStatus = AgiStatus.IDLE; 
+    /**
+     * The epoch timestamp of the most recent status transition.
+     */
+    private volatile long statusChangeTime = System.currentTimeMillis();
+    /**
+     * The duration of the last completed execution phase, in milliseconds.
+     */
+    private volatile long lastOperationDuration;
+    /**
+     * The current active backoff duration in milliseconds for transient API
+     * retries.
+     */
+    private volatile long currentBackoffAmount; 
 
     /**
      * Constructs a new StatusManager bound to an active Agi session.
@@ -91,36 +100,51 @@ public class StatusManager extends BasicPropertyChangeSource {
      * @param detailMessage A detail message for the status change.
      */
     public void fireApiError(ApiErrorRecord errorRecord, AgiStatus status, String detailMessage) {
-        apiErrors.add(errorRecord);
-        this.currentBackoffAmount = errorRecord.getBackoffAmount(); 
+        synchronized (apiErrors) {
+            apiErrors.add(errorRecord);
+        }
+        this.currentBackoffAmount = errorRecord.getBackoffAmount();
         fireStatusChanged(status, detailMessage);
     }
 
     /**
-     * Gets an unmodifiable list of all recorded API errors.
+     * Gets an unmodifiable snapshot copy of all recorded API errors.
+     * <p>
+     * Synchronizes on the backing list before copying so callers (such as the
+     * Swing EDT) can safely iterate without encountering a
+     * {@link java.util.ConcurrentModificationException} while background retry
+     * threads add or clear error records.
+     * </p>
      *
-     * @return The list of errors.
+     * @return An unmodifiable snapshot list of the recorded errors.
      */
     public List<ApiErrorRecord> getApiErrors() {
-        return Collections.unmodifiableList(apiErrors);
+        synchronized (apiErrors) {
+            return Collections.unmodifiableList(new ArrayList<>(apiErrors));
+        }
     }
     
     /**
-     * Clears all recorded API errors. This should be called upon a successful API response.
+     * Clears all recorded API errors. This should be called upon a successful
+     * API response.
      */
     public void clearApiErrors() {
-        apiErrors.clear();
-        this.currentBackoffAmount = 0; 
+        synchronized (apiErrors) {
+            apiErrors.clear();
+        }
+        this.currentBackoffAmount = 0;
     }
 
     /**
      * Resets the status manager to its initial state.
      */
     public void reset() {
-        this.currentStatus = AgiStatus.IDLE; 
+        this.currentStatus = AgiStatus.IDLE;
         this.statusChangeTime = System.currentTimeMillis();
         this.lastOperationDuration = 0;
-        this.apiErrors.clear();
-        this.currentBackoffAmount = 0; 
+        synchronized (apiErrors) {
+            this.apiErrors.clear();
+        }
+        this.currentBackoffAmount = 0;
     }
 }

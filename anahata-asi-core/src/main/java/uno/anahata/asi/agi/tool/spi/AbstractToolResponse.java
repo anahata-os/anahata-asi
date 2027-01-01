@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.nio.file.Path;
 import uno.anahata.asi.agi.tool.ToolResponseAttachment;
 import uno.anahata.asi.agi.tool.ToolExecutionStatus;
+import uno.anahata.asi.agi.live.LiveResponseScheduling;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -57,6 +58,12 @@ public abstract class AbstractToolResponse<C extends AbstractToolCall<?, ?>> ext
     @Setter(AccessLevel.NONE)
     @Schema(description = "The execution status of the tool call")
     private ToolExecutionStatus status;
+
+    /**
+     * The live response scheduling strategy for vocal AI models (WHEN_IDLE, INTERRUPT, SILENT).
+     */
+    @Schema(description = "Response scheduling strategy for Live mode (WHEN_IDLE, INTERRUPT, SILENT)")
+    private LiveResponseScheduling scheduling = LiveResponseScheduling.WHEN_IDLE;
 
     /**
      * The result of the invocation if it succeeded, otherwise {@code null}.
@@ -173,6 +180,19 @@ public abstract class AbstractToolResponse<C extends AbstractToolCall<?, ?>> ext
                 log.info("Calling autoSave on tool call status changed  " + oldStatus + "->" + status + " (" + this + ")");
                 getAgi().autoSave(getCall().getToolName() + " " + getCall().getSequentialId() + " changed status to " + status);
             }
+        }
+    }
+
+    /**
+     * Sets the live response scheduling strategy and fires a property change event.
+     *
+     * @param scheduling The new scheduling strategy (WHEN_IDLE, INTERRUPT, SILENT).
+     */
+    public void setScheduling(LiveResponseScheduling scheduling) {
+        LiveResponseScheduling old = this.scheduling;
+        if (old != scheduling) {
+            this.scheduling = scheduling;
+            propertyChangeSupport.firePropertyChange("scheduling", old, scheduling);
         }
     }
 

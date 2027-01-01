@@ -112,6 +112,10 @@ public class RequestConfigPanel extends ScrollablePanel implements PropertyChang
      * Checkbox to toggle provider-native tool call schemas.
      */
     private JCheckBox useNativeSchemasCheckbox;
+    /**
+     * Checkbox to toggle whether sending user messages/content during Live sessions interrupts model speech.
+     */
+    private JCheckBox interruptOnSendCheckbox;
 
     //== Modalities & Tools ==//
     /**
@@ -212,6 +216,10 @@ public class RequestConfigPanel extends ScrollablePanel implements PropertyChang
         useNativeSchemasCheckbox = new JCheckBox("Use provider-native tool schemas");
         featuresPanel.add(new JLabel("Native Schemas:"));
         featuresPanel.add(useNativeSchemasCheckbox, "wrap");
+
+        interruptOnSendCheckbox = new JCheckBox("Interrupt model speech when sending content during Live calls");
+        featuresPanel.add(new JLabel("Live Interruption:"));
+        featuresPanel.add(interruptOnSendCheckbox, "wrap");
 
         modalitiesPanel = new JPanel();
         modalitiesPanel.setLayout(new BoxLayout(modalitiesPanel, BoxLayout.Y_AXIS));
@@ -318,6 +326,7 @@ public class RequestConfigPanel extends ScrollablePanel implements PropertyChang
 
         candidateCountControl.addChangeListener(e -> config.setCandidateCount((Integer) candidateCountControl.getValue()));
         useNativeSchemasCheckbox.addActionListener(e -> config.setUseNativeSchemas(useNativeSchemasCheckbox.isSelected()));
+        interruptOnSendCheckbox.addActionListener(e -> config.setInterruptOnSend(interruptOnSendCheckbox.isSelected()));
         
         includePrunedCheckbox.addActionListener(e -> config.setIncludePruned(includePrunedCheckbox.isSelected()));
         injectInbandMetadataCheckbox.addActionListener(e -> config.setInjectInbandMetadata(injectInbandMetadataCheckbox.isSelected()));
@@ -331,6 +340,7 @@ public class RequestConfigPanel extends ScrollablePanel implements PropertyChang
         mediaResolutionDropdown.setSelectedItem(config.getMediaResolution());
         mediaProcessingModeDropdown.setSelectedItem(config.getMediaProcessingMode());
         useNativeSchemasCheckbox.setSelected(config.isUseNativeSchemas());
+        interruptOnSendCheckbox.setSelected(config.isInterruptOnSend());
         includePrunedCheckbox.setSelected(config.isIncludePruned());
         injectInbandMetadataCheckbox.setSelected(config.isInjectInbandMetadata());
 

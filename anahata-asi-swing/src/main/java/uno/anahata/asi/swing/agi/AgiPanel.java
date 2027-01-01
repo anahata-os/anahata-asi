@@ -4,6 +4,7 @@
 package uno.anahata.asi.swing.agi;
 
 import uno.anahata.asi.swing.agi.config.AgiConfigPanel;
+import uno.anahata.asi.swing.agi.config.LiveSessionConfigPanel;
 import uno.anahata.asi.swing.agi.config.RequestConfigPanel;
 import uno.anahata.asi.swing.agi.context.gc.CwGcPanel;
 import uno.anahata.asi.swing.agi.status.StatusPanel;
@@ -48,6 +49,8 @@ public class AgiPanel extends ScrollablePanel {
     private final AgiConfigPanel agiConfigPanel;
     /** The panel for editing model-specific execution configuration. */
     private final RequestConfigPanel requestConfigPanel;
+    /** The panel for editing live session streaming configuration. */
+    private final LiveSessionConfigPanel liveSessionConfigPanel;
     /** The panel for managing the AI context, including history pruning and resource browsing. */
     private final ContextPanel contextPanel;
     /** The panel for monitoring Context Window Garbage Collection (CwGC) metrics. */
@@ -85,6 +88,7 @@ public class AgiPanel extends ScrollablePanel {
         this.tabbedPane = new JTabbedPane();
         this.agiConfigPanel = new AgiConfigPanel(agiConfig);
         this.requestConfigPanel = new RequestConfigPanel(agi.getRequestConfig(), agi);
+        this.liveSessionConfigPanel = new LiveSessionConfigPanel(agi.getLiveSessionConfig(), agi);
         this.contextPanel = new ContextPanel(this);
         this.cwGcPanel = new CwGcPanel(this);
         this.inputPanel = new InputPanel(this); 
@@ -112,15 +116,16 @@ public class AgiPanel extends ScrollablePanel {
 
         // Configure Tabbed Pane
         tabbedPane.addTab("Chat", conversationPanel);
+        tabbedPane.addTab("Context", contextPanel);
         tabbedPane.addTab("Agi Config", createScrollPane(agiConfigPanel));
         tabbedPane.addTab("Request Config", createScrollPane(requestConfigPanel));
+        tabbedPane.addTab("Live Config", createScrollPane(liveSessionConfigPanel));
         if (agiConfig != null) {
             JPanel customPanel = agiConfig.createCustomConfigPanel();
             if (customPanel != null) {
                 tabbedPane.addTab("IDE", createScrollPane(customPanel));
             }
         }
-        tabbedPane.addTab("Context", contextPanel);
         tabbedPane.addTab("CwGC", createScrollPane(cwGcPanel));
         
         // TAB SELECTION LISTENER: Just-in-time refresh for metabolism metrics

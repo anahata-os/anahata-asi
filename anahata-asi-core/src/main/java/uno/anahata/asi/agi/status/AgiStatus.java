@@ -33,9 +33,6 @@ public enum AgiStatus {
     /** Local tools are being automatically executed as part of the agi loop. */
     AUTO_EXECUTING_TOOLS("Auto-Executing Tools...", "Executing local Java tools (functions) automatically.", true),
 
-    /** An error occurred during local tool execution. */
-    TOOL_EXECUTION_ERROR("Tool Execution Error", "An error occurred during local tool execution.", false),
-
     /** An API error occurred, and the system is in retry mode with exponential backoff. */
     WAITING_WITH_BACKOFF("Waiting with Backoff...", "An API error occurred. Retrying with exponential backoff.", true),
 
@@ -44,6 +41,9 @@ public enum AgiStatus {
     
     /** A non-retryable API error occurred, or max retries were reached. */
     ERROR("Error", "An unrecoverable error occurred.", false),
+
+    /** An active full-duplex live streaming session is established and streaming audio/video. */
+    LIVE_STREAMING("Live Streaming...", "Active full-duplex live audio and video streaming with the model.", true),
 
     /** The agi session has been shut down. */
     SHUTDOWN("Shutdown", "The agi session has been shut down.", false);

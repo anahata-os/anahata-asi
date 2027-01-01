@@ -1,8 +1,10 @@
 /* Licensed under the Anahata Software License (ASL) v 108. See the LICENSE file for details. Força Barça! */
 package uno.anahata.asi.swing.audio;
 
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.util.List;
@@ -144,6 +146,58 @@ public final class MicrophonePanel extends JPanel {
     }
 
     /**
+     * Switches this panel between standard push-to-record attachment mode and full-duplex Live
+     * streaming VU telemetry mode. Must be invoked on the Swing EDT.
+     *
+     * @param liveActive {@code true} when a Live session owns the microphone line.
+     */
+    public void setLiveStreamingMode(boolean liveActive) {
+        if (liveActive && isRecording()) {
+            micButton.setSelected(false);
+            stopRecordingWorkflow();
+        }
+        micButton.setVisible(!liveActive);
+        microphoneLineComboBox.setVisible(!liveActive);
+        levelBar.setVisible(liveActive);
+        levelBar.setStringPainted(liveActive);
+        levelBar.setPreferredSize(new Dimension(liveActive ? 125 : 100, 20));
+        levelBar.setValue(0);
+        levelBar.setString(liveActive ? "LIVE" : "");
+        levelBar.setForeground(liveActive ? new Color(40, 167, 69) : null);
+        levelBar.setToolTipText(liveActive
+                ? "Live microphone input level (green = streaming, amber = AEC muted during speaker playback, red = barge-in)"
+                : null);
+        revalidate();
+        repaint();
+    }
+
+    /**
+     * Updates the Live microphone VU level bar and acoustic echo cancellation (AEC) status indicator.
+     * Must be invoked on the Swing EDT.
+     *
+     * @param rms Normalized microphone RMS amplitude ({@code 0.0} to {@code 1.0}).
+     * @param aecSuppressed {@code true} if the current chunk was suppressed by AEC while the model is speaking.
+     * @param bargeIn {@code true} if user speech broke through speaker playback above the barge-in threshold.
+     */
+    public void updateLiveAudioLevel(double rms, boolean aecSuppressed, boolean bargeIn) {
+        if (!levelBar.isVisible()) {
+            return;
+        }
+        int pct = (int) Math.min(100, Math.round(rms * 200.0));
+        levelBar.setValue(pct);
+        if (bargeIn) {
+            levelBar.setForeground(new Color(220, 53, 69));
+            levelBar.setString("Barge-In!");
+        } else if (aecSuppressed) {
+            levelBar.setForeground(new Color(217, 119, 6));
+            levelBar.setString("AEC Muted");
+        } else {
+            levelBar.setForeground(new Color(40, 167, 69));
+            levelBar.setString("LIVE");
+        }
+    }
+
+    /**
      * Toggles recording on or off based on the button state.
      */
     public void toggleRecording() {
@@ -219,7 +273,7 @@ public final class MicrophonePanel extends JPanel {
                 }
                 byte[] data = recordingBuffer.toByteArray();
                 File tempFile = File.createTempFile("recording-", ".wav");
-                try (AudioInputStream ais = new AudioInputStream(new java.io.ByteArrayInputStream(data), AudioDevice.DEFAULT_FORMAT, data.length / AudioDevice.DEFAULT_FORMAT.getFrameSize())) {
+                try (AudioInputStream ais = new AudioInputStream(new ByteArrayInputStream(data), AudioDevice.DEFAULT_FORMAT, data.length / AudioDevice.DEFAULT_FORMAT.getFrameSize())) {
                     AudioSystem.write(ais, AudioFileFormat.Type.WAVE, tempFile);
                 }
                 return tempFile;

@@ -6,8 +6,8 @@ package uno.anahata.asi.agi.provider;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -16,12 +16,16 @@ import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import uno.anahata.asi.agi.message.AbstractModelMessage;
 import uno.anahata.asi.agi.tool.spi.AbstractTool;
 import uno.anahata.asi.agi.tool.spi.AbstractToolCall;
 import uno.anahata.asi.agi.tool.spi.AbstractToolResponse;
 import uno.anahata.asi.persistence.kryo.KryoUtils;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import uno.anahata.asi.agi.live.LiveSession;
+import uno.anahata.asi.agi.live.LiveSessionConfig;
+import uno.anahata.asi.agi.live.LiveSessionListener;
 
 /**
  * The abstract base class for a specific AI model (e.g.,
@@ -40,8 +44,8 @@ public abstract class AbstractModel {
      * Markdown table header for model listings.
      */
     public static final String MARKUP_TABLE_HEADER
-            = "| Provider UUID | Model ID | Display Name | Enabled | Version | Modalities | In Tokens | Out Tokens | Actions | Description |\n"
-            + "|---|---|---|---|---|---|---|---|---|---|\n";
+            = "| Provider UUID | Model ID | Display Name | Enabled | Version | Modalities | In Tokens | Out Tokens | Actions | Benchmarks | Description |\n"
+            + "|---|---|---|---|---|---|---|---|---|---|---|\n";
 
     /**
      * The parent AI provider that owns this model instance. Mark transient to
@@ -118,6 +122,12 @@ public abstract class AbstractModel {
     protected String rawDescription;
 
     /**
+     * Optional raw JSON string of benchmark metrics returned by the provider's model
+     * discovery endpoint (e.g., OpenRouter Artificial Analysis and Design Arena data).
+     */
+    protected String benchmarks;
+
+    /**
      * Checks if this model is registered in its parent provider's master
      * persisted models list.
      *
@@ -157,7 +167,8 @@ public abstract class AbstractModel {
                 || !Objects.equals(getDefaultTopP(), other.getDefaultTopP())
                 || !Objects.equals(getDefaultTopK(), other.getDefaultTopK())
                 || !Objects.equals(getSupportedResponseModalities(), other.getSupportedResponseModalities())
-                || !Objects.equals(getSupportedActions(), other.getSupportedActions());
+                || !Objects.equals(getSupportedActions(), other.getSupportedActions())
+                || !Objects.equals(StringUtils.trimToNull(getBenchmarks()), StringUtils.trimToNull(other.getBenchmarks()));
     }
 
     /**
@@ -259,7 +270,7 @@ public abstract class AbstractModel {
      * @param text The text to count tokens for.
      * @return The number of tokens, or 0 if the text is null or empty.
      */
-    public abstract int countTokens(java.lang.String text);
+    public abstract int countTokens(String text);
 
     /**
      * Parses the page count of a PDF document using Apache PDFBox.
@@ -332,7 +343,7 @@ public abstract class AbstractModel {
      * @param toolResponse The tool response to count tokens for.
      * @return The exact number of tokens.
      */
-    public abstract int countTokens(uno.anahata.asi.agi.tool.spi.AbstractToolResponse<?> toolResponse);
+    public abstract int countTokens(AbstractToolResponse<?> toolResponse);
 
     /**
      * Gets the unique identifier for this model (e.g.,
@@ -386,6 +397,49 @@ public abstract class AbstractModel {
      * @return true if supported.
      */
     public abstract boolean isSupportsCachedContent();
+
+    /**
+     * Checks if this model supports full-duplex bidirectional live streaming sessions
+     * (speech and real-time multimodal interaction over WebSockets).
+     *
+     * @return {@code true} if live streaming is supported by this model.
+     */
+    public boolean isSupportsLive() {
+        return false;
+    }
+
+    /**
+     * Opens an active, full-duplex live session with the model over a persistent bidirectional stream.
+     *
+     * @param config The live session configuration.
+     * @param listener The event listener for incoming server messages, audio, and tool calls.
+     * @return The active {@link LiveSession} instance.
+     * @throws UnsupportedOperationException if live streaming is not supported by this model.
+     * @throws Exception if establishing the live connection fails.
+     */
+    public LiveSession openLiveSession(LiveSessionConfig config, LiveSessionListener listener) throws Exception {
+        throw new UnsupportedOperationException("Live sessions are not supported by model: " + getModelId());
+    }
+
+    /**
+     * Gets the list of pre-built speech synthesis voices supported by this model.
+     * Default implementation returns an empty list.
+     *
+     * @return List of voice identifier strings.
+     */
+    public List<String> getSupportedVoiceNames() {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Gets the list of avatar configurations or preset names supported by this model.
+     * Default implementation returns an empty list.
+     *
+     * @return List of avatar identifier strings.
+     */
+    public List<String> getSupportedAvatarNames() {
+        return Collections.emptyList();
+    }
 
     /**
      * Checks if this model matches a search query (regex or substring) AND all
@@ -501,11 +555,13 @@ public abstract class AbstractModel {
         String enabledStr = isEnabled() ? "✅ YES" : "❌ NO";
         String version = getVersion() != null && !getVersion().isBlank() ? getVersion() : "N/A";
         String modalities = getSupportedResponseModalities() != null && !getSupportedResponseModalities().isEmpty()
-                ? getSupportedResponseModalities().stream().map(Enum::name).collect(java.util.stream.Collectors.joining(", ")) : "TEXT";
+                ? getSupportedResponseModalities().stream().map(Enum::name).collect(Collectors.joining(", ")) : "TEXT";
         String inTokens = getMaxInputTokens() != null ? String.valueOf(getMaxInputTokens()) : "N/A";
         String outTokens = getMaxOutputTokens() != null ? String.valueOf(getMaxOutputTokens()) : "N/A";
         String actions = getSupportedActions() != null && !getSupportedActions().isEmpty()
                 ? String.join(", ", getSupportedActions()) : "N/A";
+        String benchmarksCol = StringUtils.isNotBlank(benchmarks)
+                ? benchmarks.replace("\n", " ").replace("|", "\\|").trim() : "N/A";
         String desc = getDescription() != null && !getDescription().isBlank() ? getDescription().replace("\n", " ").trim() : "N/A";
 
         return "| " + provUuid
@@ -517,6 +573,7 @@ public abstract class AbstractModel {
                 + " | " + inTokens
                 + " | " + outTokens
                 + " | " + actions
+                + " | " + benchmarksCol
                 + " | " + desc
                 + " |\n";
     }
