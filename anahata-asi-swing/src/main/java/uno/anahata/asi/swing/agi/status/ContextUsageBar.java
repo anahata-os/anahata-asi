@@ -17,6 +17,7 @@ import uno.anahata.asi.agi.context.ContextManager;
 import uno.anahata.asi.agi.status.AgiStatus;
 import uno.anahata.asi.agi.status.StatusManager;
 import uno.anahata.asi.swing.agi.AgiPanel;
+import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
 
 /**
  * A high-precision UI component that renders a progress bar for context window usage.
@@ -53,6 +54,11 @@ public class ContextUsageBar extends JPanel {
     private String usageText = "0% (0 / 0)";
     /** The current state of the AGI session. */
     private AgiStatus status = AgiStatus.IDLE;
+    /** Reactive listener refreshing the bar immediately when the selected model changes. */
+    private EdtPropertyChangeListener selectedModelListener;
+    /** Reactive listener refreshing the bar immediately when the token threshold override changes. */
+    private EdtPropertyChangeListener tokenThresholdListener;
+
     /**
      * Constructs a new ContextUsageBar.
      *
@@ -64,13 +70,29 @@ public class ContextUsageBar extends JPanel {
         setPreferredSize(new Dimension(MIN_WIDTH, BAR_HEIGHT));
         setMinimumSize(new Dimension(MIN_WIDTH, BAR_HEIGHT));
         setFont(new Font("SansSerif", Font.BOLD, 12));
+        bindListeners();
         refresh(); // Initial update
+    }
+
+    /**
+     * Binds reactive EDT listeners to the active session's selected model and token threshold.
+     */
+    private void bindListeners() {
+        if (selectedModelListener != null) {
+            selectedModelListener.unbind();
+        }
+        if (tokenThresholdListener != null) {
+            tokenThresholdListener.unbind();
+        }
+        selectedModelListener = new EdtPropertyChangeListener(this, agiPanel.getAgi(), "selectedModel", evt -> refresh());
+        tokenThresholdListener = new EdtPropertyChangeListener(this, agiPanel.getAgi().getConfig(), "tokenThreshold", evt -> refresh());
     }
 
     /**
      * Reloads the bar with the new agi state.
      */
     public void reload() {
+        bindListeners();
         this.maxTokens = agiPanel.getAgi().getContextManager().getTokenThreshold();
         refresh();
     }

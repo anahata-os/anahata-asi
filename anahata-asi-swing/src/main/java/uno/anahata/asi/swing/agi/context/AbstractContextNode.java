@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.swing.Icon;
@@ -20,9 +21,9 @@ import uno.anahata.asi.agi.event.PropertyChangeSource;
 import uno.anahata.asi.agi.tool.spi.AbstractTool;
 import uno.anahata.asi.agi.tool.spi.AbstractToolkit;
 import uno.anahata.asi.swing.agi.AgiPanel;
-import uno.anahata.asi.swing.agi.SwingAgiConfig;
 import uno.anahata.asi.swing.icons.IconProvider;
 import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
+import uno.anahata.asi.swing.internal.SwingTask;
 
 /**
  * The base class for all nodes in the hierarchical context tree.
@@ -76,25 +77,50 @@ public abstract class AbstractContextNode<T> {
     }
 
     /**
-     * Reacts to property changes fired on the wrapped domain object.
+     * Reacts to property changes fired on the wrapped domain object without
+     * blocking the Swing Event Dispatch Thread (EDT).
      * <p>
-     * Default implementation refreshes the child structure if {@code "childrenProviders"}
-     * changed, updates local status and token counts, and bubbles totals up through ancestors.
-     * </p>
+     * When {@code "childrenProviders"} changes, refreshes the child branch
+     * structure on the EDT and triggers a background token pass. For all other
+     * property updates, immediately updates status and dispatches
+     * {@link #bubbleUpTotals()} asynchronously.</p>
      *
      * @param evt The property change event from the domain object.
      */
     protected void onUserObjectPropertyChange(PropertyChangeEvent evt) {
         if ("childrenProviders".equals(evt.getPropertyName())) {
-            refresh();
             ContextTreeTableModel model = (ContextTreeTableModel) agiPanel.getContextPanel().getTreeTable().getTreeTableModel();
             model.refreshBranch(this);
+            agiPanel.getContextPanel().refreshTokens(null);
+            return;
         }
         updateStatus();
-        bubbleUpTotals();
         agiPanel.getContextPanel().getTreeTable().repaint();
+        scheduleBubbleUpTotals();
     }
 
+    /**
+     * Schedules a coalesced background {@link SwingTask} to execute
+     * {@link #bubbleUpTotals()} off the EDT and notify the tree table model
+     * upon completion.
+     */
+    protected void scheduleBubbleUpTotals() {
+        if (!recalculatingTokens.compareAndSet(false, true)) {
+            return;
+        }
+        new SwingTask<Void>(agiPanel, "Updating Context Tokens", () -> {
+            try {
+                bubbleUpTotals();
+            } finally {
+                recalculatingTokens.set(false);
+            }
+            return null;
+        }, v -> {
+            ContextTreeTableModel model = (ContextTreeTableModel) agiPanel.getContextPanel().getTreeTable().getTreeTableModel();
+            model.notifyPathChanged(this);
+            agiPanel.getContextPanel().getTreeTable().repaint();
+        }, null, false).start();
+    }
     /**
      * The parent node in the context tree hierarchy.
      */
@@ -127,6 +153,10 @@ public abstract class AbstractContextNode<T> {
      */
     protected String status;
 
+    /**
+     * Coalescing guard preventing overlapping background token recalculations on rapid domain property events.
+     */
+    private final AtomicBoolean recalculatingTokens = new AtomicBoolean(false);
     /**
      * Gets the parent agi session.
      *
@@ -311,24 +341,22 @@ public abstract class AbstractContextNode<T> {
     protected abstract void updateStatus();
 
     /**
-     * Gets an optional icon for this node by delegating to the
-     * {@link IconProvider} configured in the agi session.
+     * Gets an optional icon for this node, delegating {@link ContextProvider}
+     * instances to
+     * {@link ContextProviderUiRegistry#resolveIcon(ContextProvider, AgiPanel, int)}
+     * and tools/toolkits to the host {@link IconProvider}.
      *
      * @return The icon, or null if no specialized icon is available.
      */
     public Icon getIcon() {
-        if (getAgi().getConfig() instanceof SwingAgiConfig scc) {
-            IconProvider provider = scc.getIconProvider();
-            if (provider != null) {
-                // Check for more specific types first to avoid clobbering by ContextProvider check
-                if (userObject instanceof AbstractTool<?, ?> tool) {
-                    return provider.getIconFor(tool);
-                } else if (userObject instanceof AbstractToolkit<?> tk) {
-                    return provider.getIconFor(tk);
-                } else if (userObject instanceof ContextProvider cp) {
-                    return provider.getIconFor(cp);
-                }
-            }
+        if (userObject instanceof AbstractTool<?, ?> tool) {
+            IconProvider provider = agiPanel.getAgiConfig().getIconProvider();
+            return provider != null ? provider.getIconFor(tool) : null;
+        } else if (userObject instanceof AbstractToolkit<?> tk) {
+            IconProvider provider = agiPanel.getAgiConfig().getIconProvider();
+            return provider != null ? provider.getIconFor(tk) : null;
+        } else if (userObject instanceof ContextProvider cp) {
+            return ContextProviderUiRegistry.getInstance().resolveIcon(cp, agiPanel, 16);
         }
         return null;
     }

@@ -15,6 +15,7 @@ import java.awt.RenderingHints;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -107,9 +108,15 @@ public class StatusPanel extends JPanel {
     
     /** High-density background task monitor. */
     private TaskStatusComponent taskStatusComponent;
+    /** Compact LED telemetry strip showing per-context-provider execution status. */
+    private ProviderLedStripPanel providerLedStripPanel;
 
     /** Reactive listener for tool execution status changes to trigger panel refreshes. */
     private EdtPropertyChangeListener executingCallsListener;
+    /** Reactive listener for raw API JSON updates. */
+    private EdtPropertyChangeListener rawApiJsonListener;
+    /** Reactive listener for token usage metadata updates (including Live sessions). */
+    private EdtPropertyChangeListener usageMetadataListener;
 
     /**
      * Constructs a new StatusPanel.
@@ -130,7 +137,8 @@ public class StatusPanel extends JPanel {
         
         this.refreshTimer = new Timer(1000, e -> refresh());
         this.executingCallsListener = new EdtPropertyChangeListener(this, agi.getToolManager(), "executingCalls", evt -> refresh());
-        new EdtPropertyChangeListener(this, agi, "lastRawApiJson", evt -> refresh());
+        this.rawApiJsonListener = new EdtPropertyChangeListener(this, agi, "lastRawApiJson", evt -> refresh());
+        this.usageMetadataListener = new EdtPropertyChangeListener(this, agi, "lastUsageMetadata", evt -> refresh());
         new EdtPropertyChangeListener(this, agiConfig, "audioFeedbackEnabled", evt -> soundToggle.setSelected(!agiConfig.isAudioFeedbackEnabled()));
     }
 
@@ -198,6 +206,11 @@ public class StatusPanel extends JPanel {
         row1Panel.add(contextUsageBar, "right");
         
         add(row1Panel);
+
+        // --- Row 1b (Context Provider LED Telemetry Strip) ---
+        providerLedStripPanel = new ProviderLedStripPanel(agiPanel);
+        providerLedStripPanel.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+        add(providerLedStripPanel);
 
         // --- Row 2 (Links & Task Monitor) --- 
         JPanel row2Panel = new JPanel(new MigLayout("ins 0, fillx", "[pref]push[240!, center]push[pref!]", "[]"));
@@ -280,9 +293,18 @@ public class StatusPanel extends JPanel {
         if (executingCallsListener != null) {
             executingCallsListener.unbind();
         }
+        if (rawApiJsonListener != null) {
+            rawApiJsonListener.unbind();
+        }
+        if (usageMetadataListener != null) {
+            usageMetadataListener.unbind();
+        }
         this.executingCallsListener = new EdtPropertyChangeListener(this, agi.getToolManager(), "executingCalls", evt -> refresh());
+        this.rawApiJsonListener = new EdtPropertyChangeListener(this, agi, "lastRawApiJson", evt -> refresh());
+        this.usageMetadataListener = new EdtPropertyChangeListener(this, agi, "lastUsageMetadata", evt -> refresh());
         
         contextUsageBar.reload();
+        providerLedStripPanel.reload();
         refresh();
     }
 
@@ -348,6 +370,10 @@ public class StatusPanel extends JPanel {
         List<ApiErrorRecord> errors = statusManager.getApiErrors();
         Response<?> lastResponse = agi.getLastResponse().orElse(null);
         RawApiJson lastRawApi = agi.getLastRawApiJson().orElse(null);
+        ResponseUsageMetadata usage = agi.getLastUsageMetadata();
+        if (usage == null && lastResponse != null) {
+            usage = lastResponse.getUsageMetadata();
+        }
         boolean isRetrying = !errors.isEmpty() && (currentStatus == AgiStatus.WAITING_WITH_BACKOFF || currentStatus == AgiStatus.API_CALL_IN_PROGRESS);
 
         rawJsonResponseLink.setVisible(false);
@@ -381,58 +407,38 @@ public class StatusPanel extends JPanel {
                 errorLink.setText(errorText);
                 errorLink.setToolTipText("Click to view full stack trace");
                 errorLink.setForeground(Color.RED.darker());
-                errorLink.addActionListener(e -> ExceptionDialog.show(this, "API Error", "Excpetion furing API request", error.getStackTrace()));
+                errorLink.addActionListener(e -> ExceptionDialog.show(this, "API Error", "Exception during API request", error.getStackTrace()));
                 apiErrorsPanel.add(errorLink);
             }
 
-        } else if (lastResponse != null || lastRawApi != null) {
+        } else if (lastResponse != null || lastRawApi != null || usage != null) {
             apiErrorsScrollPane.setVisible(false);
             apiErrorsPanel.removeAll();
             apiErrorsPanel.setLayout(new FlowLayout(FlowLayout.LEFT, 0, 0));
 
             if (lastRawApi != null) {
-                rawJsonResponseLink.setVisible(lastRawApi.responseJson() != null && !lastRawApi.responseJson().isEmpty());
+                rawJsonResponseLink.setVisible(lastRawApi.hasResponse());
                 rawJsonRequestConfigLink.setVisible(lastRawApi.requestConfigJson() != null && !lastRawApi.requestConfigJson().isEmpty());
                 historyJsonLink.setVisible(lastRawApi.historyJson() != null && !lastRawApi.historyJson().isEmpty());
             }
 
             if (lastResponse != null) {
-                tokenDetailsLabel.setVisible(true);
-
                 lastResponse.getPromptFeedback().ifPresent(blockReason -> {
                     blockReasonLabel.setText("Prompt Blocked: " + blockReason);
                     blockReasonLabel.setVisible(true);
                 });
+            }
 
-                ResponseUsageMetadata usage = lastResponse.getUsageMetadata();
-                if (usage != null) {
-                    String prompt = "Prompt: " + NUMBER_FORMAT.format(usage.getPromptTokenCount());
+            if (usage != null) {
+                tokenDetailsLabel.setVisible(true);
+                String total = "Total: " + NUMBER_FORMAT.format(usage.getTotalTokenCount());
+                String prompt = formatTokenPart("Prompt", usage.getPromptTokenCount(), usage.getPromptTokensDetails());
+                String candidates = formatTokenPart("Candidates", usage.getCandidatesTokenCount(), usage.getCandidatesTokensDetails());
+                String cached = formatTokenPart("Cached", usage.getCachedContentTokenCount(), usage.getCacheTokensDetails());
+                String thoughts = "Thoughts: " + NUMBER_FORMAT.format(usage.getThoughtsTokenCount());
+                String toolPrompt = formatTokenPart("Tools", usage.getToolUsePromptTokenCount(), usage.getToolUsePromptTokensDetails());
 
-                    // Append non-text input modalities details (e.g. IMAGE, AUDIO, VIDEO) if present
-                    StringBuilder details = new StringBuilder();
-                    if (usage.getPromptTokensDetails() != null) {
-                        usage.getPromptTokensDetails().forEach((modality, count) -> {
-                            if (!"TEXT".equals(modality) && count > 0) {
-                                if (details.length() > 0) {
-                                    details.append(", ");
-                                }
-                                details.append(modality).append(": ").append(NUMBER_FORMAT.format(count));
-                            }
-                        });
-                    }
-                    if (details.length() > 0) {
-                        prompt += " (" + details.toString() + ")";
-                    }
-
-                    String candidates = "Candidates: " + NUMBER_FORMAT.format(usage.getCandidatesTokenCount());
-                    String cached = "Cached: " + NUMBER_FORMAT.format(usage.getCachedContentTokenCount());
-                    String thoughts = "Thoughts: " + NUMBER_FORMAT.format(usage.getThoughtsTokenCount());
-                    String toolPrompt = "Tools: " + NUMBER_FORMAT.format(usage.getToolUsePromptTokenCount());
-
-                    tokenDetailsLabel.setText(String.join(" | ", prompt, candidates, cached, thoughts, toolPrompt));
-                } else {
-                    tokenDetailsLabel.setText("");
-                }
+                tokenDetailsLabel.setText(String.join(" | ", total, prompt, candidates, cached, thoughts, toolPrompt));
             } else {
                 tokenDetailsLabel.setVisible(false);
                 tokenDetailsLabel.setText("");
@@ -446,6 +452,32 @@ public class StatusPanel extends JPanel {
         repaint();
     }
     
+    /**
+     * Formats a token counter segment with optional per-modality breakdown when non-text or multiple
+     * modalities are present.
+     *
+     * @param label The metric label (e.g. {@code Prompt}, {@code Tools}).
+     * @param total The aggregate token count.
+     * @param modalityDetails Optional modality breakdown map.
+     * @return Formatted display string.
+     */
+    private static String formatTokenPart(String label, int total, Map<String, Integer> modalityDetails) {
+        String base = label + ": " + NUMBER_FORMAT.format(total);
+        if (modalityDetails == null || modalityDetails.isEmpty()) {
+            return base;
+        }
+        boolean hasNonText = modalityDetails.entrySet().stream()
+                .anyMatch(e -> e.getValue() > 0 && !"TEXT".equals(e.getKey()));
+        if (!hasNonText && modalityDetails.size() <= 1) {
+            return base;
+        }
+        String details = modalityDetails.entrySet().stream()
+                .filter(e -> e.getValue() > 0)
+                .map(e -> e.getKey() + ": " + NUMBER_FORMAT.format(e.getValue()))
+                .collect(Collectors.joining(", "));
+        return details.isEmpty() ? base : base + " (" + details + ")";
+    }
+
     /**
      * Plays a sound notification based on the new status.
      * 

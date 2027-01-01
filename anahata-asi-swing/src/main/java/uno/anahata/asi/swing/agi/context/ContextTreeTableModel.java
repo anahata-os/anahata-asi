@@ -128,6 +128,18 @@ public class ContextTreeTableModel extends AbstractTreeTableModel {
     }
 
     /**
+     * Notifies the tree table view that a node's cached values have been
+     * updated on a background thread without re-running {@code refreshData()}
+     * on the EDT.
+     *
+     * @param node The node whose displayed values changed.
+     */
+    public void notifyPathChanged(AbstractContextNode<?> node) {
+        if (node != null) {
+            modelSupport.firePathChanged(node.getTreePath());
+        }
+    }
+    /**
      * Gets the child node representing the conversation history.
      *
      * @return The HistoryNode, or null if not yet created.

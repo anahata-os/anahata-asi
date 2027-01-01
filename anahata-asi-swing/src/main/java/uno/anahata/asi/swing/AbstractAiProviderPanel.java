@@ -10,28 +10,27 @@ import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Image;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
+import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.UIManager;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
@@ -39,24 +38,15 @@ import net.miginfocom.swing.MigLayout;
 import org.jdesktop.swingx.prompt.PromptSupport;
 import uno.anahata.asi.agi.provider.AbstractAiProvider;
 import uno.anahata.asi.agi.provider.TokenizerType;
-import uno.anahata.asi.openai.compatible.OpenAiChatCompletionsProvider;
-import javax.swing.Icon;
-import javax.swing.JFileChooser;
-import javax.swing.JTabbedPane;
-import javax.swing.UIManager;
-import uno.anahata.asi.anthropic.AnthropicProvider;
-import uno.anahata.asi.openai.OpenAiResponsesProvider;
-import uno.anahata.asi.gemini.GeminiAiProvider;
-import uno.anahata.asi.swing.icons.PulseIcon;
+import uno.anahata.asi.swing.components.ScrollablePanel;
 import uno.anahata.asi.swing.icons.DeleteIcon;
 import uno.anahata.asi.swing.icons.ExternalIcon;
 import uno.anahata.asi.swing.icons.IconUtils;
-import uno.anahata.asi.swing.internal.AnyChangeDocumentListener;
-import uno.anahata.asi.swing.provider.AiModelsPanel;
-
-import uno.anahata.asi.swing.components.ScrollablePanel;
+import uno.anahata.asi.swing.icons.PulseIcon;
 import uno.anahata.asi.swing.icons.SaveIcon;
+import uno.anahata.asi.swing.internal.AnyChangeDocumentListener;
 import uno.anahata.asi.swing.internal.SwingUtils;
+import uno.anahata.asi.swing.provider.AiModelsPanel;
 import uno.anahata.asi.swing.provider.DiscoverModelsTask;
 
 /**
@@ -415,8 +405,7 @@ public class AbstractAiProviderPanel<P extends AbstractAiProvider> extends Scrol
         detailsScrollPane.getVerticalScrollBar().setUnitIncrement(20);
         subTabs.addTab("Details", detailsScrollPane);
 
-        registryViewer = new AiModelsPanel(provider.getAllDisplayModels(), container, null);
-        registryViewer.setTargetProvider(provider);
+        registryViewer = new AiModelsPanel(provider.getAllDisplayModels(), container, provider, null);
         subTabs.addTab("Models", registryViewer);
 
         add(subTabs, BorderLayout.CENTER);
@@ -473,18 +462,11 @@ public class AbstractAiProviderPanel<P extends AbstractAiProvider> extends Scrol
         if (provider.getKeysAcquisitionUri() == null) {
             return null;
         }
-        URL bannerResource = getClass().getResource("/banners/aiproviders/" + provider.getClass().getName() + ".png");
-        if (bannerResource == null) {
+        ImageIcon bannerIcon = IconUtils.getBannerIcon("/banners/aiproviders/" + provider.getClass().getName() + ".png", 560);
+        if (bannerIcon == null) {
             return null;
         }
-        ImageIcon orig = new ImageIcon(bannerResource);
-        if (orig.getIconWidth() <= 0) {
-            return null;
-        }
-        int targetWidth = 560;
-        int targetHeight = (int) (orig.getIconHeight() * ((double) targetWidth / orig.getIconWidth()));
-        Image scaled = orig.getImage().getScaledInstance(targetWidth, targetHeight, Image.SCALE_SMOOTH);
-        JLabel bannerLabel = new JLabel(new ImageIcon(scaled));
+        JLabel bannerLabel = new JLabel(bannerIcon);
         bannerLabel.setCursor(new Cursor(Cursor.HAND_CURSOR));
         bannerLabel.setToolTipText("Claim promotion & register at " + provider.getDisplayName());
         bannerLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 0));

@@ -6,14 +6,9 @@ package uno.anahata.asi.swing.agi.message.part;
 import uno.anahata.asi.swing.agi.message.AbstractMessagePanel;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Cursor;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GradientPaint;
-import java.awt.Insets;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.time.Instant;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -90,13 +85,25 @@ public abstract class AbstractPartPanel<T extends AbstractPart> extends Collapsi
     private boolean forceExpanded = false;
 
     /**
-     * Sets the forceExpanded flag, if true, the part will be expanded regardless of the expanded attribute of the AbstractPart.
+     * Tracks whether {@link #renderContent()} and {@link #renderFooterInternal()} were deferred while this part panel was collapsed or hidden, so heavy UI components (such as 250K-token
+     * {@code RSyntaxTextArea} views) are populated strictly on demand when
+     * expanded.
+     */
+    private boolean contentDirty = true;
+
+    /**
+     * Sets the forceExpanded flag, if true, the part will be expanded
+     * regardless of the expanded attribute of the AbstractPart.
+     *
      * @param forceExpanded the new value
      */
     public void setForceExpanded(boolean forceExpanded) {
         this.forceExpanded = forceExpanded;
         updateContentVisibility();
         updateVisibility();
+        if (contentDirty && isContentVisible()) {
+            render();
+        }
     }
 
     /**
@@ -229,8 +236,13 @@ public abstract class AbstractPartPanel<T extends AbstractPart> extends Collapsi
         updateHeaderButtons();
         updateRemainingDepthLabel();
         updateBackgroundColors();
-        renderContent();
-        renderFooterInternal();
+        if (isContentVisible()) {
+            renderContent();
+            renderFooterInternal();
+            contentDirty = false;
+        } else {
+            contentDirty = true;
+        }
         updateContentVisibility();
         updateVisibility();
         revalidate();
@@ -391,17 +403,26 @@ public abstract class AbstractPartPanel<T extends AbstractPart> extends Collapsi
     protected abstract void renderContent();
 
     /**
-     * Updates the visibility of the content container based on the part's pruned state.
+     * Returns whether this part panel's content body should currently be visible and materialized.
+     * @return {@code true} if the content container is expanded and visible;
+     * {@code false} when collapsed or hidden as pruned.
      */
-    protected void updateContentVisibility() {
+    public boolean isContentVisible() {
         boolean isEffectivelyPruned = part.isEffectivelyPruned();
-        boolean shouldShowContent = forceExpanded || ((!isEffectivelyPruned || agiConfig.isShowPruned()) && part.isExpanded());
-        getContentContainer().setVisible(shouldShowContent);
+        return forceExpanded || ((!isEffectivelyPruned || agiConfig.isShowPruned()) && part.isExpanded());
     }
 
     /**
-     * Updates the visibility of the entire part panel based on the global configuration.
-     * If the part is effectively pruned and 'showPruned' is false, the entire component
+     * Updates the visibility of the content container based on the part's
+     * pruned state.
+     */
+    protected void updateContentVisibility() {
+        getContentContainer().setVisible(isContentVisible());
+    }
+
+    /**
+     * Updates the visibility of the entire part panel based on the global
+     * configuration. If the part is effectively pruned and 'showPruned' is false, the entire component
      * (including the header) is hidden from view.
      */
     protected void updateVisibility() {

@@ -10,17 +10,13 @@ import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.function.BiConsumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
@@ -39,6 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.jdesktop.swingx.JXTreeTable;
 import org.jdesktop.swingx.decorator.AbstractHighlighter;
 import org.jdesktop.swingx.decorator.ComponentAdapter;
+import org.jdesktop.swingx.table.TableColumnExt;
 import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.agi.context.ContextProvider;
 import uno.anahata.asi.agi.resource.Resource;
@@ -57,7 +54,6 @@ import uno.anahata.asi.swing.agi.resources.ResourceUiRegistry;
 import uno.anahata.asi.swing.agi.resources.ResourcesNode;
 import uno.anahata.asi.swing.components.ScrollablePanel;
 import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
-import uno.anahata.asi.agi.tool.ToolManager;
 import uno.anahata.asi.swing.icons.ActionIconKey;
 
 /**
@@ -140,10 +136,6 @@ public class ContextPanel extends JPanel {
      * Flag indicating token calculation is currently running in the background.
      */
     private boolean calculatingTokens = false;
-    /**
-     * Registry for mapping domain types to custom UI configurers.
-     */
-    private final Map<Class<?>, BiConsumer<Object, JPanel>> customConfigRegistry = new HashMap<>();
 
     /**
      * Listener for history changes to trigger tree refreshes.
@@ -212,7 +204,6 @@ public class ContextPanel extends JPanel {
         setLayout(new BorderLayout());
 
         setupListeners();
-        registerDefaultCustomConfigs();
     }
 
     /**
@@ -228,53 +219,8 @@ public class ContextPanel extends JPanel {
         return sp;
     }
 
-    /**
-     * Registers the default configuration UIs for core components.
-     */
-    private void registerDefaultCustomConfigs() {
-        registerCustomConfig(ToolManager.class, (tm, panel) -> {
-            JCheckBox wrapCheck = new JCheckBox("Wrap Response Schemas");
-            wrapCheck.setToolTipText("If enabled, tool response schemas include the full JavaMethodToolResponse structure. If disabled, only the raw return type is shown.");
-            wrapCheck.setSelected(tm.isWrapResponseSchemas());
-            wrapCheck.addActionListener(e -> tm.setWrapResponseSchemas(wrapCheck.isSelected()));
-            panel.add(wrapCheck);
-        });
-    }
 
-    /**
-     * Registers a custom UI configurer for a specific domain object type.
-     *
-     * @param <T> The type of the domain object.
-     * @param type The class of the domain object.
-     * @param configurer A consumer that populates a provided JPanel based on
-     * the object instance.
-     */
-    public <T> void registerCustomConfig(Class<T> type, BiConsumer<T, JPanel> configurer) {
-        customConfigRegistry.put(type, (obj, panel) -> configurer.accept(type.cast(obj), panel));
-    }
 
-    /**
-     * Populates a panel with custom configuration UI for a given object, if
-     * registered.
-     *
-     * @param obj The domain object (user object of the selected node).
-     * @param panel The target panel to populate.
-     */
-    public void populateCustomConfig(Object obj, JPanel panel) {
-        panel.removeAll();
-        if (obj == null) {
-            return;
-        }
-
-        // Check for exact class match or interfaces/superclasses
-        for (Map.Entry<Class<?>, BiConsumer<Object, JPanel>> entry : customConfigRegistry.entrySet()) {
-            if (entry.getKey().isInstance(obj)) {
-                entry.getValue().accept(obj, panel);
-            }
-        }
-        panel.revalidate();
-        panel.repaint();
-    }
 
     /**
      * Sets up property change listeners for the current agi session.
@@ -500,6 +446,9 @@ public class ContextPanel extends JPanel {
                 } else if (cn instanceof ToolsNode tsn) {
                     toolkitPanel.setToolkit(tsn.getUserObject());
                     detailLayout.show(detailContainer, "toolkit");
+                } else if (cn instanceof ToolManagerNode tmn) {
+                    providerPanel.setContextProvider(tmn.getUserObject());
+                    detailLayout.show(detailContainer, "provider");
                 } else if (cn instanceof ContextProviderNode pn) {
                     providerPanel.setContextProvider(pn.getUserObject());
                     detailLayout.show(detailContainer, "provider");
@@ -561,30 +510,71 @@ public class ContextPanel extends JPanel {
         JMenuItem removeItem = new JMenuItem("Remove from Context", getAgiPanel().getAgiConfig().getActionIcon(ActionIconKey.DELETE, 16));
         removeItem.addActionListener(e -> {
             List<String> uuids = new ArrayList<>();
+            List<ContextProvider> removableProviders = new ArrayList<>();
             for (int row : treeTable.getSelectedRows()) {
                 Object node = treeTable.getPathForRow(row).getLastPathComponent();
                 if (node instanceof ResourceNode r2n) {
                     uuids.add(r2n.getUserObject().getId());
+                } else if (node instanceof ContextProviderNode pn
+                        && ContextProviderUiRegistry.getInstance().isRemovable(pn.getUserObject())) {
+                    removableProviders.add(pn.getUserObject());
                 }
             }
-            log.info("Manually removing " + uuids.size() + " reosurces from context");
-            agi.getResourceManager().unregisterAll(uuids);
+            if (!uuids.isEmpty()) {
+                log.info("Manually removing {} resources from context", uuids.size());
+                agi.getResourceManager().unregisterAll(uuids);
+            }
+            if (!removableProviders.isEmpty()) {
+                log.info("Manually removing {} context provider(s) from context", removableProviders.size());
+                ContextProviderUiRegistry.getInstance().removeProviders(removableProviders, this);
+            }
         });
 
         JMenuItem toggleItem = new JMenuItem("Toggle Providing");
         toggleItem.addActionListener(e -> {
+            List<String> enableResourceIds = new ArrayList<>();
+            List<String> disableResourceIds = new ArrayList<>();
+            List<ContextProvider> enableProviders = new ArrayList<>();
+            List<ContextProvider> disableProviders = new ArrayList<>();
+            boolean toggledToolkit = false;
+
             for (int row : treeTable.getSelectedRows()) {
                 Object node = treeTable.getPathForRow(row).getLastPathComponent();
                 if (node instanceof ContextProviderNode pn) {
-                    pn.getUserObject().setProviding(!pn.getUserObject().isProviding());
+                    ContextProvider cp = pn.getUserObject();
+                    if (cp.isProviding()) {
+                        disableProviders.add(cp);
+                    } else {
+                        enableProviders.add(cp);
+                    }
                 } else if (node instanceof ToolkitNode tkn) {
                     tkn.getUserObject().setEnabled(!tkn.getUserObject().isEnabled());
+                    toggledToolkit = true;
                 } else if (node instanceof ResourceNode r2n) {
-                    r2n.getUserObject().setProviding(!r2n.getUserObject().isProviding());
+                    Resource res = r2n.getUserObject();
+                    if (res.isProviding()) {
+                        disableResourceIds.add(res.getId());
+                    } else {
+                        enableResourceIds.add(res.getId());
+                    }
                 }
             }
-            //why refresh on this one only and not in RemoveFromContext?
-            refresh(false);
+
+            if (!enableResourceIds.isEmpty()) {
+                agi.getResourceManager().setProviding(enableResourceIds, true);
+            }
+            if (!disableResourceIds.isEmpty()) {
+                agi.getResourceManager().setProviding(disableResourceIds, false);
+            }
+            if (!enableProviders.isEmpty()) {
+                ContextProviderUiRegistry.getInstance().setProvidingBatch(enableProviders, true, this);
+            }
+            if (!disableProviders.isEmpty()) {
+                ContextProviderUiRegistry.getInstance().setProvidingBatch(disableProviders, false, this);
+            }
+            if (toggledToolkit || !enableProviders.isEmpty() || !disableProviders.isEmpty()) {
+                refresh(false);
+            }
         });
 
         popup.add(openInEditorItem);
@@ -639,9 +629,11 @@ public class ContextPanel extends JPanel {
                         boolean isResource = clickedNode instanceof ResourceNode;
                         boolean isToolkit = clickedNode instanceof ToolkitNode;
                         boolean isProvider = clickedNode instanceof ContextProviderNode;
+                        boolean isRemovableProvider = isProvider
+                                && ContextProviderUiRegistry.getInstance().isRemovable(((ContextProviderNode) clickedNode).getUserObject());
 
                         openInEditorItem.setVisible(isResource);
-                        removeItem.setVisible(isResource);
+                        removeItem.setVisible(isResource || isRemovableProvider);
 
                         toggleItem.setVisible(isToolkit || isProvider || isResource);
 
@@ -659,7 +651,7 @@ public class ContextPanel extends JPanel {
                             if (isResource) {
                                 openInEditorItem.setText("Open Selected in Editor");
                             }
-                            if (isResource) {
+                            if (removeItem.isVisible()) {
                                 removeItem.setText("Remove Selected from Context");
                             }
                             if (toggleItem.isVisible()) {
@@ -738,7 +730,7 @@ public class ContextPanel extends JPanel {
      */
     private void hideSecondaryColumnsByDefault() {
         for (String colName : new String[]{"Instructions", "Declarations", "History", "RAG"}) {
-            org.jdesktop.swingx.table.TableColumnExt col = treeTable.getColumnExt(colName);
+            TableColumnExt col = treeTable.getColumnExt(colName);
             if (col != null) {
                 col.setVisible(false);
             }

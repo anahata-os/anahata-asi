@@ -7,9 +7,9 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Insets;
 import uno.anahata.asi.swing.components.WrapLayout;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
@@ -44,7 +43,6 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.RowFilter;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -60,16 +58,21 @@ import javax.swing.JPopupMenu;
 import uno.anahata.asi.swing.icons.CopyIcon;
 import uno.anahata.asi.swing.icons.SearchIcon;
 import uno.anahata.asi.swing.internal.SwingUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.jdesktop.swingx.JXTable;
+import org.jdesktop.swingx.decorator.AbstractHighlighter;
+import org.jdesktop.swingx.decorator.ComponentAdapter;
 import uno.anahata.asi.AbstractAsiContainer;
 import uno.anahata.asi.agi.provider.AbstractAiProvider;
 import uno.anahata.asi.agi.provider.AbstractModel;
 import uno.anahata.asi.agi.provider.ResponseModality;
+import uno.anahata.asi.internal.JacksonUtils;
 import uno.anahata.asi.swing.components.EnumSetTableCellEditor;
 import uno.anahata.asi.swing.components.ExceptionDialog;
 import uno.anahata.asi.swing.icons.AddIcon;
 import uno.anahata.asi.swing.icons.DeleteIcon;
 import uno.anahata.asi.swing.icons.IconUtils;
+import uno.anahata.asi.swing.icons.MicrophoneIcon;
 import uno.anahata.asi.swing.icons.NewIcon;
 import uno.anahata.asi.swing.icons.RestartIcon;
 import uno.anahata.asi.swing.internal.AnyChangeDocumentListener;
@@ -136,6 +139,11 @@ public class AiModelsPanel extends JPanel {
     private final JToggleButton videoToggle;
 
     /**
+     * Toggle button for filtering by live-capable models.
+     */
+    private final JToggleButton liveToggle;
+
+    /**
      * Checkbox to filter models to only effectively enabled providers.
      */
     private final JCheckBox effectivelyEnabledCheckbox;
@@ -186,17 +194,33 @@ public class AiModelsPanel extends JPanel {
     private AbstractAiProvider targetProvider;
 
     /**
-     * Constructs a new AiModelsPanel with container-aware refresh capabilities.
+     * Reentrancy guard preventing redundant filter/button passes when programmatically updating {@link #providerComboBox}.
+     */
+    private boolean updatingTargetProvider;
+
+    /**
+     * Constructs a new AiModelsPanel showing models across all providers.
      *
      * @param models The initial list of models to display.
-     * @param asiContainer The parent ASI container providing thread pools and
-     * provider registries.
-     * @param modelSelectionCallback A callback for when a model is
-     * double-clicked.
+     * @param asiContainer The parent ASI container providing thread pools and provider registries.
+     * @param modelSelectionCallback A callback for when a model is selected.
      */
     public AiModelsPanel(List<AbstractModel> models, @NonNull AbstractAsiContainer asiContainer, Consumer<AbstractModel> modelSelectionCallback) {
+        this(models, asiContainer, null, modelSelectionCallback);
+    }
+
+    /**
+     * Constructs a new AiModelsPanel with optional single-provider locking in a single layout pass.
+     *
+     * @param models The initial list of models to display.
+     * @param asiContainer The parent ASI container providing thread pools and provider registries.
+     * @param targetProvider Optional provider to lock this panel to (hides provider selector and provider column).
+     * @param modelSelectionCallback A callback for when a model is selected.
+     */
+    public AiModelsPanel(List<AbstractModel> models, @NonNull AbstractAsiContainer asiContainer, AbstractAiProvider targetProvider, Consumer<AbstractModel> modelSelectionCallback) {
         super(new BorderLayout(10, 10));
         this.asiContainer = asiContainer;
+        this.targetProvider = targetProvider;
         this.modelSelectionCallback = modelSelectionCallback;
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
@@ -213,8 +237,11 @@ public class AiModelsPanel extends JPanel {
         }
         providerComboBox = new JComboBox<>(comboModel);
         providerComboBox.setRenderer(new AiProviderRenderer());
-        providerComboBox.setSelectedItem(null);
+        providerComboBox.setSelectedItem(targetProvider);
         providerComboBox.addActionListener(e -> {
+            if (updatingTargetProvider) {
+                return;
+            }
             applyFilter();
             updateAddNewModelsButton();
         });
@@ -226,12 +253,15 @@ public class AiModelsPanel extends JPanel {
         imageToggle = new JToggleButton(ResponseModality.IMAGE.getDisplayName(), IconUtils.getModalityIcon(ResponseModality.IMAGE, 16));
         audioToggle = new JToggleButton(ResponseModality.AUDIO.getDisplayName(), IconUtils.getModalityIcon(ResponseModality.AUDIO, 16));
         videoToggle = new JToggleButton(ResponseModality.VIDEO.getDisplayName(), IconUtils.getModalityIcon(ResponseModality.VIDEO, 16));
+        liveToggle = new JToggleButton("Live", new MicrophoneIcon(16));
+        liveToggle.setToolTipText("Filter by models that support full-duplex live streaming (bidiGenerateContent)");
 
         ActionListener toggleListener = e -> applyFilter();
         textToggle.addActionListener(toggleListener);
         imageToggle.addActionListener(toggleListener);
         audioToggle.addActionListener(toggleListener);
         videoToggle.addActionListener(toggleListener);
+        liveToggle.addActionListener(toggleListener);
 
         effectivelyEnabledCheckbox = new JCheckBox("Effectively Enabled Only");
         effectivelyEnabledCheckbox.setSelected(false);
@@ -265,6 +295,7 @@ public class AiModelsPanel extends JPanel {
         filterPanel.add(imageToggle);
         filterPanel.add(audioToggle);
         filterPanel.add(videoToggle);
+        filterPanel.add(liveToggle);
         filterPanel.add(effectivelyEnabledCheckbox);
         filterPanel.add(refreshButton);
         filterPanel.add(addNewModelsButton);
@@ -412,9 +443,9 @@ public class AiModelsPanel extends JPanel {
         }
 
         // Add SwingX Highlighter for unregistered API models (italic + faint foreground)
-        table.addHighlighter(new org.jdesktop.swingx.decorator.AbstractHighlighter() {
+        table.addHighlighter(new AbstractHighlighter() {
             @Override
-            protected Component doHighlight(Component renderer, org.jdesktop.swingx.decorator.ComponentAdapter adapter) {
+            protected Component doHighlight(Component renderer, ComponentAdapter adapter) {
                 int modelRow = adapter.convertRowIndexToModel(adapter.row);
                 AbstractModel m = tableModel.getModelAt(modelRow);
                 if (m != null && !m.isRegistered()) {
@@ -534,6 +565,13 @@ public class AiModelsPanel extends JPanel {
         table.getColumnExt("Top P").setVisible(false);
         table.getColumnExt("Top K").setVisible(false);
 
+        if (targetProvider != null) {
+            providerComboBox.setEnabled(false);
+            providerComboBox.setVisible(false);
+            providerLabel.setVisible(false);
+            table.getColumnExt("AI Provider").setVisible(false);
+        }
+
         JScrollPane scrollPane = new JScrollPane(table);
         add(scrollPane, BorderLayout.CENTER);
 
@@ -568,6 +606,20 @@ public class AiModelsPanel extends JPanel {
             }
             if (m.getSupportedResponseModalities() != null && !m.getSupportedResponseModalities().isEmpty()) {
                 sb.append("<b>Modalities:</b> ").append(m.getSupportedResponseModalities().stream().map(Enum::name).collect(Collectors.joining(", "))).append("<br>");
+            }
+            if (StringUtils.isNotBlank(m.getBenchmarks())) {
+                String pretty = JacksonUtils.prettyPrintJsonString(m.getBenchmarks());
+                String[] benchLines = pretty.split("\n");
+                StringBuilder benchPreview = new StringBuilder();
+                int limit = Math.min(12, benchLines.length);
+                for (int i = 0; i < limit; i++) {
+                    benchPreview.append(benchLines[i]).append('\n');
+                }
+                if (benchLines.length > limit) {
+                    benchPreview.append("... (").append(benchLines.length - limit).append(" more lines)");
+                }
+                String escaped = benchPreview.toString().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+                sb.append("<b>Benchmarks:</b><pre style='margin:2px 0; font-size:10px;'>").append(escaped).append("</pre>");
             }
             sb.append("<hr style='margin-top: 4px; margin-bottom: 4px;'>");
             sb.append("<i style='color: #888888; font-size: 10px;'>Right-click row to view full metadata dialog</i>");
@@ -675,13 +727,16 @@ public class AiModelsPanel extends JPanel {
     public void setTargetProvider(AbstractAiProvider provider) {
         this.targetProvider = provider;
         if (provider != null) {
-            providerComboBox.setSelectedItem(provider);
-            providerComboBox.setEnabled(false);
-            providerComboBox.setVisible(false);
-            if (providerLabel != null) {
+            updatingTargetProvider = true;
+            try {
+                providerComboBox.setSelectedItem(provider);
+                providerComboBox.setEnabled(false);
+                providerComboBox.setVisible(false);
                 providerLabel.setVisible(false);
+                table.getColumnExt("AI Provider").setVisible(false);
+            } finally {
+                updatingTargetProvider = false;
             }
-            table.getColumnExt("AI Provider").setVisible(false);
             tableModel.setModels(provider.getAllDisplayModels());
             applyFilter();
             updateAddNewModelsButton();
@@ -767,10 +822,9 @@ public class AiModelsPanel extends JPanel {
      * Refreshes the table view with current models from providers.
      */
     private void refreshTableData() {
-        AbstractAiProvider selected = targetProvider != null ? targetProvider : (AbstractAiProvider) providerComboBox.getSelectedItem();
         List<AbstractModel> displayModels;
-        if (selected != null) {
-            displayModels = selected.getAllDisplayModels();
+        if (targetProvider != null) {
+            displayModels = targetProvider.getAllDisplayModels();
         } else if (asiContainer != null) {
             displayModels = asiContainer.getAllProviders().stream()
                     .flatMap(p -> p.getAllDisplayModels().stream())
@@ -896,6 +950,7 @@ public class AiModelsPanel extends JPanel {
         if (imageToggle.isSelected()) selectedModalities.add(ResponseModality.IMAGE);
         if (audioToggle.isSelected()) selectedModalities.add(ResponseModality.AUDIO);
         if (videoToggle.isSelected()) selectedModalities.add(ResponseModality.VIDEO);
+        boolean liveOnly = liveToggle.isSelected();
 
         Pattern pattern = null;
         if (!queryText.isEmpty()) {
@@ -925,7 +980,12 @@ public class AiModelsPanel extends JPanel {
                     return false;
                 }
 
-                // 3. Modalities & Query Pattern Filter (delegates directly to m.matches)
+                // 3. Live Model Filter
+                if (liveOnly && !m.isSupportsLive()) {
+                    return false;
+                }
+
+                // 4. Modalities & Query Pattern Filter (delegates directly to m.matches)
                 return m.matches(finalPattern, selectedModalities);
             }
         });
@@ -946,7 +1006,7 @@ public class AiModelsPanel extends JPanel {
         progressBar.setVisible(true);
         statusLabel.setText("Refreshing models from API...");
 
-        new SwingTask<List<AbstractModel>>(this, targetContainer, "Refreshing Models", () -> {
+        new SwingTask<>(this, targetContainer, "Refreshing Models", () -> {
             List<AbstractAiProvider> targetProviders = singleProvider != null 
                     ? List.of(singleProvider)
                     : targetContainer.getAllProviders().stream().filter(AbstractAiProvider::isEnabled).collect(Collectors.toList());
@@ -965,12 +1025,16 @@ public class AiModelsPanel extends JPanel {
             }
             return accumulatedModels;
         }, accumulatedModels -> {
-            tableModel.setModels(accumulatedModels);
+            if (targetProvider != null) {
+                tableModel.setModels(accumulatedModels);
+            } else {
+                refreshTableData();
+            }
             applyFilter();
             updateAddNewModelsButton();
             refreshButton.setEnabled(true);
             progressBar.setVisible(false);
-            statusLabel.setText("Refreshed API models (" + accumulatedModels.size() + " total models).");
+            statusLabel.setText("Refreshed API models (" + tableModel.getRowCount() + " models visible).");
         }, error -> {
             log.error("Error refreshing models", error);
             refreshButton.setEnabled(true);
@@ -984,17 +1048,29 @@ public class AiModelsPanel extends JPanel {
      */
     private class Column0CellRenderer implements TableCellRenderer {
 
+        /** Panel container holding the centered cell component. */
         private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 2));
+        /** Checkbox component displayed for registered models. */
         private final JCheckBox checkBox = new JCheckBox();
+        /** Add button displayed for newly discovered unregistered models. */
         private final JButton addBtn = new JButton("Add", new AddIcon(12));
 
+        /**
+         * Constructs a new Column0CellRenderer instance.
+         */
         public Column0CellRenderer() {
             panel.setOpaque(true);
             checkBox.setOpaque(false);
             addBtn.setFont(addBtn.getFont().deriveFont(11f));
-            addBtn.setMargin(new java.awt.Insets(1, 4, 1, 4));
+            addBtn.setMargin(new Insets(1, 4, 1, 4));
         }
 
+        /**
+         * {@inheritDoc}
+         * <p>
+         * Renders a checkbox for registered models or an Add button for unregistered models.
+         * </p>
+         */
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             int modelRow = table.convertRowIndexToModel(row);
@@ -1018,16 +1094,23 @@ public class AiModelsPanel extends JPanel {
      */
     private class Column0CellEditor extends AbstractCellEditor implements TableCellEditor {
 
+        /** Panel container holding the centered editor component. */
         private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 2));
+        /** Checkbox component displayed for toggling registered model enabled state. */
         private final JCheckBox checkBox = new JCheckBox();
+        /** Add button displayed for registering an unregistered model. */
         private final JButton addBtn = new JButton("Add", new AddIcon(12));
+        /** The model entity currently being edited in this cell. */
         private AbstractModel editingModel;
 
+        /**
+         * Constructs a new Column0CellEditor and configures action listeners.
+         */
         public Column0CellEditor() {
             panel.setOpaque(true);
             checkBox.setOpaque(false);
             addBtn.setFont(addBtn.getFont().deriveFont(11f));
-            addBtn.setMargin(new java.awt.Insets(1, 4, 1, 4));
+            addBtn.setMargin(new Insets(1, 4, 1, 4));
 
             addBtn.addActionListener(e -> {
                 if (editingModel != null && editingModel.getProvider() != null) {
@@ -1055,6 +1138,12 @@ public class AiModelsPanel extends JPanel {
             });
         }
 
+        /**
+         * {@inheritDoc}
+         * <p>
+         * Prepares the editor component (checkbox or add button) for the target row.
+         * </p>
+         */
         @Override
         public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row, int column) {
             int modelRow = table.convertRowIndexToModel(row);
@@ -1072,6 +1161,12 @@ public class AiModelsPanel extends JPanel {
             return panel;
         }
 
+        /**
+         * {@inheritDoc}
+         * <p>
+         * Returns the edited model entity.
+         * </p>
+         */
         @Override
         public Object getCellEditorValue() {
             return editingModel;
@@ -1083,18 +1178,30 @@ public class AiModelsPanel extends JPanel {
      */
     private class ModelActionsCellRenderer implements TableCellRenderer {
 
+        /** Panel container holding action buttons. */
         private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 2));
+        /** Button for removing a model from local storage. */
         private final JButton removeBtn = new JButton("Remove", new DeleteIcon(12));
+        /** Button for resetting a model with discrepancies back to API specifications. */
         private final JButton resetBtn = new JButton("Reset", new RestartIcon(12));
 
+        /**
+         * Constructs a new ModelActionsCellRenderer instance.
+         */
         public ModelActionsCellRenderer() {
             panel.setOpaque(true);
             removeBtn.setFont(removeBtn.getFont().deriveFont(11f));
-            removeBtn.setMargin(new java.awt.Insets(1, 4, 1, 4));
+            removeBtn.setMargin(new Insets(1, 4, 1, 4));
             resetBtn.setFont(resetBtn.getFont().deriveFont(11f));
-            resetBtn.setMargin(new java.awt.Insets(1, 4, 1, 4));
+            resetBtn.setMargin(new Insets(1, 4, 1, 4));
         }
 
+        /**
+         * {@inheritDoc}
+         * <p>
+         * Displays Remove and Reset action buttons for registered models.
+         * </p>
+         */
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             int modelRow = table.convertRowIndexToModel(row);
@@ -1117,17 +1224,24 @@ public class AiModelsPanel extends JPanel {
      */
     private class ModelActionsCellEditor extends AbstractCellEditor implements TableCellEditor {
 
+        /** Panel container holding action buttons. */
         private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 2));
+        /** Button for removing a model from local storage. */
         private final JButton removeBtn = new JButton("Remove", new DeleteIcon(12));
+        /** Button for resetting a model with discrepancies back to API specifications. */
         private final JButton resetBtn = new JButton("Reset", new RestartIcon(12));
+        /** The model entity currently target of action buttons in this cell. */
         private AbstractModel editingModel;
 
+        /**
+         * Constructs a new ModelActionsCellEditor and configures action listeners.
+         */
         public ModelActionsCellEditor() {
             panel.setOpaque(true);
             removeBtn.setFont(removeBtn.getFont().deriveFont(11f));
-            removeBtn.setMargin(new java.awt.Insets(1, 4, 1, 4));
+            removeBtn.setMargin(new Insets(1, 4, 1, 4));
             resetBtn.setFont(resetBtn.getFont().deriveFont(11f));
-            resetBtn.setMargin(new java.awt.Insets(1, 4, 1, 4));
+            resetBtn.setMargin(new Insets(1, 4, 1, 4));
 
             removeBtn.addActionListener(e -> {
                 if (editingModel != null) {
@@ -1161,6 +1275,12 @@ public class AiModelsPanel extends JPanel {
             });
         }
 
+        /**
+         * {@inheritDoc}
+         * <p>
+         * Prepares the editor action buttons for the selected model row.
+         * </p>
+         */
         @Override
         public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row, int column) {
             int modelRow = table.convertRowIndexToModel(row);
@@ -1177,6 +1297,12 @@ public class AiModelsPanel extends JPanel {
             return panel;
         }
 
+        /**
+         * {@inheritDoc}
+         * <p>
+         * Returns the edited model entity.
+         * </p>
+         */
         @Override
         public Object getCellEditorValue() {
             return editingModel;

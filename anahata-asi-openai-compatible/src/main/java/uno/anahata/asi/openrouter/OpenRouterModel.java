@@ -125,7 +125,13 @@ public class OpenRouterModel extends OpenAiCompatibleModel {
             }
         }
 
-        // 9. Description & Pricing Smuggle
+        // 9. Benchmarks (preserved raw so new/renamed OpenRouter benchmark schemas never break)
+        JsonNode benchmarksNode = node.path("benchmarks");
+        if (benchmarksNode.isObject() && !benchmarksNode.isEmpty()) {
+            setBenchmarks(benchmarksNode.toString());
+        }
+
+        // 10. Description & Pricing Smuggle
         String baseDesc = node.path("description").asText("").trim();
         JsonNode pricing = node.path("pricing");
         String pricingTag = "";

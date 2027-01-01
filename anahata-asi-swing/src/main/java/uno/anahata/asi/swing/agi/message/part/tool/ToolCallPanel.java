@@ -6,6 +6,8 @@ package uno.anahata.asi.swing.agi.message.part.tool;
 import uno.anahata.asi.swing.agi.message.part.tool.param.ParameterRenderer;
 import uno.anahata.asi.swing.agi.message.part.tool.param.ParameterRendererFactory;
 import uno.anahata.asi.swing.agi.message.part.AbstractPartPanel;
+import uno.anahata.asi.agi.live.LiveResponseScheduling;
+import uno.anahata.asi.swing.components.DisplayableListCellRenderer;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -30,7 +32,6 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
-import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
@@ -113,6 +114,10 @@ public class ToolCallPanel extends AbstractPartPanel<AbstractToolCall<?, ?>> {
     private JComboBox<ToolPermission> permissionCombo;
     /** Control for viewing/overriding tool execution status. */
     private JComboBox<ToolExecutionStatus> statusCombo;
+    /** Control for Live response scheduling strategy (When Idle, Interrupt, Silent). */
+    private JComboBox<LiveResponseScheduling> schedulingCombo;
+    /** Panel hosting Live response scheduling controls, visible only during active Live sessions. */
+    private JPanel schedulingPanel;
     /** Button to execute or stop the tool. */
     private JButton runButton;
     /** Button to decline the tool call. */
@@ -125,7 +130,29 @@ public class ToolCallPanel extends AbstractPartPanel<AbstractToolCall<?, ?>> {
     private boolean updatingControls = false;
 
     /**
+     * Last output text materialized into {@link #outputArea}, preventing
+     * redundant {@code setText} re-tokenization on the EDT.
+     */
+    private String renderedOutput;
+    /**
+     * Last log text materialized into {@link #logsArea}, preventing redundant
+     * {@code setText} re-tokenization on the EDT.
+     */
+    private String renderedLogs;
+    /**
+     * Last error text materialized into {@link #errorArea}, preventing
+     * redundant {@code setText} re-tokenization on the EDT.
+     */
+    private String renderedError;
+    /**
+     * Indicates whether {@link #attachmentsPanel} needs re-rendering when the
+     * Attachments tab becomes visible.
+     */
+    private boolean attachmentsDirty = false;
+
+    /**
      * Constructs a new ToolCallPanel.
+     *
      * @param agiPanel The parent panel.
      * @param part The tool call part.
      */
@@ -135,6 +162,9 @@ public class ToolCallPanel extends AbstractPartPanel<AbstractToolCall<?, ?>> {
         new EdtPropertyChangeListener(this, part, null, this::handlePropertyChange);
         new EdtPropertyChangeListener(this, part.getResponse(), null, this::handlePropertyChange);
         new EdtPropertyChangeListener(this, part.getTool(), "permission", evt -> {
+            if (permissionCombo == null) {
+                return;
+            }
             ToolPermission tp = (ToolPermission) evt.getNewValue();
             updatingControls = true;
             try {
@@ -147,19 +177,23 @@ public class ToolCallPanel extends AbstractPartPanel<AbstractToolCall<?, ?>> {
     }
 
     /**
-     * Handles property change events from the tool call or response.
-     * It avoids full re-renders for purely metadata changes like token counts.
-     * 
+     * Handles property change events from the tool call or response. It avoids
+     * full re-renders for purely metadata changes like token counts.
+     *
      * @param evt The property change event.
      */
     private void handlePropertyChange(PropertyChangeEvent evt) {
         String prop = evt.getPropertyName();
         if ("tokenCount".equals(prop)) {
             updateHeaderInfoText();
-        } else if ("expanded".equals(prop)) {
+        } else if ("expanded".equals(prop) && evt.getSource() == getPart().getResponse()) {
             if (resultsTabbedPane != null) {
                 AbstractToolResponse<?> response = getPart().getResponse();
-                resultsTabbedPane.setVisible(response.isExpanded());
+                boolean expanded = response.isExpanded();
+                resultsTabbedPane.setVisible(expanded);
+                if (expanded) {
+                    materializeSelectedResultTab();
+                }
                 revalidate();
                 repaint();
             }
@@ -168,8 +202,8 @@ public class ToolCallPanel extends AbstractPartPanel<AbstractToolCall<?, ?>> {
         }
     }
 
-    /** 
-     * {@inheritDoc} 
+    /**
+     * {@inheritDoc}
      * <p>Implementation details: Orchestrates the update of arguments, results, and bottom controls.</p>
      */
     @Override
@@ -217,6 +251,7 @@ public class ToolCallPanel extends AbstractPartPanel<AbstractToolCall<?, ?>> {
 
         // --- Response Panel (Middle) ---
         resultsTabbedPane = new AdjustingTabPane(150);
+        resultsTabbedPane.addChangeListener(e -> materializeSelectedResultTab());
 
         UITheme theme = agiConfig.getTheme();
         MouseAdapter collapseOnDoubleClick = new MouseAdapter() {
@@ -347,6 +382,25 @@ public class ToolCallPanel extends AbstractPartPanel<AbstractToolCall<?, ?>> {
         statusPanel.add(toolProgressBar);
         controlsRow.add(statusPanel);
 
+        // Live Response Scheduling combo (When Idle, Interrupt, Silent)
+        schedulingCombo = new JComboBox<>(LiveResponseScheduling.values());
+        schedulingCombo.setRenderer(new DisplayableListCellRenderer());
+        schedulingCombo.setToolTipText("Live model response scheduling strategy (When Idle, Interrupt, Silent)");
+        schedulingCombo.addActionListener(e -> {
+            if (updatingControls) {
+                return;
+            }
+            LiveResponseScheduling sched = (LiveResponseScheduling) schedulingCombo.getSelectedItem();
+            getPart().getResponse().setScheduling(sched);
+        });
+
+        schedulingPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        schedulingPanel.setOpaque(false);
+        schedulingPanel.add(new JLabel("Scheduling:"));
+        schedulingPanel.add(schedulingCombo);
+        schedulingPanel.setVisible(false);
+        controlsRow.add(schedulingPanel);
+
         // Tool Response Json Link
         jsonLink = new CodeHyperlink("Tool Response Json",
                 () -> "Tool Response: " + getPart().getToolName(),
@@ -443,45 +497,30 @@ public class ToolCallPanel extends AbstractPartPanel<AbstractToolCall<?, ?>> {
 
     /**
      * Renders the execution results (output, logs, errors, attachments).
+     *
      * @param response The tool response context.
      */
     private void renderResults(AbstractToolResponse<?> response) {
-        // 1. Prepare content
-        String output = response.getResult() != null ? response.getResult().toString() : "";
-        boolean hasOutput = !output.isEmpty();
-        if (hasOutput) {
-            outputArea.setText(output);
-            outputArea.setCaretPosition(0);
-        } else {
-            outputArea.setText("");
-        }
-
+        // 1. Cheap O(1) presence checks without pushing massive strings into RSyntaxTextArea
+        Object rawResult = response.getResult();
+        boolean hasOutput = rawResult != null && !(rawResult instanceof String s && s.isEmpty());
         boolean hasAttachments = !response.getAttachments().isEmpty();
-        if (hasAttachments) {
-            attachmentsPanel.render(response);
-        }
+        boolean hasLogs = !response.getLogs().isEmpty();
+        boolean hasError = response.getErrors() != null && !response.getErrors().isEmpty();
 
-        StringBuilder logsBuilder = new StringBuilder();
-        for (String log : new ArrayList<>(response.getLogs())) {//wrapping into arraylist to avoid cme
-            logsBuilder.append("• ").append(log).append("\n");
+        if (!hasOutput && renderedOutput != null && !renderedOutput.isEmpty()) {
+            outputArea.setText("");
+            renderedOutput = "";
         }
-        String logs = logsBuilder.toString();
-        boolean hasLogs = !logs.isEmpty();
-        if (hasLogs) {
-            logsArea.setText(logs);
-            logsArea.setCaretPosition(0);
-        } else {
+        if (!hasLogs && renderedLogs != null && !renderedLogs.isEmpty()) {
             logsArea.setText("");
+            renderedLogs = "";
         }
-
-        String error = response.getErrors() != null ? response.getErrors() : "";
-        boolean hasError = !error.isEmpty();
-        if (hasError) {
-            errorArea.setText(error);
-            errorArea.setCaretPosition(0);
-        } else {
+        if (!hasError && renderedError != null && !renderedError.isEmpty()) {
             errorArea.setText("");
+            renderedError = "";
         }
+        attachmentsDirty = hasAttachments;
 
         // 2. Sync Tabs (Order: Output, Attachments, Logs, Error)
         syncTab(outputScrollPane, "Output", hasOutput, 0);
@@ -510,9 +549,59 @@ public class ToolCallPanel extends AbstractPartPanel<AbstractToolCall<?, ?>> {
             if (resultsTabbedPane.getSelectedIndex() == -1 && resultsTabbedPane.getTabCount() > 0) {
                 resultsTabbedPane.setSelectedIndex(0);
             }
+
+            if (response.isExpanded()) {
+                materializeSelectedResultTab();
+            }
         }
     }
-    
+
+    /**
+     * Lazily populates only the currently selected result tab (Output, Logs,
+     * Error, or Attachments) when the response panel is expanded, avoiding EDT
+     * stalls on huge (e.g. 250K-token) tool outputs while collapsed or
+     * unselected.
+     */
+    private void materializeSelectedResultTab() {
+        if (resultsTabbedPane == null) {
+            return;
+        }
+        AbstractToolResponse<?> response = getPart().getResponse();
+        if (!response.isExpanded()) {
+            return;
+        }
+        Component selected = resultsTabbedPane.getSelectedComponent();
+        if (selected == outputScrollPane) {
+            String output = response.getResult() != null ? response.getResult().toString() : "";
+            if (!output.equals(renderedOutput)) {
+                outputArea.setText(output);
+                outputArea.setCaretPosition(0);
+                renderedOutput = output;
+            }
+        } else if (selected == logsScrollPane) {
+            StringBuilder logsBuilder = new StringBuilder();
+            for (String logEntry : new ArrayList<>(response.getLogs())) {
+                logsBuilder.append("• ").append(logEntry).append("\n");
+            }
+            String logs = logsBuilder.toString();
+            if (!logs.equals(renderedLogs)) {
+                logsArea.setText(logs);
+                logsArea.setCaretPosition(0);
+                renderedLogs = logs;
+            }
+        } else if (selected == errorScrollPane) {
+            String error = response.getErrors() != null ? response.getErrors() : "";
+            if (!error.equals(renderedError)) {
+                errorArea.setText(error);
+                errorArea.setCaretPosition(0);
+                renderedError = error;
+            }
+        } else if (selected == attachmentsPanel && attachmentsDirty) {
+            attachmentsPanel.render(response);
+            attachmentsDirty = false;
+        }
+    }
+
     /**
      * Synchronizes a tab's presence and position within the resultsTabbedPane.
      * @param rank The ordering rank of the tab.
@@ -570,6 +659,14 @@ public class ToolCallPanel extends AbstractPartPanel<AbstractToolCall<?, ?>> {
             permissionCombo.setForeground(SwingAgiConfig.getColor(tp));
             statusCombo.setSelectedItem(response.getStatus());
             statusCombo.setForeground(SwingAgiConfig.getColor(response.getStatus()));
+            
+            boolean isLive = call.getAgi() != null && call.getAgi().getActiveLiveSession().isPresent();
+            if (schedulingPanel != null) {
+                schedulingPanel.setVisible(isLive);
+                if (isLive && response.getScheduling() != null) {
+                    schedulingCombo.setSelectedItem(response.getScheduling());
+                }
+            }
             
             if (!feedbackField.getText().equals(response.getUserFeedback())) {
                 feedbackField.setText(response.getUserFeedback());

@@ -5,7 +5,6 @@ package uno.anahata.asi.swing.agi.context;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -108,9 +107,6 @@ public class ContextProviderDetailsPanel extends JPanel {
             if (!syncing && currentProvider != null) {
                 currentProvider.setProviding(providingCheckbox.isSelected());
                 updateEffectivelyProviding();
-                if (currentProvider instanceof Resource res) {
-                    res.setProviding(providingCheckbox.isSelected());
-                }
                 agiPanel.getContextPanel().refresh(false);
             }
         });
@@ -125,9 +121,7 @@ public class ContextProviderDetailsPanel extends JPanel {
         zoneCombo.addActionListener(e -> {
             if (!syncing && currentProvider != null) {
                 PromptZonePreference selected = (PromptZonePreference) zoneCombo.getSelectedItem();
-                if (currentProvider instanceof Resource res) {
-                    res.setPromptZonePreference(selected);
-                }
+                currentProvider.setPromptZonePreference(selected);
                 updateTelemetry();
                 agiPanel.getContextPanel().refresh(false);
             }

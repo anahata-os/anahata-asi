@@ -100,6 +100,21 @@ public class Webcam extends AnahataToolkit {
     private static final long FIRST_FRAME_WAIT_MS = 1800L;
 
     /**
+     * Number of consecutive empty or failed OpenCV frame reads before releasing
+     * the stale capture handle and reconnecting.
+     */
+    private static final int MAX_CONSECUTIVE_READ_FAILURES = 5;
+    /**
+     * Initial wait in milliseconds before attempting to reopen a disconnected
+     * camera handle.
+     */
+    private static final long RECONNECT_INITIAL_DELAY_MS = 1000L;
+    /**
+     * Maximum capped wait in milliseconds between camera reconnect probes so
+     * replugged USB webcams rehook rapidly.
+     */
+    private static final long RECONNECT_MAX_DELAY_MS = 3000L;
+    /**
      * Tracks whether the OpenCV native library has been loaded into the JVM.
      */
     private static volatile boolean openCvLoaded;
@@ -892,12 +907,18 @@ public class Webcam extends AnahataToolkit {
     }
 
     /**
-     * Dedicated native grabber loop executed per shared camera. Owns its
-     * {@link VideoCapture} and {@link Mat} exclusively so {@code read()} and
-     * {@code release()} never race natively.
+     * Dedicated native grabber loop executed per shared camera with automatic
+     * USB hot-unplug/replug and RTSP stream recovery.
+     * <p>
+     * Owns its {@link VideoCapture} and {@link Mat} exclusively so
+     * {@code read()} and {@code release()} never race natively. If opening
+     * fails or {@link #MAX_CONSECUTIVE_READ_FAILURES} consecutive frame reads
+     * fail (e.g. a nudged USB cable or dropped RTSP connection), the stale
+     * native handle is immediately released so the OS frees the V4L2 device
+     * node, and the loop automatically reconnects with capped backoff.</p>
      *
-     * @param cam Target camera descriptor.
      * @param runtime Runtime state holder for this grabber.
+     * @param cam Target camera descriptor.
      */
     private void runGrabberLoop(CameraInstance cam, CameraRuntime runtime) {
         try {
@@ -909,43 +930,77 @@ public class Webcam extends AnahataToolkit {
             return;
         }
 
-        VideoCapture cap = null;
         Mat mat = new Mat();
-        long lastPublishedMs = 0L;
+        long reconnectDelayMs = RECONNECT_INITIAL_DELAY_MS;
         try {
-            cap = openCapture(cam);
-            if (!cap.isOpened()) {
-                runtime.lastError = "Could not open " + (cam.isUrlCamera() ? maskCredentials(cam.getStreamUrl()) : "USB device " + cam.getDeviceIdx());
-                log.warn("Could not open camera {}", cam.getId());
-                return;
-            }
-            runtime.lastError = null;
             while (runtime.running && !Thread.currentThread().isInterrupted()) {
-                if (!cap.read(mat) || mat.empty()) {
-                    runtime.lastError = "Empty frame — retrying...";
-                    sleepQuietly(200L);
-                    continue;
-                }
-                long now = System.currentTimeMillis();
-                if (now - lastPublishedMs >= MIN_PREVIEW_PUBLISH_INTERVAL_MS) {
-                    BufferedImage image = matToBufferedImage(mat);
-                    int w = image.getWidth();
-                    int h = image.getHeight();
-                    runtime.latestFrame = new CapturedFrame(image, w, h, now);
+                VideoCapture cap = null;
+                try {
+                    cap = openCapture(cam);
+                    if (!cap.isOpened()) {
+                        runtime.latestFrame = null;
+                        runtime.lastError = "Disconnected — waiting to reconnect ("
+                                + (cam.isUrlCamera() ? maskCredentials(cam.getStreamUrl()) : "USB device " + cam.getDeviceIdx()) + ")";
+                        log.warn("Could not open camera {} — retrying in {}ms", cam.getId(), reconnectDelayMs);
+                        sleepQuietly(reconnectDelayMs);
+                        reconnectDelayMs = Math.min(RECONNECT_MAX_DELAY_MS, reconnectDelayMs + 500L);
+                        continue;
+                    }
+
+                    log.info("Camera {} connected and streaming.", cam.getId());
                     runtime.lastError = null;
-                    lastPublishedMs = now;
-                    cam.setResolution(w + "x" + h);
+                    reconnectDelayMs = RECONNECT_INITIAL_DELAY_MS;
+                    long lastPublishedMs = 0L;
+                    int consecutiveFailures = 0;
+
+                    while (runtime.running && !Thread.currentThread().isInterrupted()) {
+                        if (!cap.read(mat) || mat.empty()) {
+                            consecutiveFailures++;
+                            if (consecutiveFailures >= MAX_CONSECUTIVE_READ_FAILURES) {
+                                runtime.latestFrame = null;
+                                runtime.lastError = "Camera disconnected — reconnecting...";
+                                log.warn("Camera {} lost signal ({} consecutive read failures); releasing handle to reconnect.",
+                                        cam.getId(), consecutiveFailures);
+                                break;
+                            }
+                            runtime.lastError = "Signal interrupted — retrying (" + consecutiveFailures + "/" + MAX_CONSECUTIVE_READ_FAILURES + ")...";
+                            sleepQuietly(150L);
+                            continue;
+                        }
+                        consecutiveFailures = 0;
+                        long now = System.currentTimeMillis();
+                        if (now - lastPublishedMs >= MIN_PREVIEW_PUBLISH_INTERVAL_MS) {
+                            BufferedImage image = matToBufferedImage(mat);
+                            int w = image.getWidth();
+                            int h = image.getHeight();
+                            runtime.latestFrame = new CapturedFrame(image, w, h, now);
+                            runtime.lastError = null;
+                            lastPublishedMs = now;
+                            cam.setResolution(w + "x" + h);
+                        }
+                    }
+                } catch (Throwable t) {
+                    runtime.latestFrame = null;
+                    runtime.lastError = "Capture error (" + t.getMessage() + ") — reconnecting...";
+                    log.warn("Grabber read failed for camera {} — releasing handle to reconnect: {}", cam.getId(), t.getMessage(), t);
+                } finally {
+                    if (cap != null) {
+                        try {
+                            cap.release();
+                        } catch (Throwable releaseErr) {
+                            log.debug("Ignoring VideoCapture.release() error for {}: {}", cam.getId(), releaseErr.getMessage());
+                        }
+                    }
+                }
+
+                if (runtime.running && !Thread.currentThread().isInterrupted()) {
+                    sleepQuietly(reconnectDelayMs);
+                    reconnectDelayMs = Math.min(RECONNECT_MAX_DELAY_MS, reconnectDelayMs + 500L);
                 }
             }
-        } catch (Throwable t) {
-            runtime.lastError = t.getMessage();
-            log.error("Grabber loop failed for camera {}", cam.getId(), t);
         } finally {
             runtime.running = false;
             mat.release();
-            if (cap != null) {
-                cap.release();
-            }
         }
     }
 
