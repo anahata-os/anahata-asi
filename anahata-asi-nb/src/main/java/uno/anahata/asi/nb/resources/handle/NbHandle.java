@@ -176,7 +176,7 @@ public class NbHandle extends IdeHandle implements FileChangeListener {
             if (originalFile.equals(this.fileObject)) {
                 matches = true;
             } else {
-                java.net.URI origUri = originalFile.toURI();
+                URI origUri = originalFile.toURI();
                 if (origUri.equals(this.uri)) {
                     matches = true;
                 } else if (this.path != null && origUri.getPath() != null && origUri.getPath().equals(this.path)) {
@@ -462,6 +462,7 @@ public class NbHandle extends IdeHandle implements FileChangeListener {
                 log.error("Could not label Local History for " + getName(), t);
             }
         }
+        invalidateAnnexCache();
     }
 
     /**
@@ -546,6 +547,7 @@ public class NbHandle extends IdeHandle implements FileChangeListener {
      */
     @Override
     public void fileChanged(FileEvent fe) {
+        invalidateAnnexCache();
         if (owner != null) {
             owner.markDirty();
         }
@@ -588,6 +590,7 @@ public class NbHandle extends IdeHandle implements FileChangeListener {
      */
     @Override
     public void fileDeleted(FileEvent fe) {
+        invalidateAnnexCache();
         if (owner != null) {
             owner.markDirty();
         }

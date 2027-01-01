@@ -3,6 +3,8 @@ package uno.anahata.asi.ide.resources.handle;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -62,6 +64,74 @@ public abstract class IdeHandle extends ResourceHandle implements Rebindable {
     protected IdeHandleAnnexScope annexScope;
 
     /**
+     * Monotonic in-memory generation counter incremented whenever this handle writes, moves,
+     * rebinds, or receives an IDE filesystem/local-history change notification.
+     */
+    private transient volatile long annexGeneration = 0L;
+
+    /**
+     * Lazily resolved {@code .git} metadata directory for this handle's local filesystem path.
+     */
+    private transient volatile Path cachedGitDir;
+
+    /**
+     * Whether {@link #cachedGitDir} has been resolved for the current path.
+     */
+    private transient volatile boolean gitDirResolved = false;
+
+    /**
+     * Immutable snapshot holding the last ACID-validated VCS diff and history markdown sections.
+     */
+    private transient volatile CachedAnnex cachedAnnex;
+
+    /**
+     * Invalidates all cached VCS diff and history annex snapshots for this handle,
+     * forcing a fresh evaluation on the next {@link #getAnnex()} call.
+     */
+    public void invalidateAnnexCache() {
+        this.cachedAnnex = null;
+        this.cachedGitDir = null;
+        this.gitDirResolved = false;
+        this.annexGeneration++;
+    }
+
+    /**
+     * Returns an optional host-IDE modification stamp (such as an open editor document's
+     * monotonic revision counter) included in the ACID annex cache key.
+     * <p>
+     * Subclasses may override this method to bind cache validity to native IDE VFS or
+     * document modification counters. Defaults to {@code 0L}.
+     * </p>
+     *
+     * @return The host IDE modification stamp.
+     */
+    protected long getIdeAnnexStamp() {
+        return 0L;
+    }
+
+    /**
+     * Lazily resolves and caches the owning {@code .git} metadata directory for this handle's
+     * local path, re-validating if the directory was removed or relocated.
+     *
+     * @return The {@code .git} directory path, or {@code null} if outside a Git repository.
+     */
+    private Path resolveCachedGitDir() {
+        if (path == null) {
+            return null;
+        }
+        if (gitDirResolved) {
+            Path dir = cachedGitDir;
+            if (dir == null || Files.isDirectory(dir)) {
+                return dir;
+            }
+        }
+        Path resolved = GitRepoFingerprint.resolveGitDir(Paths.get(path));
+        this.cachedGitDir = resolved;
+        this.gitDirResolved = true;
+        return resolved;
+    }
+
+    /**
      * Resolves the effective annex scope for this handle.
      *
      * @return The effective {@link IdeHandleAnnexScope}.
@@ -110,6 +180,7 @@ public abstract class IdeHandle extends ResourceHandle implements Rebindable {
             this.uri = uri;
             this.path = (uri != null) ? uri.getPath() : null;
         }
+        invalidateAnnexCache();
     }
 
     /**
@@ -238,17 +309,59 @@ public abstract class IdeHandle extends ResourceHandle implements Rebindable {
      * <p>
      * Implementation details: Aggregates live VCS diff to pristine base,
      * live code inspection hints, and recent commit/local history into the resource prompt annex.
+     * VCS diff and recent history sections are backed by an ACID-transactional cache keyed on
+     * file timestamp/size, unsaved editor state, IDE document stamp, local invalidation generation,
+     * active annex scope, and {@link GitRepoFingerprint}. Static code inspection hints are always
+     * evaluated live because edits in other files can introduce diagnostics without touching this file.
      * </p>
      */
     @Override
     public List<String> getAnnex() {
         List<String> annex = new ArrayList<>();
         IdeHandleAnnexScope scope = getEffectiveAnnexScope();
+
+        boolean modified = isModified();
+        boolean vcsPresent = owner != null && owner.getAgi() != null
+                && owner.getAgi().getToolkit(AbstractVCS.class).isPresent();
+        GitRepoFingerprint gitFingerprint = (path != null) ? GitRepoFingerprint.capture(resolveCachedGitDir()) : null;
+        AnnexCacheKey currentKey = (gitFingerprint != null)
+                ? new AnnexCacheKey(
+                        path,
+                        exists(),
+                        getLastModified(),
+                        length(),
+                        modified,
+                        getIdeAnnexStamp(),
+                        annexGeneration,
+                        vcsPresent,
+                        scope.isDiffToHead(),
+                        scope.getHistoryItems(),
+                        gitFingerprint)
+                : null;
+
+        CachedAnnex snapshot = this.cachedAnnex;
+        AnnexCacheKey nextDiffKey = snapshot != null ? snapshot.diffKey() : null;
+        String nextDiffMd = snapshot != null ? snapshot.diffMarkdown() : null;
+        AnnexCacheKey nextHistoryKey = snapshot != null ? snapshot.historyKey() : null;
+        String nextHistoryMd = snapshot != null ? snapshot.historyMarkdown() : null;
+        boolean cacheUpdated = false;
+
         if (isTextual()) {
             if (scope.isDiffToHead()) {
-                VcsDiff diff = getDiffToHead();
-                if (diff != null && diff.hasChanges() && !diff.isNewFile()) {
-                    annex.add(diff.toMarkdown());
+                String diffMd;
+                if (currentKey != null && !modified && currentKey.equals(nextDiffKey) && nextDiffMd != null) {
+                    diffMd = nextDiffMd;
+                } else {
+                    VcsDiff diff = getDiffToHead();
+                    diffMd = (diff != null && diff.hasChanges() && !diff.isNewFile()) ? diff.toMarkdown() : "";
+                    if (currentKey != null && !modified) {
+                        nextDiffKey = currentKey;
+                        nextDiffMd = diffMd;
+                        cacheUpdated = true;
+                    }
+                }
+                if (!diffMd.isEmpty()) {
+                    annex.add(diffMd);
                 }
             }
             if (scope.isIncludeHints()) {
@@ -262,14 +375,79 @@ public abstract class IdeHandle extends ResourceHandle implements Rebindable {
             }
         }
         if (scope.getHistoryItems() > 0) {
-            List<HistoryEntry> history = getHistory(scope.getHistoryItems());
-            if (history != null && !history.isEmpty()) {
-                String md = HistoryEntry.toMarkdownTable(getName(), history);
-                if (md != null && !md.isBlank()) {
-                    annex.add("### Recent History (`" + getName() + "`):\n" + md);
+            String historyMd;
+            if (currentKey != null && currentKey.equals(nextHistoryKey) && nextHistoryMd != null) {
+                historyMd = nextHistoryMd;
+            } else {
+                List<HistoryEntry> history = getHistory(scope.getHistoryItems());
+                if (history != null && !history.isEmpty()) {
+                    String md = HistoryEntry.toMarkdownTable(getName(), history);
+                    historyMd = (md != null && !md.isBlank())
+                            ? "### Recent History (`" + getName() + "`):\n" + md
+                            : "";
+                } else {
+                    historyMd = "";
+                }
+                if (currentKey != null) {
+                    nextHistoryKey = currentKey;
+                    nextHistoryMd = historyMd;
+                    cacheUpdated = true;
                 }
             }
+            if (!historyMd.isEmpty()) {
+                annex.add(historyMd);
+            }
         }
+
+        if (cacheUpdated) {
+            this.cachedAnnex = new CachedAnnex(nextDiffKey, nextDiffMd, nextHistoryKey, nextHistoryMd);
+        }
+
         return annex;
+    }
+
+    /**
+     * Immutable ACID cache key capturing all file, editor, IDE, scope, and Git repository
+     * dimensions that determine a resource's VCS diff and chronological history annex.
+     *
+     * @param path Canonical local filesystem path.
+     * @param exists Whether the file currently exists.
+     * @param lastModified File last-modified timestamp in epoch milliseconds.
+     * @param length File size in bytes.
+     * @param modified Whether the file has unsaved editor buffer changes.
+     * @param ideStamp Host IDE VFS/document modification stamp.
+     * @param generation Monotonic handle invalidation generation.
+     * @param vcsPresent Whether an {@link AbstractVCS} toolkit is registered in the session.
+     * @param diffToHeadEnabled Whether working-tree diff is enabled in scope.
+     * @param historyItems Configured maximum history entries.
+     * @param gitFingerprint Point-in-time Git repository fingerprint.
+     */
+    private record AnnexCacheKey(
+            String path,
+            boolean exists,
+            long lastModified,
+            long length,
+            boolean modified,
+            long ideStamp,
+            long generation,
+            boolean vcsPresent,
+            boolean diffToHeadEnabled,
+            int historyItems,
+            GitRepoFingerprint gitFingerprint) {
+    }
+
+    /**
+     * Immutable thread-safe holder for cached VCS diff and history annex markdown strings.
+     *
+     * @param diffKey Validated key for {@code diffMarkdown}.
+     * @param diffMarkdown Cached diff markdown, or empty string when clean.
+     * @param historyKey Validated key for {@code historyMarkdown}.
+     * @param historyMarkdown Cached recent history markdown, or empty string when none.
+     */
+    private record CachedAnnex(
+            AnnexCacheKey diffKey,
+            String diffMarkdown,
+            AnnexCacheKey historyKey,
+            String historyMarkdown) {
     }
 }

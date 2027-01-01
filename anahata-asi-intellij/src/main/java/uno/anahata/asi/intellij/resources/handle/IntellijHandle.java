@@ -1,8 +1,10 @@
 /* Licensed under the Anahata Software License (ASL) v 108. See the LICENSE file for details. Força Barça! */
 package uno.anahata.asi.intellij.resources.handle;
 
+import com.intellij.history.LocalHistory;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vcs.FileStatus;
@@ -221,11 +223,13 @@ public class IntellijHandle extends IdeHandle implements Rebindable {
             } else if (event instanceof VFileContentChangeEvent contentEvent) {
                 VirtualFile eventFile = contentEvent.getFile();
                 if ((virtualFile != null && eventFile.equals(virtualFile)) || (path != null && eventFile.getPath().equals(path))) {
+                    invalidateAnnexCache();
                     owner.markDirty();
                 }
             } else if (event instanceof VFileDeleteEvent deleteEvent) {
                 VirtualFile eventFile = deleteEvent.getFile();
                 if ((virtualFile != null && eventFile.equals(virtualFile)) || (path != null && eventFile.getPath().equals(path))) {
+                    invalidateAnnexCache();
                     owner.markDirty();
                 }
             }
@@ -337,13 +341,14 @@ public class IntellijHandle extends IdeHandle implements Rebindable {
                 try {
                     Project project = ProjectUtils.findHostProject(vf);
                     if (project != null && !project.isDisposed()) {
-                        com.intellij.history.LocalHistory.getInstance().putUserLabel(project, reason.trim());
+                        LocalHistory.getInstance().putUserLabel(project, reason.trim());
                     }
                 } catch (Throwable t) {
                     log.debug("Could not label Local History in IntelliJ for {}: {}", getName(), t.getMessage());
                 }
             }
         }
+        invalidateAnnexCache();
     }
 
     /**
@@ -423,5 +428,29 @@ public class IntellijHandle extends IdeHandle implements Rebindable {
         return false;
     }
 
-
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Combines IntelliJ's {@link VirtualFile#getModificationStamp()} with the open editor
+     * {@link Document#getModificationStamp()} (when cached) so the inherited ACID annex cache
+     * invalidates immediately on every VFS or editor buffer revision.
+     * </p>
+     */
+    @Override
+    protected long getIdeAnnexStamp() {
+        VirtualFile vf = getVirtualFile();
+        if (vf != null && vf.isValid()) {
+            try {
+                return ReadAction.computeBlocking(() -> {
+                    long vfStamp = vf.getModificationStamp();
+                    Document doc = FileDocumentManager.getInstance().getCachedDocument(vf);
+                    long docStamp = (doc != null) ? doc.getModificationStamp() : 0L;
+                    return 31L * vfStamp + docStamp;
+                });
+            } catch (Throwable t) {
+                log.debug("Could not compute IntelliJ annex stamp for {}: {}", getPath(), t.getMessage());
+            }
+        }
+        return 0L;
+    }
 }
