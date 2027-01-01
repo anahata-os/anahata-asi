@@ -1,6 +1,7 @@
 /* Licensed under the Anahata Software License (ASL) v 108. See the LICENSE file for details. Força Barça! */
 package uno.anahata.asi.toolkit;
 
+import java.beans.PropertyChangeListener;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
@@ -10,11 +11,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.AbstractAsiContainer;
 import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.agi.AgiConfig;
+import uno.anahata.asi.agi.context.ContextProvider;
 import uno.anahata.asi.agi.message.AbstractMessage;
 import uno.anahata.asi.agi.message.AbstractModelMessage;
 import uno.anahata.asi.agi.message.AgiUserMessage;
@@ -46,6 +49,123 @@ import uno.anahata.asi.internal.TextUtils;
 @AgiToolkit("Toolkit for managing and inspecting the ASI container and its active sessions.")
 public class AsiContainer extends AnahataToolkit {
 
+    /**
+     * Transient listener observing {@code activeAgis} on the container so
+     * spawned or disposed child AGIs update {@link #childrenProviders}
+     * reactively without leaking across session lifecycles.
+     */
+    private transient PropertyChangeListener containerAgisListener;
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Attaches a transient listener to the hosting container's
+     * {@code activeAgis} list and synchronizes initial
+     * {@link ChildAgiContextProvider} children.</p>
+     */
+    @Override
+    public void initialize() {
+        super.initialize();
+        attachContainerListener();
+        syncChildAgiProviders();
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Re-attaches the transient container {@code activeAgis} listener after
+     * deserialization and reconciles child AGI context providers.</p>
+     */
+    @Override
+    public void postActivate() {
+        super.postActivate();
+        attachContainerListener();
+        syncChildAgiProviders();
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Detaches the container {@code activeAgis} listener when this AGI session
+     * shuts down.</p>
+     */
+    @Override
+    public void shutdown() {
+        detachContainerListener();
+        super.shutdown();
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Synchronizes and returns the live list of
+     * {@link ChildAgiContextProvider}s representing active child AGIs spawned
+     * by this session.</p>
+     */
+    @Override
+    public synchronized List<ContextProvider> getChildrenProviders() {
+        syncChildAgiProviders();
+        return childrenProviders;
+    }
+
+    /**
+     * Registers the transient {@code activeAgis} listener on the hosting
+     * {@link AbstractAsiContainer} if not already attached.
+     */
+    private void attachContainerListener() {
+        AbstractAsiContainer container = getAsiContainer();
+        if (container != null && containerAgisListener == null) {
+            containerAgisListener = evt -> syncChildAgiProviders();
+            container.addPropertyChangeListener("activeAgis", containerAgisListener);
+        }
+    }
+
+    /**
+     * Unregisters the transient {@code activeAgis} listener from the hosting
+     * {@link AbstractAsiContainer}.
+     */
+    private void detachContainerListener() {
+        AbstractAsiContainer container = getAsiContainer();
+        if (container != null && containerAgisListener != null) {
+            container.removePropertyChangeListener("activeAgis", containerAgisListener);
+            containerAgisListener = null;
+        }
+    }
+
+    /**
+     * Synchronizes {@link ChildAgiContextProvider} entries in
+     * {@link #childrenProviders} with the active child AGIs spawned by this
+     * session, firing {@code "childrenProviders"} when any child enters or
+     * leaves.
+     */
+    public synchronized void syncChildAgiProviders() {
+        Agi owner = getAgi();
+        if (owner == null) {
+            return;
+        }
+        List<Agi> children = owner.getChildren();
+        Set<String> activeIds = children.stream()
+                .map(a -> a.getConfig().getSessionId())
+                .collect(Collectors.toSet());
+
+        boolean modified = false;
+        for (Agi child : children) {
+            String cid = child.getConfig().getSessionId();
+            boolean exists = childrenProviders.stream()
+                    .anyMatch(cp -> cp instanceof ChildAgiContextProvider cacp && cid.equals(cacp.getChildSessionId()));
+            if (!exists) {
+                childrenProviders.add(new ChildAgiContextProvider(this, cid, child.getDisplayName()));
+                modified = true;
+            }
+        }
+
+        boolean removed = childrenProviders.removeIf(cp -> cp instanceof ChildAgiContextProvider cacp
+                && !activeIds.contains(cacp.getChildSessionId()));
+
+        if (modified || removed) {
+            propertyChangeSupport.firePropertyChange("childrenProviders", null, childrenProviders);
+        }
+    }
     /**
      * {@inheritDoc}
      * <p>
@@ -98,7 +218,7 @@ public class AsiContainer extends AnahataToolkit {
         sb.append("- **Container Class**: ").append(container.getClass().getName()).append("\n");
         sb.append("- **Container Version**: ").append(container.getContainerVersion()).append("\n");
         sb.append("- **Container Implementation Version**: ").append(container.getContainerImplementationVersion()).append("\n");
-        sb.append("- **Container Directory**: ").append(container.getDirectory()).append("\n");
+        sb.append("- **Container Directory**: ").append(container.getContainerRootDirectory()).append("\n");
         sb.append("- **Host Application**: ").append(container.getHostApplicationId()).append("\n");
         Instant creationTime = container.getContainerCreationTime();
         if (creationTime != null) {

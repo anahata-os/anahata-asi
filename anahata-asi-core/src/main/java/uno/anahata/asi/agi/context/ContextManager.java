@@ -28,7 +28,12 @@ import uno.anahata.asi.agi.message.RagMessage;
 import uno.anahata.asi.agi.message.TextPart;
 import uno.anahata.asi.persistence.Rebindable;
 import java.util.Locale;
+import uno.anahata.asi.agi.message.ModelTextPart;
 import uno.anahata.asi.agi.provider.AbstractModel;
+import uno.anahata.asi.agi.resource.Resource;
+import uno.anahata.asi.agi.resource.ResourceRole;
+import uno.anahata.asi.agi.tool.ToolExecutionStatus;
+import uno.anahata.asi.agi.tool.spi.AbstractToolCall;
 
 /**
  * The definitive manager for an Agi session's context in the V2 architecture.
@@ -80,6 +85,11 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
      * Registry of rolling content stability and execution metrics for all context providers.
      */
     private final Map<String, ProviderVolatilityRecord> volatilityStats = new LinkedHashMap<>();
+
+    /**
+     * Active provider execution descriptors for real-time UI telemetry and LED indicator monitoring.
+     */
+    private final List<ContextProviderExecution> activeExecutions = new CopyOnWriteArrayList<>();
 
     /**
      * The maximum number of tokens for the context window.
@@ -165,12 +175,12 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
     }
 
     /**
-     * Builds the final, filtered list of messages to be sent to the API, assembling
-     * Zone 1 (Stable Prefix), Zone 2 (Conversation History), and Zone 3 (Ephemeral Suffix).
+     * Collects all effectively providing context providers across the registered provider hierarchy
+     * in canonical traversal order.
      *
-     * @return The filtered list of messages.
+     * @return The flat list of active, providing context providers.
      */
-    public List<AbstractMessage> buildVisibleHistory() {
+    public List<ContextProvider> getActiveProviders() {
         List<ContextProvider> activeProviders = new ArrayList<>();
         for (ContextProvider rootProvider : providers) {
             for (ContextProvider provider : rootProvider.getFlattenedHierarchy(true)) {
@@ -179,14 +189,64 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
                 }
             }
         }
+        return activeProviders;
+    }
+
+    /**
+     * Replaces the current batch of active provider execution trackers and fires a property change event
+     * so UI indicator strips update reactively.
+     *
+     * @param executions The new execution tracking descriptors for the current turn or live round.
+     */
+    public void setActiveExecutions(List<ContextProviderExecution> executions) {
+        synchronized (activeExecutions) {
+            activeExecutions.clear();
+            if (executions != null && !executions.isEmpty()) {
+                activeExecutions.addAll(executions);
+            }
+        }
+        propertyChangeSupport.firePropertyChange("activeExecutions", null, getActiveExecutions());
+    }
+
+    /**
+     * Builds the final, filtered list of messages to be sent to the API, assembling
+     * Zone 1 (Stable Prefix), Zone 2 (Conversation History), and Zone 3 (Ephemeral Suffix),
+     * recording provider volatility statistics for this turn.
+     *
+     * @return The filtered list of messages.
+     */
+    public List<AbstractMessage> buildVisibleHistory() {
+        return buildVisibleHistory(true);
+    }
+
+    /**
+     * Builds the final, filtered list of messages to be sent to the API, assembling
+     * Zone 1 (Stable Prefix), Zone 2 (Conversation History), and Zone 3 (Ephemeral Suffix).
+     *
+     * @param recordVolatility Whether unchanged providers should increment their
+     * {@code turnsUnchanged} stability counters (set to {@code false} on API retries
+     * to prevent false promotion of volatile providers into Zone 1).
+     * @return The filtered list of messages.
+     */
+    public List<AbstractMessage> buildVisibleHistory(boolean recordVolatility) {
+        List<ContextProvider> activeProviders = getActiveProviders();
 
         RagExecutionMode mode = agi.getConfig().getRagExecutionMode();
         AbstractModel model = agi.getSelectedModel();
         List<ProviderRagResult> results = new ArrayList<>();
 
+        List<ContextProviderExecution> executions = new ArrayList<>();
+        Map<String, ContextProviderExecution> executionMap = new LinkedHashMap<>();
+        for (ContextProvider p : activeProviders) {
+            ContextProviderExecution exec = new ContextProviderExecution(p);
+            executions.add(exec);
+            executionMap.put(p.getFullyQualifiedId(), exec);
+        }
+        setActiveExecutions(executions);
+
         if (mode == RagExecutionMode.PARALLEL && !activeProviders.isEmpty()) {
             List<CompletableFuture<ProviderRagResult>> futures = activeProviders.stream()
-                    .map(p -> CompletableFuture.supplyAsync(() -> executeProvider(p, model), agi.getExecutor()))
+                    .map(p -> CompletableFuture.supplyAsync(() -> executeProvider(p, model, executionMap.get(p.getFullyQualifiedId()), recordVolatility), agi.getExecutor()))
                     .collect(Collectors.toList());
 
             try {
@@ -205,7 +265,7 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
             }
         } else {
             for (ContextProvider provider : activeProviders) {
-                results.add(executeProvider(provider, model));
+                results.add(executeProvider(provider, model, executionMap.get(provider.getFullyQualifiedId()), recordVolatility));
             }
         }
 
@@ -327,14 +387,7 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
      */
     public RagMessage buildRagMessage() {
         long ts = System.currentTimeMillis();
-        List<ContextProvider> activeProviders = new ArrayList<>();
-        for (ContextProvider rootProvider : providers) {
-            for (ContextProvider provider : rootProvider.getFlattenedHierarchy(true)) {
-                if (provider.isProviding()) {
-                    activeProviders.add(provider);
-                }
-            }
-        }
+        List<ContextProvider> activeProviders = getActiveProviders();
         AbstractModel model = agi.getSelectedModel();
         List<ProviderRagResult> results = new ArrayList<>();
         for (ContextProvider provider : activeProviders) {
@@ -351,12 +404,27 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
      *
      * @param provider The context provider to execute.
      * @param model The active model for token counting, or null.
+     * @param execution The active execution tracking descriptor, or null.
+     * @param recordVolatility Whether unchanged content should advance {@code turnsUnchanged}.
      * @return The populated result descriptor.
      */
-    private ProviderRagResult executeProvider(ContextProvider provider, AbstractModel model) {
+    private ProviderRagResult executeProvider(ContextProvider provider, AbstractModel model, ContextProviderExecution execution, boolean recordVolatility) {
+        if (execution != null) {
+            execution.setStatus(ContextProviderExecution.Status.RUNNING);
+        }
         RagMessage subMessage = new RagMessage(agi);
         long start = System.currentTimeMillis();
         try {
+            if (provider instanceof Resource res && res.getRole() == ResourceRole.SYSTEM_INSTRUCTION) {
+                if (execution != null) {
+                    execution.setDurationMillis(System.currentTimeMillis() - start);
+                    execution.setTokenCount(0);
+                    execution.setContentHash(0L);
+                    execution.setGeneratedParts(Collections.emptyList());
+                    execution.setStatus(ContextProviderExecution.Status.COMPLETED);
+                }
+                return new ProviderRagResult(provider, Collections.emptyList(), null);
+            }
             subMessage.addTextPart(provider.getHeader());
             provider.populateMessage(subMessage);
             long duration = System.currentTimeMillis() - start;
@@ -386,7 +454,9 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
                     volatilityStats.put(key, record);
                 } else {
                     if (record.getLastContentHash() == contentHash && contentHash != 0L) {
-                        record.setTurnsUnchanged(record.getTurnsUnchanged() + 1);
+                        if (recordVolatility) {
+                            record.setTurnsUnchanged(record.getTurnsUnchanged() + 1);
+                        }
                     } else {
                         record.setTurnsUnchanged(0);
                         record.setLastContentHash(contentHash);
@@ -397,13 +467,37 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
                 }
             }
 
+            if (execution != null) {
+                execution.setDurationMillis(duration);
+                execution.setTokenCount(tokens);
+                execution.setContentHash(contentHash);
+                execution.setGeneratedParts(subMessage.getParts());
+                execution.setStatus(ContextProviderExecution.Status.COMPLETED);
+            }
+
             return new ProviderRagResult(provider, subMessage.getParts(), record);
         } catch (Throwable e) {
             log.error("Error populating rag message for provider: {}", provider.getName(), e);
+            if (execution != null) {
+                execution.setDurationMillis(System.currentTimeMillis() - start);
+                execution.setErrorMessage(e.getMessage());
+                execution.setStatus(ContextProviderExecution.Status.FAILED);
+            }
             subMessage.addTextPart("\nError populating rag message for provider: " + provider.getName()
                     + "\n" + ExceptionUtils.getStackTrace(e));
             return new ProviderRagResult(provider, subMessage.getParts(), null);
         }
+    }
+
+    /**
+     * Executes an individual context provider in complete isolation without an execution tracker.
+     *
+     * @param provider The context provider to execute.
+     * @param model The active model for token counting, or null.
+     * @return The populated result descriptor.
+     */
+    private ProviderRagResult executeProvider(ContextProvider provider, AbstractModel model) {
+        return executeProvider(provider, model, null, false);
     }
 
     /**
@@ -412,7 +506,7 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
      * @param parts The list of parts to hash.
      * @return The 64-bit FNV-1a hash.
      */
-    private long computePartsHash(List<AbstractPart> parts) {
+    public static long computePartsHash(List<AbstractPart> parts) {
         long hash = 0xcbf29ce484222325L;
         for (AbstractPart part : parts) {
             if (part instanceof TextPart tp) {
@@ -547,6 +641,85 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
     }
 
     /**
+     * Selects trailing conversation history messages from {@code targetAgi}
+     * walking backwards from the most recent message until {@code maxTokens} is
+     * reached ({@code 0} = all qualifying messages), honoring the supplied part
+     * filters.
+     * <p>
+     * Shared by both full-duplex Live history replay and
+     * {@link uno.anahata.asi.toolkit.ChildAgiContextProvider}.</p>
+     *
+     * @param includeToolCalls Whether completed tool call/response pairs count
+     * toward eligibility and token budget.
+     * @param maxTokens Maximum token budget walking backwards from the newest
+     * message ({@code 0} selects all).
+     * @param targetAgi The AGI session whose canonical history should be
+     * sliced.
+     * @param includeThoughts Whether model reasoning thought parts count toward
+     * eligibility and token budget.
+     * @param includeMedia Whether binary {@link BlobPart} attachments count
+     * toward eligibility and token budget.
+     * @return Chronologically ordered list of selected trailing messages.
+     */
+    public static List<AbstractMessage> selectTrailingHistory(Agi targetAgi, int maxTokens, boolean includeToolCalls, boolean includeThoughts, boolean includeMedia) {
+        List<AbstractMessage> history = targetAgi.getContextManager().getHistory();
+        if (history.isEmpty()) {
+            return Collections.emptyList();
+        }
+        boolean includePruned = targetAgi.getRequestConfig().isIncludePruned();
+        List<AbstractMessage> selected = new ArrayList<>();
+        int accumulatedTokens = 0;
+        for (int i = history.size() - 1; i >= 0; i--) {
+            AbstractMessage msg = history.get(i);
+            int msgTokens = estimateMessageTokens(msg, includePruned, includeToolCalls, includeThoughts, includeMedia);
+            if (msgTokens <= 0) {
+                continue;
+            }
+            if (maxTokens > 0 && accumulatedTokens + msgTokens > maxTokens && !selected.isEmpty()) {
+                break;
+            }
+            selected.add(msg);
+            accumulatedTokens += msgTokens;
+        }
+        Collections.reverse(selected);
+        return selected;
+    }
+
+    /**
+     * Estimates the token contribution of an individual historical message
+     * under explicit part-inclusion filters.
+     *
+     * @param includePruned Whether effectively pruned parts are included.
+     * @param includeToolCalls Whether completed tool calls are included.
+     * @param message The message to evaluate.
+     * @param includeThoughts Whether model thought parts are included.
+     * @param includeMedia Whether binary {@link BlobPart}s are included.
+     * @return Estimated token count for qualifying parts, or {@code 0} if no
+     * parts qualify.
+     */
+    public static int estimateMessageTokens(AbstractMessage message, boolean includePruned, boolean includeToolCalls, boolean includeThoughts, boolean includeMedia) {
+        int tokens = 0;
+        for (AbstractPart part : message.getParts(includePruned)) {
+            if (part instanceof ModelTextPart mtp && mtp.isThought() && !includeThoughts) {
+                continue;
+            }
+            if (part instanceof AbstractToolCall<?, ?> call) {
+                if (!includeToolCalls) {
+                    continue;
+                }
+                ToolExecutionStatus st = call.getResponse().getStatus();
+                if (st == ToolExecutionStatus.PENDING || st == ToolExecutionStatus.EXECUTING) {
+                    continue;
+                }
+            }
+            if (part instanceof BlobPart && !includeMedia) {
+                continue;
+            }
+            tokens += Math.max(1, part.getTokenCount());
+        }
+        return tokens;
+    }
+    /**
      * Gets the current total token count of all parts in the context.
      *
      * @return The total token count.
@@ -556,11 +729,12 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
     }
 
     /**
-     * Gets the maximum number of tokens allowed in the context window.
+     * Gets the effective maximum number of tokens allowed in the context window
+     * for the currently selected model and session configuration.
      *
-     * @return The token threshold.
+     * @return The effective token threshold.
      */
     public int getTokenThreshold() {
-        return agi.getConfig().getTokenThreshold();
+        return agi.getConfig().getEffectiveTokenThreshold();
     }
 }

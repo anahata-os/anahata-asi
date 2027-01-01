@@ -6,7 +6,6 @@ package uno.anahata.asi.toolkit;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.Agi;
@@ -90,7 +89,7 @@ public class Session extends AnahataToolkit {
             + "Only call this tool if a) the session doesn't have one (because it has just been created) or the topic has changed to the point that it is worth changing and the user hasn't updated the nickname manually on the UI to reflect this change. Keep it as short as possible. Two words or 20 characters max.",
             permission = ToolPermission.APPROVE_ALWAYS, maxDepth = 3)
     public String updateSessionNickname(@AgiToolParam("A concise summary of the conversation's current state.") String nickName) {
-        uno.anahata.asi.agi.Agi domainAgi = getAgi();
+        Agi domainAgi = getAgi();
         if (nickName != null && !nickName.isBlank()) {
             domainAgi.setNickname(nickName);
         }
@@ -127,7 +126,7 @@ public class Session extends AnahataToolkit {
             permission = ToolPermission.APPROVE_ALWAYS,
             maxDepth = 1)
     public String updateSessionSummary(@AgiToolParam("A concise summary of the conversation's current state.") String summary) {
-        uno.anahata.asi.agi.Agi domainAgi = getAgi();
+        Agi domainAgi = getAgi();
         if (summary != null && !summary.isBlank()) {
             domainAgi.setSummary(summary);
         }
@@ -255,7 +254,7 @@ public class Session extends AnahataToolkit {
      */
     @Override
     public void populateMessage(RagMessage ragMessage) throws Exception {
-        uno.anahata.asi.agi.Agi domainAgi = ragMessage.getAgi();
+        Agi domainAgi = ragMessage.getAgi();
         AgiConfig config = domainAgi.getConfig();
         StringBuilder sb = new StringBuilder();
         sb.append("## Current Session Metadata:\n");
@@ -280,7 +279,7 @@ public class Session extends AnahataToolkit {
                 : " (User has to click 'Run pending and send' for you to get the results.)");
         sb.append("- **Expand Thoughts**: ").append(config.isExpandThoughts()).append(config.isExpandThoughts() ? " (user's ui expands the thought parts with your reasoning when a new part arrives)" : "(**reasonig not showing**)\n");
         sb.append("- **Context Window Usage (Last turn)**: ").append(String.format("%.1f%%", domainAgi.getContextWindowUsage() * 100))
-                .append(" (").append(domainAgi.getLastTotalTokenCount()).append(" / ").append(config.getTokenThreshold()).append(" tokens)\n");
+                .append(" (").append(domainAgi.getLastTotalTokenCount()).append(" / ").append(config.getEffectiveTokenThreshold()).append(" tokens)\n");
 
         sb.append("\n Capabilities:\n");
         sb.append("- **Local Java Tools**: ").append(config.isLocalToolsEnabled() ? "ENABLED" : "DISABLED **Do not call local java tools**").append("\n");
@@ -305,26 +304,6 @@ public class Session extends AnahataToolkit {
                     .map(tc -> tc.getToolName() + " (ID: " + tc.getId() + ")")
                     .collect(Collectors.joining(", ")));
             sb.append("\n");
-        }
-
-        // Child AGI Status Tracking: Provide visibility into spawned sessions
-        List<Agi> children = domainAgi.getChildren();
-
-        if (!children.isEmpty()) {
-            sb.append("\n### Child AGI Sessions\n");
-            Optional<AsiContainer> acOpt = domainAgi.getToolkit(AsiContainer.class);
-            if (acOpt.isPresent()) {
-                AsiContainer ac = acOpt.get();
-                for (Agi child : children) {
-                    // Leverage the beautiful detailed dump from the AsiContainer toolkit
-                    sb.append(ac.getAgiDetails(child.getConfig().getSessionId())).append("\n");
-                }
-            } else {
-                // Fallback if the toolkit is disabled
-                for (Agi child : children) {
-                    sb.append("- **").append(child.getDisplayName()).append("** (ID: ").append(child.getConfig().getSessionId()).append(")\n");
-                }
-            }
         }
 
         ragMessage.addTextPart(sb.toString());
