@@ -28,6 +28,14 @@ public class ProjectStructureScopePanel extends JPanel {
     private final JCheckBox showResourcesBox;
     private final JCheckBox showVcsStatusBox;
     private final JCheckBox showFileSizesBox;
+    /**
+     * Checkbox toggling compact adaptive file last-modified timestamps.
+     */
+    private final JCheckBox showLastModifiedBox;
+    /**
+     * Checkbox toggling compact adaptive file creation timestamps.
+     */
+    private final JCheckBox showCreatedDateBox;
     private final JCheckBox showElementKindBox;
     private final JCheckBox showInnerClassesBox;
     private final JCheckBox showSupertypesBox;
@@ -73,6 +81,12 @@ public class ProjectStructureScopePanel extends JPanel {
         showFileSizesBox = new JCheckBox("File Sizes");
         showFileSizesBox.setToolTipText("Append physical file sizes in human-readable format (e.g. [12.5 KB])");
 
+        showCreatedDateBox = new JCheckBox("Created Dates");
+        showCreatedDateBox.setToolTipText("Append compact adaptive file creation timestamps (e.g. c:Dec 23)");
+
+        showLastModifiedBox = new JCheckBox("Last Modified");
+        showLastModifiedBox.setToolTipText("Append compact adaptive file last-modified timestamps (e.g. m:19:19, m:Dec 27)");
+
         showElementKindBox = new JCheckBox("Element Kinds");
         showElementKindBox.setToolTipText("Render Java element kinds like (CLASS), (INTERFACE), (ENUM), (RECORD)");
 
@@ -90,6 +104,8 @@ public class ProjectStructureScopePanel extends JPanel {
         add(showResourcesBox);
         add(showVcsStatusBox);
         add(showFileSizesBox);
+        add(showCreatedDateBox);
+        add(showLastModifiedBox);
         add(showElementKindBox);
         add(showInnerClassesBox);
         add(showSupertypesBox);
@@ -110,6 +126,8 @@ public class ProjectStructureScopePanel extends JPanel {
         showResourcesBox.addActionListener(listener);
         showVcsStatusBox.addActionListener(listener);
         showFileSizesBox.addActionListener(listener);
+        showCreatedDateBox.addActionListener(listener);
+        showLastModifiedBox.addActionListener(listener);
         showElementKindBox.addActionListener(listener);
         showInnerClassesBox.addActionListener(listener);
         showSupertypesBox.addActionListener(listener);
@@ -119,7 +137,8 @@ public class ProjectStructureScopePanel extends JPanel {
     }
 
     /**
-     * Updates the UI checkboxes to match the specified scope settings without firing change events.
+     * Updates the UI checkboxes to match the specified scope settings without
+     * firing change events.
      *
      * @param scope The scope to apply, or null for default settings.
      */
@@ -132,6 +151,8 @@ public class ProjectStructureScopePanel extends JPanel {
             showResourcesBox.setSelected(this.scope.isShowResources());
             showVcsStatusBox.setSelected(this.scope.isShowVcsStatus());
             showFileSizesBox.setSelected(this.scope.isShowFileSizes());
+            showCreatedDateBox.setSelected(this.scope.isShowCreatedDate());
+            showLastModifiedBox.setSelected(this.scope.isShowLastModified());
             showElementKindBox.setSelected(this.scope.isShowElementKind());
             showInnerClassesBox.setSelected(this.scope.isShowInnerClasses());
             showSupertypesBox.setSelected(this.scope.isShowSupertypes());
@@ -144,7 +165,8 @@ public class ProjectStructureScopePanel extends JPanel {
     /**
      * Enables or disables all granularity checkboxes.
      * <p>
-     * Used when toggling between custom local overrides and inherited default scopes.
+     * Used when toggling between custom local overrides and inherited default
+     * scopes.
      * </p>
      *
      * @param editable true to allow user editing; false to gray out checkboxes.
@@ -155,6 +177,8 @@ public class ProjectStructureScopePanel extends JPanel {
         showResourcesBox.setEnabled(editable);
         showVcsStatusBox.setEnabled(editable);
         showFileSizesBox.setEnabled(editable);
+        showCreatedDateBox.setEnabled(editable);
+        showLastModifiedBox.setEnabled(editable);
         showElementKindBox.setEnabled(editable);
         showInnerClassesBox.setEnabled(editable);
         showSupertypesBox.setEnabled(editable);
@@ -162,7 +186,8 @@ public class ProjectStructureScopePanel extends JPanel {
     }
 
     /**
-     * Constructs a new immutable {@link ProjectStructureScope} from the current checkbox states.
+     * Constructs a new immutable {@link ProjectStructureScope} from the current
+     * checkbox states.
      *
      * @return A newly constructed ProjectStructureScope instance.
      */
@@ -173,6 +198,8 @@ public class ProjectStructureScopePanel extends JPanel {
                 .showResources(showResourcesBox.isSelected())
                 .showVcsStatus(showVcsStatusBox.isSelected())
                 .showFileSizes(showFileSizesBox.isSelected())
+                .showCreatedDate(showCreatedDateBox.isSelected())
+                .showLastModified(showLastModifiedBox.isSelected())
                 .showElementKind(showElementKindBox.isSelected())
                 .showInnerClasses(showInnerClassesBox.isSelected())
                 .showSupertypes(showSupertypesBox.isSelected())

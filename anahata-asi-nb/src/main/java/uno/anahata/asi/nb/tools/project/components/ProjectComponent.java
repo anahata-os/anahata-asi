@@ -1,6 +1,7 @@
 /* Licensed under the Anahata Software License (ASL) v 108. See the LICENSE file for details. Força Barça! */
 package uno.anahata.asi.nb.tools.project.components;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import javax.lang.model.element.ElementKind;
@@ -13,8 +14,12 @@ import lombok.ToString;
 import org.netbeans.api.java.source.ElementHandle;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileStateInvalidException;
+import org.openide.filesystems.FileUtil;
+import org.openide.loaders.DataObject;
+import org.openide.nodes.Node;
 import uno.anahata.asi.internal.TextUtils;
 import uno.anahata.asi.ide.tools.project.ProjectStructureScope;
+import uno.anahata.asi.internal.TimeUtils;
 
 /**
  * A leaf or branch node representing a physical file or a logical Java type.
@@ -77,24 +82,27 @@ public final class ProjectComponent extends ProjectNode {
     private ProjectComponent parent;
 
     /** 
-     * The list of child components, typically representing nested or inner types. 
+     * The list of child components, typically representing nested or inner
+     * types.
      */
     @Builder.Default
     private List<ProjectComponent> children = new ArrayList<>();
 
     /**
-     * Constructs a new project component from a physical file and an optional Java handle.
+     * Constructs a new project component from a physical file and an optional
+     * Java handle.
      * <p>
-     * Implementation details:
-     * 1. Extracts physical size and filename from the FileObject.
-     * 2. If the file is 'package-info.java', it is explicitly marked as ElementKind.PACKAGE.
-     * 3. Uses the DataObject/Node API to retrieve the 'Annotated' display name, 
-     *    stripping any HTML tags used by the IDE for rendering badges.
+     * Implementation details: 1. Extracts physical size and filename from the
+     * FileObject. 2. If the file is 'package-info.java', it is explicitly
+     * marked as ElementKind.PACKAGE. 3. Uses the DataObject/Node API to
+     * retrieve the 'Annotated' display name, stripping any HTML tags used by
+     * the IDE for rendering badges.
      * </p>
-     * 
+     *
      * @param fo The NetBeans FileObject representing the file.
      * @param handle The optional ElementHandle identifying the Java type.
-     * @throws FileStateInvalidException If the file reference is no longer valid.
+     * @throws FileStateInvalidException If the file reference is no longer
+     * valid.
      */
     public ProjectComponent(FileObject fo, ElementHandle<?> handle) throws FileStateInvalidException {
         this.fileObject = fo;
@@ -102,14 +110,14 @@ public final class ProjectComponent extends ProjectNode {
         this.fqn = (handle != null) ? handle.getQualifiedName() : null;
         this.kind = (handle != null) ? handle.getKind() : null;
         this.children = new ArrayList<>();
-        
+
         // Explicitly treat package-info as ElementKind.PACKAGE
         if (fo.getNameExt().startsWith("package-info")) {
             this.kind = ElementKind.PACKAGE;
         }
-        
+
         try {
-            org.openide.nodes.Node node = org.openide.loaders.DataObject.find(fo).getNodeDelegate();
+            Node node = DataObject.find(fo).getNodeDelegate();
             String html = node.getHtmlDisplayName();
             if (html != null) {
                 this.annotatedName = html.replaceAll("<[^>]*>", "").trim();
@@ -156,8 +164,8 @@ public final class ProjectComponent extends ProjectNode {
      * {@inheritDoc}
      * <p>
      * 1. Renders the component name with a 📄 icon if it is a top-level file.
-     * 2. Appends the Java kind and any IDE status flags (e.g., Git [M]) to the name.
-     * 3. Recursively triggers rendering for any nested children.
+     * 2. Appends the Java kind and any IDE status flags (e.g., Git [M]) to the
+     * name. 3. Recursively triggers rendering for any nested children.
      * </p>
      */
     @Override
@@ -189,8 +197,26 @@ public final class ProjectComponent extends ProjectNode {
             }
         }
 
-        if (scope.isShowFileSizes() && isTopLevelFile && fileObject != null) {
-            sb.append(" [").append(TextUtils.formatSize(fileObject.getSize())).append("]");
+        if (isTopLevelFile && fileObject != null) {
+            String sizePart = scope.isShowFileSizes() ? TextUtils.formatSize(fileObject.getSize()) : null;
+            String tsPart = null;
+            if (scope.isShowCreatedDate() || scope.isShowLastModified()) {
+                File physical = FileUtil.toFile(fileObject);
+                if (physical != null) {
+                    String formatted = TimeUtils.formatFileTimestamps(
+                            physical.toPath(), scope.isShowCreatedDate(), scope.isShowLastModified());
+                    if (!formatted.isEmpty()) {
+                        tsPart = formatted;
+                    }
+                }
+            }
+            if (sizePart != null && tsPart != null) {
+                sb.append(" [").append(sizePart).append(", ").append(tsPart).append("]");
+            } else if (sizePart != null) {
+                sb.append(" [").append(sizePart).append("]");
+            } else if (tsPart != null) {
+                sb.append(" [").append(tsPart).append("]");
+            }
         }
 
         if (scope.isShowJavadoc() && javadocSummary != null && !javadocSummary.isBlank()) {

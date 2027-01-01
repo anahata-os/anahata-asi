@@ -3,8 +3,6 @@
  */
 package uno.anahata.asi.toolkit;
 
-import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -163,12 +161,12 @@ public class History extends AnahataToolkit {
                     "\n*Showing latest %d of %d collected messages (total recycled: %,d tokens; window=%s).*\n\n",
                     visibleRecords.size(), totalCount, totalRecycledTokens,
                     maxRows > 0 ? String.valueOf(maxRows) : "all"));
-            sb.append("| Msg ID | Timestamp | Type | Tokens Recycled | Parts Summary |\n");
+            sb.append("| Msg ID | Time | Type | Tokens Recycled | Parts Summary |\n");
             sb.append("|---|---|---|---|---|\n");
             for (GarbageCollectorRecord lr : visibleRecords) {
                 sb.append(String.format(Locale.US, "| %d | %s | %s | %,d | %s |\n",
                         lr.getMessageId(),
-                        TimeUtils.formatSmartTimestamp(Instant.ofEpochMilli(lr.getTimestamp())),
+                        TimeUtils.formatCompactTimestamp(lr.getTimestamp()),
                         lr.getType(),
                         lr.getTokenCount(),
                         lr.getPartsSummary()));

@@ -50,6 +50,18 @@ public class ProjectStructureScope implements Serializable {
     @Builder.Default
     private boolean showFileSizes = true;
 
+    /**
+     * Whether to append compact adaptive creation timestamps for files.
+     */
+    @Schema(description = "Whether to append compact adaptive file creation timestamps (e.g. c:Dec 23).", example = "true")
+    @Builder.Default
+    private boolean showCreatedDate = true;
+    /**
+     * Whether to append compact adaptive last-modified timestamps for files.
+     */
+    @Schema(description = "Whether to append compact adaptive last-modified timestamps (e.g. m:19:19, m:Dec 27).", example = "true")
+    @Builder.Default
+    private boolean showLastModified = true;
     /** Whether to include non-Java resource directories (e.g. src/main/resources, .github). */
     @Schema(description = "Whether to include non-Java resource directories.", example = "true")
     @Builder.Default

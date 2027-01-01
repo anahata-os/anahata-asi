@@ -52,6 +52,8 @@ import uno.anahata.asi.ide.tools.maven.DependencyScope;
 import uno.anahata.asi.ide.tools.project.context.AbstractProjectContextProvider;
 import uno.anahata.asi.ide.tools.project.ProjectOverview;
 import uno.anahata.asi.ide.tools.project.ProjectStructureScope;
+import uno.anahata.asi.internal.TextUtils;
+import uno.anahata.asi.internal.TimeUtils;
 
 /**
  * Unified, hierarchical context provider for an IntelliJ project or submodule.
@@ -427,6 +429,33 @@ public class IntellijProjectContextProvider extends AbstractProjectContextProvid
         sb.append(structureMd);
     }
 
+    /**
+     * Appends compact file size and adaptive created/last-modified timestamps
+     * for a local {@link VirtualFile} respecting {@link ProjectStructureScope}.
+     *
+     * @param file The IntelliJ virtual file.
+     * @param sb The target Markdown builder.
+     * @param scope The active granularity scope.
+     */
+    private static void appendFileMetrics(VirtualFile file, StringBuilder sb, ProjectStructureScope scope) {
+        String sizePart = scope.isShowFileSizes() ? TextUtils.formatSize(file.getLength()) : null;
+        String tsPart = null;
+        if ((scope.isShowCreatedDate() || scope.isShowLastModified()) && file.isInLocalFileSystem()) {
+            String formatted = TimeUtils.formatFileTimestamps(
+                    Path.of(file.getPath()), scope.isShowCreatedDate(), scope.isShowLastModified());
+            if (!formatted.isEmpty()) {
+                tsPart = formatted;
+            }
+        }
+        if (sizePart != null && tsPart != null) {
+            sb.append(" [").append(sizePart).append(", ").append(tsPart).append("]");
+        } else if (sizePart != null) {
+            sb.append(" [").append(sizePart).append("]");
+        } else if (tsPart != null) {
+            sb.append(" [").append(tsPart).append("]");
+        }
+    }
+
     private void appendRootFiles(VirtualFile rootDir, Project p, StringBuilder sb, String indent, ProjectStructureScope effectiveScope, List<String> scanWarnings) {
         VirtualFile[] children = rootDir.getChildren();
         List<VirtualFile> files = new ArrayList<>();
@@ -443,8 +472,12 @@ public class IntellijProjectContextProvider extends AbstractProjectContextProvid
                 ideaDir = child;
                 continue;
             }
-            if (cname.startsWith(".")) continue;
-            if ("target".equals(cname) || "out".equals(cname) || "build".equals(cname)) continue;
+            if (cname.startsWith(".")) {
+                continue;
+            }
+            if ("target".equals(cname) || "out".equals(cname) || "build".equals(cname)) {
+                continue;
+            }
             if (child.isDirectory()) {
                 folders.add(cname);
             } else {
@@ -467,9 +500,7 @@ public class IntellijProjectContextProvider extends AbstractProjectContextProvid
                         sb.append(" [").append(st.getText()).append("]");
                     }
                 }
-                if (effectiveScope.isShowFileSizes()) {
-                    sb.append(String.format(" [%.1f KB]", file.getLength() / 1024.0));
-                }
+                appendFileMetrics(file, sb, effectiveScope);
                 sb.append("\n");
             }
             if (githubDir != null && effectiveScope.isShowResources()) {
@@ -492,7 +523,9 @@ public class IntellijProjectContextProvider extends AbstractProjectContextProvid
         sorted.sort((f1, f2) -> {
             boolean d1 = f1.isDirectory();
             boolean d2 = f2.isDirectory();
-            if (d1 != d2) return d1 ? -1 : 1;
+            if (d1 != d2) {
+                return d1 ? -1 : 1;
+            }
             return f1.getName().compareToIgnoreCase(f2.getName());
         });
         for (VirtualFile child : sorted) {
@@ -510,8 +543,8 @@ public class IntellijProjectContextProvider extends AbstractProjectContextProvid
                     for (PsiClass cls : javaFile.getClasses()) {
                         if (effectiveScope.isShowElementKind()) {
                             String k = cls.isInterface() ? (cls.isAnnotationType() ? "ANNOTATION_TYPE" : "INTERFACE")
-                                     : cls.isEnum() ? "ENUM"
-                                     : cls.isRecord() ? "RECORD" : "CLASS";
+                                    : cls.isEnum() ? "ENUM"
+                                    : cls.isRecord() ? "RECORD" : "CLASS";
                             sb.append(" (").append(k).append(")");
                         }
                         if (effectiveScope.isShowSupertypes()) {
@@ -547,9 +580,7 @@ public class IntellijProjectContextProvider extends AbstractProjectContextProvid
                                 sb.append(" [").append(st.getText()).append("]");
                             }
                         }
-                        if (effectiveScope.isShowFileSizes()) {
-                            sb.append(String.format(" [%.1f KB]", child.getLength() / 1024.0));
-                        }
+                        appendFileMetrics(child, sb, effectiveScope);
                         if (effectiveScope.isShowJavadoc()) {
                             try {
                                 PsiDocComment docComment = cls.getDocComment();
@@ -576,16 +607,12 @@ public class IntellijProjectContextProvider extends AbstractProjectContextProvid
                             sb.append(" [").append(st.getText()).append("]");
                         }
                     }
-                    if (effectiveScope.isShowFileSizes()) {
-                        sb.append(String.format(" [%.1f KB]", child.getLength() / 1024.0));
-                    }
+                    appendFileMetrics(child, sb, effectiveScope);
                 }
                 sb.append("\n");
             } else {
                 sb.append(indent).append("- 📄 `").append(child.getName()).append("`");
-                if (effectiveScope.isShowFileSizes()) {
-                    sb.append(String.format(" [%.1f KB]", child.getLength() / 1024.0));
-                }
+                appendFileMetrics(child, sb, effectiveScope);
                 sb.append("\n");
             }
         }

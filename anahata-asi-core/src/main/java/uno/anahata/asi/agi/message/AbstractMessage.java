@@ -2,7 +2,6 @@
 package uno.anahata.asi.agi.message;
 
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -17,7 +16,6 @@ import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.internal.TimeUtils;
 import uno.anahata.asi.agi.event.BasicPropertyChangeSource;
 import uno.anahata.asi.agi.provider.AbstractModel;
-import uno.anahata.asi.internal.TokenizerUtils;
 
 /**
  * The abstract base class for all messages in a conversation, providing common
@@ -392,7 +390,7 @@ public abstract class AbstractMessage extends BasicPropertyChangeSource {
         sb.append(String.format("From: %s | Device: %s | Time: %s | Depth: %d",
                 getFrom(),
                 getDevice(),
-                TimeUtils.formatSmartTimestamp(Instant.ofEpochMilli(getTimestamp())),
+                TimeUtils.formatCompactTimestamp(getTimestamp()),
                 getDepth()
         ));
 

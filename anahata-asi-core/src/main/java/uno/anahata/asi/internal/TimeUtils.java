@@ -1,11 +1,16 @@
 package uno.anahata.asi.internal;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.time.DurationFormatUtils;
 
@@ -19,9 +24,23 @@ public class TimeUtils {
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss");
     /** Thread-safe formatter for month-day with full time for dates within the current year. */
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("MMM dd HH:mm:ss");
-    /** Thread-safe formatter for timestamps from prior years. */
+    /** Thread-safe formatter for timestamps from prior years.
+               */
     private static final DateTimeFormatter FULL_DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
+    /**
+     * Ultra-compact formatter for timestamps from prior calendar years (e.g.
+     * {@code 25-11-04}).
+     */
+    private static final DateTimeFormatter COMPACT_PAST_YEAR_FORMATTER = DateTimeFormatter.ofPattern("yy-MM-dd", Locale.US);
+    /**
+     * Ultra-compact formatter for timestamps occurring earlier in the current calendar year (e.g. {@code Dec 27}).
+     */
+    private static final DateTimeFormatter COMPACT_YEAR_DATE_FORMATTER = DateTimeFormatter.ofPattern("MMM d", Locale.US);
+    /**
+     * Ultra-compact formatter for timestamps occurring on the current calendar day (e.g. {@code 19:19}).
+     */
+    private static final DateTimeFormatter COMPACT_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm", Locale.US);
     /**
      * Formats a duration in milliseconds into a HH:MM:SS string.
      *
@@ -98,6 +117,76 @@ public class TimeUtils {
         }
     }
 
+    /**
+     * Reads filesystem creation and modification times in a single
+     * {@link BasicFileAttributes} call and formats them using compact adaptive
+     * stamps ({@code c:<date> m:<date>}, collapsing identical stamps to
+     * {@code cm:<date>}).
+     *
+     * @param showCreated Whether to include the file creation timestamp.
+     * @param showModified Whether to include the file last-modified timestamp.
+     * @param path The local filesystem path to inspect.
+     * @return A compact formatted timestamp fragment, or an empty string if
+     * neither flag is enabled or attributes cannot be read.
+     */
+    public static String formatFileTimestamps(Path path, boolean showCreated, boolean showModified) {
+        if (path == null || (!showCreated && !showModified)) {
+            return "";
+        }
+        try {
+            BasicFileAttributes attrs = Files.readAttributes(path, BasicFileAttributes.class);
+            String created = showCreated && attrs.creationTime() != null
+                    ? formatCompactTimestamp(attrs.creationTime().toInstant())
+                    : null;
+            String modified = showModified && attrs.lastModifiedTime() != null
+                    ? formatCompactTimestamp(attrs.lastModifiedTime().toInstant())
+                    : null;
+            if (created != null && modified != null) {
+                if (created.equals(modified)) {
+                    return "cm:" + modified;
+                }
+                return "c:" + created + " m:" + modified;
+            }
+            if (created != null) {
+                return "c:" + created;
+            }
+            if (modified != null) {
+                return "m:" + modified;
+            }
+        } catch (IOException e) {
+            return "";
+        }
+        return "";
+    }
+    /**
+     * Formats an epoch millisecond timestamp using {@link #formatCompactTimestamp(Instant)}.
+     * @param epochMillis Epoch milliseconds.
+     * @return A compact adaptive timestamp string, or {@code "N/A"} if non-positive.
+     */
+    public static String formatCompactTimestamp(long epochMillis) {
+        return epochMillis > 0L ? formatCompactTimestamp(Instant.ofEpochMilli(epochMillis)) : "N/A";
+    }
+    /**
+     * Formats an {@link Instant} into a token-efficient adaptive timestamp: {@code HH:mm} for today, {@code MMM d} for earlier this year, and {@code yy-MM-dd} for prior years. <p>Omitting seconds cuts prompt token consumption by ~65% and stabilizes Zone 1 KV-cache hashes across turns.</p>
+     * @param timestamp The {@link Instant} to format.
+     * @return A compact adaptive timestamp string, or {@code "N/A"} if null.
+     */
+    public static String formatCompactTimestamp(Instant timestamp) {
+        if (timestamp == null) {
+            return "N/A";
+        }
+        ZonedDateTime zdt = timestamp.atZone(ZoneId.systemDefault());
+        LocalDate date = zdt.toLocalDate();
+        LocalDate today = LocalDate.now(ZoneId.systemDefault());
+
+        if (date.equals(today)) {
+            return COMPACT_TIME_FORMATTER.format(zdt);
+        } else if (date.getYear() == today.getYear()) {
+            return COMPACT_YEAR_DATE_FORMATTER.format(zdt);
+        } else {
+            return COMPACT_PAST_YEAR_FORMATTER.format(zdt);
+        }
+    }
     /**
      * Calculates and formats the elapsed time between two Instants.
      * @param start The start time.

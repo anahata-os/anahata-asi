@@ -7,6 +7,7 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.beans.PropertyChangeEvent;
 import javax.swing.BorderFactory;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
@@ -32,6 +33,15 @@ public class DirectoryTreeContextProviderPanel extends AbstractContextProviderPa
     private final JSpinner maxDepthSpinner = new JSpinner(new SpinnerNumberModel(6, 1, 50, 1));
     private final JTextField globFilterField = new JTextField(15);
 
+    /**
+     * Checkbox toggling compact adaptive last-modified timestamps on directory
+     * tree entries.
+     */
+    private final JCheckBox showLastModifiedBox = new JCheckBox("Last Modified");
+    /**
+     * Checkbox toggling compact adaptive creation timestamps on directory tree entries.
+     */
+    private final JCheckBox showCreatedDateBox = new JCheckBox("Created Dates");
     private boolean adjusting = false;
 
     /**
@@ -46,8 +56,12 @@ public class DirectoryTreeContextProviderPanel extends AbstractContextProviderPa
 
         maxDepthSpinner.setToolTipText("Maximum directory recursion depth (1 to 50)");
         globFilterField.setToolTipText("Optional glob pattern filter for files (e.g. *.pdf or *.{java,xml})");
+        showCreatedDateBox.setOpaque(false);
+        showCreatedDateBox.setToolTipText("Include compact adaptive file creation timestamps (e.g. c:Dec 23)");
+        showLastModifiedBox.setOpaque(false);
+        showLastModifiedBox.setToolTipText("Include compact adaptive file last-modified timestamps (e.g. m:19:19, m:Dec 27)");
 
-        JPanel form = new JPanel(new MigLayout("fillx, insets 4", "[right]8[grow,fill]", "[]4[]4[]"));
+        JPanel form = new JPanel(new MigLayout("fillx, insets 4", "[right]8[grow,fill]", "[]4[]4[]4[]"));
         form.setOpaque(false);
 
         form.add(new JLabel("Root Path:"), "");
@@ -62,6 +76,13 @@ public class DirectoryTreeContextProviderPanel extends AbstractContextProviderPa
         form.add(new JLabel("Glob Filter:"), "");
         form.add(globFilterField, "wrap");
 
+        form.add(new JLabel("Timestamps:"), "");
+        JPanel tsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        tsRow.setOpaque(false);
+        tsRow.add(showCreatedDateBox);
+        tsRow.add(showLastModifiedBox);
+        form.add(tsRow, "wrap");
+
         maxDepthSpinner.addChangeListener(e -> {
             if (!adjusting && contextProvider != null) {
                 int newDepth = ((Number) maxDepthSpinner.getValue()).intValue();
@@ -74,6 +95,18 @@ public class DirectoryTreeContextProviderPanel extends AbstractContextProviderPa
             @Override
             public void focusLost(FocusEvent e) {
                 applyGlobFilter();
+            }
+        });
+
+        showCreatedDateBox.addActionListener(e -> {
+            if (!adjusting && contextProvider != null) {
+                contextProvider.setShowCreatedDate(showCreatedDateBox.isSelected());
+            }
+        });
+
+        showLastModifiedBox.addActionListener(e -> {
+            if (!adjusting && contextProvider != null) {
+                contextProvider.setShowLastModified(showLastModifiedBox.isSelected());
             }
         });
 
@@ -113,6 +146,8 @@ public class DirectoryTreeContextProviderPanel extends AbstractContextProviderPa
             rootPathField.setText(contextProvider.getRootPath().toString());
             maxDepthSpinner.setValue(contextProvider.getMaxDepth());
             globFilterField.setText(contextProvider.getGlobFilter() != null ? contextProvider.getGlobFilter() : "");
+            showCreatedDateBox.setSelected(contextProvider.isShowCreatedDate());
+            showLastModifiedBox.setSelected(contextProvider.isShowLastModified());
         } finally {
             adjusting = false;
         }
@@ -126,7 +161,9 @@ public class DirectoryTreeContextProviderPanel extends AbstractContextProviderPa
      */
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if ("maxDepth".equals(evt.getPropertyName()) || "globFilter".equals(evt.getPropertyName())) {
+        String prop = evt.getPropertyName();
+        if ("maxDepth".equals(prop) || "globFilter".equals(prop)
+                || "showCreatedDate".equals(prop) || "showLastModified".equals(prop)) {
             updateUiFromProvider();
         }
     }

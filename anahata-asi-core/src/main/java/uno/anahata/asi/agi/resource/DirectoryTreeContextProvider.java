@@ -59,6 +59,14 @@ public class DirectoryTreeContextProvider extends BasicContextProvider {
     private String globFilter;
 
     /**
+     * Whether to include compact adaptive last-modified timestamps on files.
+     */
+    private boolean showLastModified = true;
+    /**
+     * Whether to include compact adaptive creation timestamps on files.
+     */
+    private boolean showCreatedDate = true;
+    /**
      * Sets the maximum directory recursion depth and fires a {@code "maxDepth"} property change event.
      *
      * @param maxDepth The maximum recursion depth (must be greater than 0, defaults to 6).
@@ -84,6 +92,30 @@ public class DirectoryTreeContextProvider extends BasicContextProvider {
         }
     }
 
+    /**
+     * Sets whether compact adaptive file last-modified timestamps are rendered
+     * and fires a {@code "showLastModified"} property change event.
+     *
+     * @param showLastModified {@code true} to include last-modified timestamps.
+     */
+    public void setShowLastModified(boolean showLastModified) {
+        boolean old = this.showLastModified;
+        if (old != showLastModified) {
+            this.showLastModified = showLastModified;
+            propertyChangeSupport.firePropertyChange("showLastModified", old, showLastModified);
+        }
+    }
+    /**
+     * Sets whether compact adaptive file creation timestamps are rendered and fires a {@code "showCreatedDate"} property change event.
+     * @param showCreatedDate {@code true} to include creation timestamps.
+     */
+    public void setShowCreatedDate(boolean showCreatedDate) {
+        boolean old = this.showCreatedDate;
+        if (old != showCreatedDate) {
+            this.showCreatedDate = showCreatedDate;
+            propertyChangeSupport.firePropertyChange("showCreatedDate", old, showCreatedDate);
+        }
+    }
     /** Prompt zone preference. Defaults to AUTO so stable directories promote to Zone 1. */
     private PromptZonePreference promptZonePreference = PromptZonePreference.AUTO;
 
@@ -135,8 +167,9 @@ public class DirectoryTreeContextProvider extends BasicContextProvider {
     /**
      * {@inheritDoc}
      * <p>
-     * Traverses the directory tree up to {@code maxDepth}, formatting a token-optimized
-     * Markdown tree complete with file sizes, last-modified dates, MIME types, and symlinks.
+     * Traverses the directory tree up to {@code maxDepth}, formatting a
+     * token-optimized Markdown tree complete with file sizes, last-modified
+     * dates, MIME types, and symlinks.
      * </p>
      */
     @Override
@@ -161,12 +194,12 @@ public class DirectoryTreeContextProvider extends BasicContextProvider {
         StringBuilder header = new StringBuilder();
         header.append("### Directory Tree: ").append(getName()).append(" (`").append(rootPath).append("`)\n");
         header.append(String.format(
-                "- **Total Files**: %,d | **Directories**: %,d | **Total Size**: %s | **Symlinks**: %,d | **Root Last Modified**: %s\n\n",
+                "- **Total Files**: %,d | **Directories**: %,d | **Total Size**: %s | **Symlinks**: %,d | **Root Modified**: %s\n\n",
                 stats.totalFiles,
                 stats.totalDirectories,
                 TextUtils.formatSize(stats.totalBytes),
                 stats.totalSymlinks,
-                TimeUtils.formatSmartTimestamp(rootLastMod)
+                TimeUtils.formatCompactTimestamp(rootLastMod)
         ));
 
         header.append("```\n");
@@ -178,7 +211,8 @@ public class DirectoryTreeContextProvider extends BasicContextProvider {
     }
 
     /**
-     * Recursively traverses and renders an individual directory branch into Markdown lines.
+     * Recursively traverses and renders an individual directory branch into
+     * Markdown lines.
      *
      * @param dir The current directory being rendered.
      * @param depth The current recursion depth.
@@ -236,24 +270,28 @@ public class DirectoryTreeContextProvider extends BasicContextProvider {
 
                 stats.totalFiles++;
                 long size = 0L;
-                Instant lastMod = null;
                 try {
                     size = Files.size(entry);
                     stats.totalBytes += size;
-                    lastMod = Files.getLastModifiedTime(entry).toInstant();
-                } catch (IOException ignored) {
+                } catch (IOException e) {
+                    log.debug("Failed reading size for {}: {}", entry, e.getMessage());
                 }
+
+                String tsPart = TimeUtils.formatFileTimestamps(entry, showCreatedDate, showLastModified);
 
                 String mime = "unknown";
                 try {
                     mime = TikaUtils.detectMimeType(entry.toFile());
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("Failed detecting MIME type for {}: {}", entry, e.getMessage());
                 }
 
                 out.append(indent).append("📄 ").append(fileName).append(" [")
-                        .append(TextUtils.formatSize(size)).append(", ")
-                        .append(lastMod != null ? TimeUtils.formatSmartTimestamp(lastMod) : "unknown").append(", ")
-                        .append(mime).append("]\n");
+                        .append(TextUtils.formatSize(size));
+                if (!tsPart.isEmpty()) {
+                    out.append(", ").append(tsPart);
+                }
+                out.append(", ").append(mime).append("]\n");
             }
         }
     }
