@@ -11,6 +11,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 
@@ -55,19 +56,22 @@ public class AsiContainerUpgrade {
     }
 
     /**
-     * Inspects a directory to determine if it exists and contains at least one {@code *.kryo} file.
+     * Inspects a directory tree (up to depth 3) to determine if it exists and
+     * contains at least one {@code *.kryo} file, covering both legacy flat
+     * layouts and per-entity directory layouts ({@code active/<id>/<id>.kryo}).
      *
      * @param dir The directory to inspect.
-     * @return {@code true} if at least one regular {@code *.kryo} file is present.
+     * @return {@code true} if at least one regular {@code *.kryo} file is
+     * present.
      */
     private static boolean hasKryoFiles(Path dir) {
         if (!Files.isDirectory(dir)) {
             return false;
         }
-        try (Stream<Path> stream = Files.list(dir)) {
-            return stream.anyMatch(p -> !Files.isDirectory(p) && p.toString().endsWith(".kryo"));
+        try (Stream<Path> stream = Files.walk(dir, 3)) {
+            return stream.anyMatch(p -> Files.isRegularFile(p) && p.toString().endsWith(".kryo"));
         } catch (IOException e) {
-            log.debug("Could not list directory {}: {}", dir, e.getMessage());
+            log.debug("Could not walk directory {}: {}", dir, e.getMessage());
             return false;
         }
     }
@@ -121,16 +125,21 @@ public class AsiContainerUpgrade {
     }
 
     /**
-     * Migrates persistent settings from a source predecessor container directory to the target container directory.
+     * Migrates persistent settings from a source predecessor container
+     * directory to the target container directory.
      * <p>
-     * Copies all {@code *.kryo} files from {@code providers/}, {@code templates/}, and {@code sessions/}
-     * (including {@code sessions/saved/} if present).
-     * </p>
+     * Copies flat {@code *.kryo} files from {@code providers/}, legacy flat
+     * {@code *.kryo} files from {@code templates/} and {@code sessions/}, and
+     * recursively migrates per-entity directory trees under
+     * {@code templates/active/}, {@code sessions/active/}, and
+     * {@code sessions/saved/} (preserving {@code just-in-case.txt} backups and
+     * per-session artifacts while omitting {@code disposed/} and
+     * {@code unloadable/}).</p>
      *
-     * @param sourceDir The predecessor container directory.
      * @param targetDir The destination container directory.
-     * @return The total number of entity files migrated.
-     * @throws IOException If copying files fails.
+     * @param sourceDir The predecessor container directory.
+     * @return The total number of files migrated.
+     * @throws java.io.IOException If copying files fails.
      */
     public static int copySettings(Path sourceDir, Path targetDir) throws IOException {
         if (sourceDir == null || targetDir == null) {
@@ -142,13 +151,18 @@ public class AsiContainerUpgrade {
 
         int count = 0;
         count += copyKryoFiles(sourceDir.resolve("providers"), targetDir.resolve("providers"));
-        count += copyKryoFiles(sourceDir.resolve("templates"), targetDir.resolve("templates"));
-        count += copyKryoFiles(sourceDir.resolve("sessions"), targetDir.resolve("sessions"));
 
-        Path savedSessionsSource = sourceDir.resolve("sessions").resolve("saved");
-        if (Files.isDirectory(savedSessionsSource)) {
-            count += copyKryoFiles(savedSessionsSource, targetDir.resolve("sessions").resolve("saved"));
-        }
+        // Templates: legacy flat .kryo + new active/<id>/ directory layout (skip disposed & unloadable)
+        count += copyKryoFiles(sourceDir.resolve("templates"), targetDir.resolve("templates"));
+        count += copyDirectoryTree(sourceDir.resolve("templates").resolve("active"),
+                targetDir.resolve("templates").resolve("active"));
+
+        // Sessions: legacy flat .kryo + new active/<uuid>/ and saved/<uuid>/ directory layouts (skip disposed & unloadable)
+        count += copyKryoFiles(sourceDir.resolve("sessions"), targetDir.resolve("sessions"));
+        count += copyDirectoryTree(sourceDir.resolve("sessions").resolve("active"),
+                targetDir.resolve("sessions").resolve("active"));
+        count += copyDirectoryTree(sourceDir.resolve("sessions").resolve("saved"),
+                targetDir.resolve("sessions").resolve("saved"));
 
         log.info("Migrated {} settings entity files from {} to {}", count, sourceDir, targetDir);
         return count;
@@ -180,5 +194,40 @@ public class AsiContainerUpgrade {
             }
         }
         return copied;
+    }
+
+    /**
+     * Recursively copies an entire directory tree (such as
+     * {@code sessions/active/}, {@code sessions/saved/}, or
+     * {@code templates/active/}) from {@code source} to {@code target},
+     * preserving nested per-entity subdirectories and companion files.
+     *
+     * @param source The source root directory.
+     * @param target The target root directory.
+     * @return The number of regular files copied.
+     * @throws java.io.IOException If directory traversal or file copying fails.
+     */
+    private static int copyDirectoryTree(Path source, Path target) throws IOException {
+        if (!Files.isDirectory(source)) {
+            return 0;
+        }
+        AtomicInteger copied = new AtomicInteger(0);
+        try (Stream<Path> walk = Files.walk(source)) {
+            List<Path> entries = walk.toList();
+            for (Path entry : entries) {
+                Path rel = source.relativize(entry);
+                Path dest = target.resolve(rel);
+                if (Files.isDirectory(entry)) {
+                    Files.createDirectories(dest);
+                } else if (Files.isRegularFile(entry)) {
+                    if (dest.getParent() != null) {
+                        Files.createDirectories(dest.getParent());
+                    }
+                    Files.copy(entry, dest, StandardCopyOption.REPLACE_EXISTING);
+                    copied.incrementAndGet();
+                }
+            }
+        }
+        return copied.get();
     }
 }

@@ -5,12 +5,17 @@ package uno.anahata.asi;
 
 import java.beans.PropertyChangeListener;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import org.apache.commons.io.FileUtils;
+import uno.anahata.asi.persistence.AgiPlainTextSerializer;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -34,7 +39,9 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.agi.AgiConfig;
+import uno.anahata.asi.agi.message.UserMessage;
 import uno.anahata.asi.agi.resource.Resource;
+import uno.anahata.asi.agi.resource.handle.ResourceHandle;
 import uno.anahata.asi.agi.provider.AbstractAiProvider;
 import uno.anahata.asi.agi.status.AgiStatus;
 import uno.anahata.asi.persistence.kryo.KryoUtils;
@@ -73,7 +80,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Map tracking active property change listeners per session to allow clean detaching on unregistration.
+     * Map tracking active property change listeners per session to allow clean
+     * detaching on unregistration.
      */
     private final Map<String, PropertyChangeListener> sessionListeners = new ConcurrentHashMap<>();
 
@@ -131,7 +139,13 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     private final List<String> notifications = new CopyOnWriteArrayList<>();
 
     /**
-     * Flag controlling the execution loop of the background key file watcher daemon thread.
+     * Timestamp formatter used to archive unloadable Kryo files and crashed plain-text backups in place.
+     */
+    private static final DateTimeFormatter CRASH_ARCHIVE_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+
+    /**
+     * Flag controlling the execution loop of the background key file watcher
+     * daemon thread.
      */
     private volatile boolean keyWatcherRunning = true;
 
@@ -272,7 +286,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Gets all display models (both local registered and cached API models) across all providers.
+     * Gets all display models (both local registered and cached API models)
+     * across all providers.
      *
      * @return List of all display models across all providers.
      */
@@ -332,8 +347,9 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Registers a new provider instance in the master registry, binds its container reference,
-     * and persists it directly to disk in the container's providers directory.
+     * Registers a new provider instance in the master registry, binds its
+     * container reference, and persists it directly to disk in the container's
+     * providers directory.
      *
      * @param provider The provider instance to register.
      */
@@ -357,6 +373,7 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     public void unregisterProvider(String uuid) {
         log.info("Unregistering AI provider instance: {}", uuid);
         AbstractAiProvider provider = providerRegistry.remove(uuid);
+        log.info("Unregistered AI provider instance: {}", provider);
     }
 
     /**
@@ -489,7 +506,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Resolves the clean container version string used for the container directory.
+     * Resolves the clean container version string used for the container
+     * directory.
      * <p>
      * Discards any qualifiers or build timestamps after the first dash ('-').
      * For example, '1.2.0-20260904' or '1.2.0-SNAPSHOT' becomes '1.2.0'.
@@ -513,7 +531,7 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
      * @return The application-specific working directory path.
      * @throws IOException If creating the directory fails.
      */
-    public Path getDirectory() throws IOException {
+    public Path getContainerRootDirectory() throws IOException {
         Path base = getWorkDirSubDir(hostApplicationId);
         String version = getContainerVersion();
         if (version != null && !version.isBlank()) {
@@ -527,13 +545,28 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Retrieves the creation time of this container's directory from metadata or filesystem attributes.
+     * Gets a named subdirectory within this host application's working
+     * directory, creating it if it doesn't exist. e.g.,
+     * ~/.anahata/asi/netbeans/sessions
      *
-     * @return The creation {@link Instant}, or {@code null} if it could not be determined.
+     * @param name The name of the subdirectory.
+     * @return The Path to the application-specific subdirectory.
+     * @throws IOException If creating the directory fails.
+     */
+    public Path getContainerRootSubdirectory(String name) throws IOException {
+        return getSubdirectory(getContainerRootDirectory(), name);
+    }
+
+    /**
+     * Retrieves the creation time of this container's directory from metadata
+     * or filesystem attributes.
+     *
+     * @return The creation {@link Instant}, or {@code null} if it could not be
+     * determined.
      */
     public Instant getContainerCreationTime() {
         try {
-            Path dir = getDirectory();
+            Path dir = getContainerRootDirectory();
             Optional<AsiContainerProperties> propsOpt = AsiContainerProperties.load(dir);
             if (propsOpt.isPresent() && propsOpt.get().getCreationTime() != null) {
                 return propsOpt.get().getCreationTime();
@@ -553,7 +586,7 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
      * @throws IOException If creating the directory fails.
      */
     public Path getProvidersDir() throws IOException {
-        return getAppDirSubDir("providers");
+        return getContainerRootSubdirectory("providers");
     }
 
     /**
@@ -574,7 +607,27 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
      * @throws IOException If creating the directory fails.
      */
     public Path getTemplatesDir() throws IOException {
-        return getAppDirSubDir("templates");
+        return getContainerRootSubdirectory("templates");
+    }
+
+    /**
+     * Gets the directory where active AGI template directories are stored.
+     *
+     * @return The active templates directory path.
+     * @throws IOException If creating the directory fails.
+     */
+    public Path getActiveTemplatesDir() throws IOException {
+        return getSubdirectory(getTemplatesDir(), "active");
+    }
+
+    /**
+     * Gets the directory where disposed AGI templates are moved.
+     *
+     * @return The disposed templates directory path.
+     * @throws IOException If creating the directory fails.
+     */
+    public Path getDisposedTemplatesDir() throws IOException {
+        return getSubdirectory(getTemplatesDir(), "disposed");
     }
 
     /**
@@ -585,19 +638,6 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
      */
     public Path getUnloadableTemplatesDir() throws IOException {
         return getSubdirectory(getTemplatesDir(), "unloadable");
-    }
-
-    /**
-     * Gets a named subdirectory within this host application's working
-     * directory, creating it if it doesn't exist. e.g.,
-     * ~/.anahata/asi/netbeans/sessions
-     *
-     * @param name The name of the subdirectory.
-     * @return The Path to the application-specific subdirectory.
-     * @throws IOException If creating the directory fails.
-     */
-    public Path getAppDirSubDir(String name) throws IOException {
-        return getSubdirectory(getDirectory(), name);
     }
 
     /**
@@ -750,7 +790,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
      * </p>
      *
      * @param agi The source Agi session to clone.
-     * @param newSessionId Optional custom ID for the cloned session or template. If null or blank, a random UUID is generated.
+     * @param newSessionId Optional custom ID for the cloned session or
+     * template. If null or blank, a random UUID is generated.
      * @return The newly cloned and registered Agi session.
      */
     public Agi cloneAgi(@NonNull Agi agi, String newSessionId) {
@@ -790,7 +831,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Authoritatively clones an existing Agi session or template with an auto-generated UUID.
+     * Authoritatively clones an existing Agi session or template with an
+     * auto-generated UUID.
      *
      * @param agi The source Agi session to clone.
      * @return The newly cloned and registered Agi session.
@@ -883,10 +925,12 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Resolves in-context resources under a given filesystem path across all open AGI sessions.
+     * Resolves in-context resources under a given filesystem path across all
+     * open AGI sessions.
      *
      * @param path The filesystem path to check.
-     * @return A map of open AGI sessions to their matching resources (only sessions with matching items).
+     * @return A map of open AGI sessions to their matching resources (only
+     * sessions with matching items).
      */
     public Map<Agi, List<Resource>> getSessionResourcesUnderPath(@NonNull Path path) {
         Map<Agi, List<Resource>> result = new LinkedHashMap<>();
@@ -902,10 +946,12 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     /**
      * Hook invoked whenever a session enters the active pool.
      * <p>
-     * Implementation details: Attaches a reactive bridge listener to the session and its
-     * {@link uno.anahata.asi.agi.resource.ResourceManager}. Whenever resources are registered
-     * or unregistered (via drag-and-drop, context menu, or AI tool calls), or when the session
-     * nickname or visibility changes, {@link #onSessionContextChanged(Agi, String)} is invoked.
+     * Implementation details: Attaches a reactive bridge listener to the
+     * session and its {@link uno.anahata.asi.agi.resource.ResourceManager}.
+     * Whenever resources are registered or unregistered (via drag-and-drop,
+     * context menu, or AI tool calls), or when the session nickname or
+     * visibility changes, {@link #onSessionContextChanged(Agi, String)} is
+     * invoked.
      * </p>
      *
      * @param agi The registered session.
@@ -929,9 +975,10 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     /**
      * Hook invoked whenever a session is removed from the active pool.
      * <p>
-     * Implementation details: Detaches the reactive bridge listener from the session and its
-     * resource manager, then notifies {@link #onSessionContextChanged(Agi, String)} to allow
-     * host IDEs to clear stale badges.
+     * Implementation details: Detaches the reactive bridge listener from the
+     * session and its resource manager, then notifies
+     * {@link #onSessionContextChanged(Agi, String)} to allow host IDEs to clear
+     * stale badges.
      * </p>
      *
      * @param agi The unregistered session.
@@ -946,15 +993,16 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Hook invoked whenever an AGI session's context, resources, nickname, or visibility state changes,
-     * or when a session is unregistered.
+     * Hook invoked whenever an AGI session's context, resources, nickname, or
+     * visibility state changes, or when a session is unregistered.
      * <p>
-     * Subclasses (such as NetBeans and IntelliJ containers) override this method to trigger
-     * host IDE project view tree repaints.
+     * Subclasses (such as NetBeans and IntelliJ containers) override this
+     * method to trigger host IDE project view tree repaints.
      * </p>
      *
      * @param agi The session whose state changed.
-     * @param propertyName The property that changed ("resources", "nickname", "open", or null on unregistration).
+     * @param propertyName The property that changed ("resources", "nickname",
+     * "open", or null on unregistration).
      */
     protected void onSessionContextChanged(Agi agi, String propertyName) {
     }
@@ -1003,7 +1051,17 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
      */
     @SneakyThrows
     public Path getSessionsDir() {
-        return getAppDirSubDir("sessions");
+        return getContainerRootSubdirectory("sessions");
+    }
+
+    /**
+     * Gets the directory where active agi session directories are stored.
+     *
+     * @return The active sessions directory path.
+     */
+    @SneakyThrows
+    public Path getActiveSessionsDir() {
+        return getSubdirectory(getSessionsDir(), "active");
     }
 
     /**
@@ -1026,15 +1084,6 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
         return getSubdirectory(getSessionsDir(), "disposed");
     }
 
-    /**
-     * Gets the directory where agi sessions that failed to load are moved.
-     *
-     * @return The unloadable sessions directory path.
-     */
-    @SneakyThrows
-    public Path getUnloadableSessionsDir() {
-        return getSubdirectory(getSessionsDir(), "unloadable");
-    }
 
     /**
      * Ensures that a given directory exists on disk, creating it if missing.
@@ -1097,14 +1146,30 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Gets the primary persistence directory for the given AGI session or template.
+     * Gets the primary persistence directory for the given AGI session or
+     * template.
      *
      * @param agi The AGI instance.
-     * @return The templates directory if template, or sessions directory if active session.
+     * @return The templates directory if template, or sessions directory if
+     * active session.
      * @throws IOException If creating the directory fails.
      */
     public Path getPersistenceDir(Agi agi) throws IOException {
-        return isTemplate(agi) ? getTemplatesDir() : getSessionsDir();
+        return isTemplate(agi) ? getActiveTemplatesDir() : getActiveSessionsDir();
+    }
+
+    /**
+     * Gets the dedicated directory for the specified AGI session or template on
+     * disk.
+     *
+     * @param agi The AGI instance.
+     * @return The directory path.
+     * @throws IOException If creating the directory fails.
+     */
+    public Path getAgiDir(@NonNull Agi agi) throws IOException {
+        Path base = getPersistenceDir(agi);
+        Path dir = base.resolve(agi.getConfig().getSessionId());
+        return ensureDir(dir);
     }
 
     /**
@@ -1118,7 +1183,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Manually saves the session to the 'saved' directory, or to templates if template.
+     * Manually saves the session to the 'saved' directory, or to templates if
+     * template.
      *
      * @param agi The agi session to save.
      */
@@ -1126,31 +1192,59 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
         if (isTemplate(agi)) {
             saveAgi(agi);
         } else {
-            saveAgiTo(agi, getSavedSessionsDir());
+            saveAgi(agi);
+            Path sourceDir = getAgiDir(agi);
+            Path destDir = getSavedSessionsDir().resolve(agi.getConfig().getSessionId());
+            ensureDir(destDir);
+            FileUtils.copyDirectory(sourceDir.toFile(), destDir.toFile());
+            log.info("Manually saved session {} directory to {}", agi.getConfig().getSessionId(), destDir);
         }
     }
 
     /**
-     * Serializes and saves an Agi session to a specific directory using Kryo.
-     * This method is synchronized on the Agi instance to prevent concurrent
-     * write issues.
+     * Serializes and saves an Agi session to its dedicated directory in
+     * parallel (Kryo binary and just-in-case plain-text) using the container's
+     * executor.
      *
      * @param agi The Agi session to save.
-     * @param dir The destination directory.
+     * @param dir The destination base directory.
      * @throws IOException If saving fails.
      */
     private void saveAgiTo(Agi agi, Path dir) throws IOException {
         synchronized (agi) {
             String sessionId = agi.getConfig().getSessionId();
-            Path file = dir.resolve(sessionId + ".kryo");
-            log.info("Saving session {} to {}", sessionId, file);
-            KryoUtils.saveToFile(agi, file);
+            Path agiDir = dir.resolve(sessionId);
+            ensureDir(agiDir);
+
+            Path kryoFile = agiDir.resolve(sessionId + ".kryo");
+            Path textFile = agiDir.resolve(sessionId + "-just-in-case.txt");
+
+            log.info("Saving session {} in parallel to {}", sessionId, agiDir);
+
+            CompletableFuture<Void> kryoTask = CompletableFuture.runAsync(() -> {
+                try {
+                    KryoUtils.saveToFile(agi, kryoFile);
+                } catch (Exception e) {
+                    log.error("Failed to save Kryo file for session {}", sessionId, e);
+                }
+            }, getExecutor());
+
+            CompletableFuture<Void> textTask = CompletableFuture.runAsync(() -> {
+                try {
+                    String text = AgiPlainTextSerializer.getInstance().serialize(agi);
+                    Files.writeString(textFile, text, StandardCharsets.UTF_8);
+                } catch (Exception e) {
+                    log.error("Failed to save just-in-case text file for session {}", sessionId, e);
+                }
+            }, getExecutor());
+
+            CompletableFuture.allOf(kryoTask, textTask).join();
         }
     }
 
     /**
-     * Permanently disposes of a agi session or template, shutting it down and moving its
-     * serialized file to the 'disposed' directory.
+     * Permanently disposes of a agi session or template, shutting it down and
+     * moving its directory (or legacy file) to the 'disposed' directory.
      *
      * @param agi The agi session to dispose.
      */
@@ -1165,13 +1259,18 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
         // 1. Shutdown the agi (stops executors, etc.)
         agi.shutdown();
 
-        // 2. Move the file from active to disposed
-        Path sourceDir = getPersistenceDir(agi);
-        Path activeFile = sourceDir.resolve(sessionId + ".kryo");
-        if (Files.exists(activeFile)) {
-            Path disposedFile = getSubdirectory(sourceDir, "disposed").resolve(sessionId + ".kryo");
-            Files.move(activeFile, disposedFile, StandardCopyOption.REPLACE_EXISTING);
-            log.info("Moved file to disposed directory: {}", disposedFile);
+        // 2. Move directory from active to disposed
+        Path activeDir = isTemplate(agi)
+                ? getActiveTemplatesDir().resolve(sessionId)
+                : getActiveSessionsDir().resolve(sessionId);
+
+        Path disposedDir = isTemplate(agi)
+                ? getDisposedTemplatesDir().resolve(sessionId)
+                : getDisposedSessionsDir().resolve(sessionId);
+
+        if (Files.exists(activeDir)) {
+            Files.move(activeDir, disposedDir, StandardCopyOption.REPLACE_EXISTING);
+            log.info("Moved directory to disposed: {}", disposedDir);
         }
 
         // 3. Unregister from list (fires property change)
@@ -1203,11 +1302,22 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Deserializes an Agi instance from a file, rebinds it to this container, and
-     * automatically moves it to the 'unloadable' subdirectory on failure.
+     * Deserializes an Agi instance from a file and rebinds it to this container.
+     * <p>
+     * On Kryo deserialization failure:
+     * <ul>
+     *   <li>For templates, moves the incompatible template directory to {@code templates/unloadable/}.</li>
+     *   <li>For active sessions, performs <b>in-place same-UUID recovery</b> inside the existing
+     *   session directory so all per-AGI artifacts (classpaths, compiled sources, profiles, work files)
+     *   and parent/UI UUID references remain intact: renames {@code <uuid>.kryo} to
+     *   {@code <uuid>-unloadable-<timestamp>.kryo}, renames any {@code <uuid>-just-in-case.txt} to
+     *   {@code <uuid>-crashed-<timestamp>-just-in-case.txt} so subsequent auto-saves cannot overwrite it,
+     *   and initializes a fresh AGI with the same UUID and the backup attached as a loaded resource.</li>
+     * </ul>
+     * </p>
      *
      * @param path The path to the serialized AGI file.
-     * @return The loaded Agi instance, or null if loading failed.
+     * @return The loaded (or in-place recovered) Agi instance, or null if template loading or recovery failed.
      */
     public Agi loadAgi(Path path) {
         try {
@@ -1216,39 +1326,186 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
             agi.bindToContainer(this);
             return agi;
         } catch (Throwable t) {
-            log.error("Failed to load AGI from {}. Moving to unloadable directory.", path, t);
+            log.error("Failed to load AGI from {}.", path, t);
             try {
-                Path unloadablePath = getSubdirectory(path.getParent(), "unloadable").resolve(path.getFileName());
-                Files.move(path, unloadablePath, StandardCopyOption.REPLACE_EXISTING);
-                log.info("Moved incompatible AGI to: {}", unloadablePath);
-                addNotification("Incompatible AGI moved to unloadable: " + path.getFileName());
-            } catch (IOException e) {
-                log.error("Failed to move incompatible AGI to unloadable directory: {}", path, e);
+                Path sessionDir = path.getParent();
+                boolean isTemplate = path.startsWith(getTemplatesDir());
+                if (isTemplate) {
+                    Path destDir = getUnloadableTemplatesDir().resolve(sessionDir.getFileName());
+                    if (Files.exists(sessionDir)) {
+                        Files.move(sessionDir, destDir, StandardCopyOption.REPLACE_EXISTING);
+                        log.info("Moved incompatible template directory to: {}", destDir);
+                        addNotification("Incompatible template moved to unloadable: " + sessionDir.getFileName());
+                    }
+                    return null;
+                }
+                return recoverCrashedSessionInPlace(path, sessionDir, t);
+            } catch (Exception e) {
+                log.error("Failed to recover incompatible AGI at {}: {}", path, e.getMessage(), e);
             }
             return null;
         }
     }
 
     /**
-     * Scans a directory for .kryo files in parallel using the container's executor,
-     * deserializes each via {@link #loadAgi(Path)}, and invokes the registration
-     * callback as each finishes loading.
+     * Performs in-place same-UUID recovery for a session whose {@code .kryo} file failed to
+     * deserialize, preserving the entire session directory and safely archiving both the unloadable
+     * Kryo file and the previous {@code just-in-case.txt} backup before persisting the fresh session.
+     *
+     * @param kryoPath The path to the unloadable {@code <uuid>.kryo} file.
+     * @param sessionDir The existing session directory under {@code sessions/active/<uuid>/}.
+     * @param cause The deserialization failure cause.
+     * @return The newly initialized, persisted recovery {@link Agi} sharing the original UUID.
+     * @throws IOException If archiving files or saving the recovered session fails.
+     */
+    private Agi recoverCrashedSessionInPlace(Path kryoPath, Path sessionDir, Throwable cause) throws IOException {
+        String sessionId = sessionDir.getFileName().toString();
+        String ts = CRASH_ARCHIVE_FORMAT.format(LocalDateTime.now());
+
+        Path archivedKryo = sessionDir.resolve(sessionId + "-unloadable-" + ts + ".kryo");
+        if (Files.exists(kryoPath)) {
+            Files.move(kryoPath, archivedKryo, StandardCopyOption.REPLACE_EXISTING);
+            log.info("Archived unloadable Kryo file in place: {} -> {}", kryoPath, archivedKryo);
+        }
+
+        Path liveBackup = sessionDir.resolve(sessionId + "-just-in-case.txt");
+        Path archivedBackup = null;
+        String originalNickname = null;
+        if (Files.isRegularFile(liveBackup)) {
+            archivedBackup = sessionDir.resolve(sessionId + "-crashed-" + ts + "-just-in-case.txt");
+            Files.move(liveBackup, archivedBackup, StandardCopyOption.REPLACE_EXISTING);
+            log.info("Preserved crashed just-in-case backup in place: {} -> {}", liveBackup, archivedBackup);
+            originalNickname = extractNicknameFromBackup(archivedBackup);
+        }
+
+        AgiConfig config = createNewAgiConfig();
+        config.setSessionId(sessionId);
+        Agi recovered = new Agi(config);
+        configureNewAgi(recovered);
+
+        StringBuilder noticeText = new StringBuilder();
+        noticeText.append("Serialized AGI could not be restored (`")
+                .append(cause.getClass().getSimpleName())
+                .append(": ")
+                .append(cause.getMessage())
+                .append("`).\n\n")
+                .append("- Unloadable Kryo archived in place: `").append(archivedKryo.getFileName()).append("`\n")
+                .append("- Session directory preserved intact: `").append(sessionDir).append("`\n");
+
+        if (archivedBackup != null) {
+            ResourceHandle handle = recovered.getConfig().createResourceHandle(archivedBackup.toUri());
+            Resource backupResource = new Resource(handle);
+            recovered.getResourceManager().register(backupResource, "In-place crash recovery backup");
+            noticeText.append("- Plain-text backup preserved & loaded in context: `")
+                    .append(archivedBackup.getFileName())
+                    .append("`\n\nCheck the attached `just-in-case` file to recover where this session left off.");
+        } else {
+            noticeText.append("\nNo `just-in-case.txt` backup was found in this session directory.");
+        }
+
+        UserMessage notice = new UserMessage(recovered);
+        notice.addTextPart(noticeText.toString());
+        recovered.getContextManager().addMessage(notice);
+
+        String recoveredNick = (originalNickname != null && !originalNickname.isBlank())
+                ? originalNickname + " (Recovered)"
+                : "Recovered " + recovered.getShortId();
+        recovered.setNickname(recoveredNick);
+        recovered.setOpen(true);
+        saveAgi(recovered);
+
+        addNotification("Recovered crashed session in place (same UUID): " + recoveredNick + " [" + sessionId + "]");
+        log.info("Recovered crashed session {} in place as '{}'.", sessionId, recoveredNick);
+        return recovered;
+    }
+
+    /**
+     * Parses the original session nickname from the header of a plain-text {@code just-in-case.txt} backup.
+     *
+     * @param backupFile The archived plain-text backup path.
+     * @return The extracted nickname, or {@code null} if not present.
+     */
+    private static String extractNicknameFromBackup(Path backupFile) {
+        try (Stream<String> lines = Files.lines(backupFile, StandardCharsets.UTF_8)) {
+            return lines.limit(12)
+                    .filter(line -> line.startsWith("Nickname"))
+                    .map(line -> {
+                        int colon = line.indexOf(':');
+                        return colon >= 0 ? line.substring(colon + 1).trim() : "";
+                    })
+                    .filter(s -> !s.isBlank())
+                    .findFirst()
+                    .orElse(null);
+        } catch (IOException e) {
+            log.warn("Could not parse nickname from backup {}: {}", backupFile, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Automatically migrates legacy flat {@code <id>.kryo} (and optional {@code <id>-just-in-case.txt})
+     * files from a container persistence root (e.g. {@code sessions/} or {@code templates/}) into the
+     * per-entity directory layout ({@code active/<id>/<id>.kryo}) so upgrades and plugin reloads never
+     * lose existing sessions.
+     *
+     * @param legacyParentDir The parent persistence directory (e.g. {@code sessions/} or {@code templates/}).
+     * @param activeDir The target {@code active/} directory.
+     */
+    private void migrateLegacyFlatKryoFiles(Path legacyParentDir, Path activeDir) {
+        if (!Files.exists(legacyParentDir)) {
+            return;
+        }
+        try (Stream<Path> stream = Files.list(legacyParentDir)) {
+            List<Path> flatKryos = stream
+                    .filter(Files::isRegularFile)
+                    .filter(p -> p.getFileName().toString().endsWith(".kryo"))
+                    .toList();
+            for (Path flatKryo : flatKryos) {
+                String fileName = flatKryo.getFileName().toString();
+                String id = fileName.substring(0, fileName.length() - ".kryo".length());
+                Path targetDir = ensureDir(activeDir.resolve(id));
+                Path targetKryo = targetDir.resolve(fileName);
+                if (!Files.exists(targetKryo)) {
+                    Files.move(flatKryo, targetKryo, StandardCopyOption.REPLACE_EXISTING);
+                    log.info("Migrated legacy flat Kryo file {} -> {}", flatKryo, targetKryo);
+                    Path flatJustInCase = legacyParentDir.resolve(id + "-just-in-case.txt");
+                    if (Files.isRegularFile(flatJustInCase)) {
+                        Files.move(flatJustInCase, targetDir.resolve(flatJustInCase.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            log.error("Failed migrating legacy flat Kryo files from {}: {}", legacyParentDir, e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Scans a directory for session directories in parallel using the
+     * container's executor, deserializes each via {@link #loadAgi(Path)}, and
+     * invokes the registration callback as each finishes loading.
      *
      * @param dir The directory to load from.
-     * @param registrationCallback The callback to invoke for each successfully loaded AGI.
+     * @param registrationCallback The callback to invoke for each successfully
+     * loaded AGI.
      * @return The count of successfully loaded AGIs.
      */
     public int loadAgis(Path dir, Consumer<Agi> registrationCallback) {
+        if (!Files.exists(dir)) {
+            return 0;
+        }
         AtomicInteger count = new AtomicInteger(0);
         try (Stream<Path> stream = Files.list(dir)) {
-            List<Path> files = stream.filter(p -> !Files.isDirectory(p))
-                    .filter(p -> p.toString().endsWith(".kryo"))
+            List<Path> kryoFiles = stream
+                    .filter(Files::isDirectory)
+                    .map(subDir -> subDir.resolve(subDir.getFileName().toString() + ".kryo"))
+                    .filter(Files::exists)
                     .toList();
-            if (files.isEmpty()) {
+
+            if (kryoFiles.isEmpty()) {
                 return 0;
             }
 
-            List<CompletableFuture<Void>> futures = files.stream()
+            List<CompletableFuture<Void>> futures = kryoFiles.stream()
                     .map(p -> CompletableFuture.runAsync(() -> {
                         Agi agi = loadAgi(p);
                         if (agi != null) {
@@ -1266,17 +1523,20 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Scans the sessions directory and loads all serialized active Agi sessions.
+     * Scans the active sessions directory and loads all serialized active Agi
+     * sessions. Automatically migrates legacy flat {@code .kryo} files and
+     * recovers any unloadable sessions in place under their original UUID and directory.
      *
-     * @return The number of sessions loaded.
+     * @return The number of sessions loaded or recovered.
      */
     @SneakyThrows
     public int loadSessions() {
-        return loadAgis(getSessionsDir(), this::registerActiveAgi);
+        Path activeDir = getActiveSessionsDir();
+        migrateLegacyFlatKryoFiles(getSessionsDir(), activeDir);
+        return loadAgis(activeDir, this::registerActiveAgi);
     }
 
     // --- TEMPLATE MANAGEMENT ---
-
     /**
      * Checks if the given session is an AGI template managed by this container.
      *
@@ -1290,13 +1550,16 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Scans the templates directory and loads all serialized AGI templates into memory.
+     * Scans the active templates directory and loads all serialized AGI
+     * templates into memory, automatically migrating legacy flat template files.
      *
      * @return The number of templates loaded from disk.
      */
     @SneakyThrows
     public int loadTemplatesFromDisk() {
-        return loadAgis(getTemplatesDir(), this::registerTemplate);
+        Path activeDir = getActiveTemplatesDir();
+        migrateLegacyFlatKryoFiles(getTemplatesDir(), activeDir);
+        return loadAgis(activeDir, this::registerTemplate);
     }
 
     /**
@@ -1311,7 +1574,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Finds the default template whose session ID is "default" (case-insensitive).
+     * Finds the default template whose session ID is "default"
+     * (case-insensitive).
      *
      * @return The default template, or null if none is configured.
      */
@@ -1325,8 +1589,9 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Registers a template instance into the container's template registry and fires a property change event.
-     * If a template with the same session ID already exists, it is replaced.
+     * Registers a template instance into the container's template registry and
+     * fires a property change event. If a template with the same session ID
+     * already exists, it is replaced.
      *
      * @param templateAgi The template to register.
      */
@@ -1341,7 +1606,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Unregisters a template from the container's template registry and fires a property change event.
+     * Unregisters a template from the container's template registry and fires a
+     * property change event.
      *
      * @param templateAgi The template to unregister.
      */
@@ -1356,7 +1622,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Authoritatively creates and opens a new active AGI session cloned directly from a template file on disk.
+     * Authoritatively creates and opens a new active AGI session cloned
+     * directly from a template file on disk.
      *
      * @param templateId The unique ID of the template.
      * @return The newly created, active, and opened AGI session.
@@ -1364,7 +1631,7 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     public Agi createNewAgiFromTemplate(String templateId) {
         log.info("Creating new AGI session from template: {}", templateId);
         try {
-            Path file = getTemplatesDir().resolve(templateId + ".kryo");
+            Path file = getActiveTemplatesDir().resolve(templateId).resolve(templateId + ".kryo");
             Agi newAgi = KryoUtils.loadFromFile(file, Agi.class);
             String newSessionId = UUID.randomUUID().toString();
             newAgi.getConfig().setSessionId(newSessionId);
@@ -1381,7 +1648,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Authoritatively creates and opens a new active AGI session cloned from a template instance.
+     * Authoritatively creates and opens a new active AGI session cloned from a
+     * template instance.
      *
      * @param templateAgi The template to clone from.
      * @return The newly created, active, and opened AGI session.
@@ -1391,10 +1659,12 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Creates and saves a new template cloned from an active AGI session, preserving its nickname.
+     * Creates and saves a new template cloned from an active AGI session,
+     * preserving its nickname.
      *
      * @param sessionAgi The source session to base the template on.
-     * @param templateId The unique template ID (used as sessionId and filename).
+     * @param templateId The unique template ID (used as sessionId and
+     * filename).
      * @return The created template Agi.
      * @throws IOException If saving fails.
      */
@@ -1428,7 +1698,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Starts a dedicated low-priority daemon thread that polls API key files once per second.
+     * Starts a dedicated low-priority daemon thread that polls API key files
+     * once per second.
      * <p>
      * This ensures that external edits to key files on disk are detected within
      * 1 second without placing any synchronous disk I/O onto the Swing Event
@@ -1472,7 +1743,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
-     * Gets the root Anahata AI working directory (e.g., ~/.anahata/asi or $SNAP_USER_DATA/.anahata/asi).
+     * Gets the root Anahata AI working directory (e.g., ~/.anahata/asi or
+     * $SNAP_USER_DATA/.anahata/asi).
      *
      * @return The root working directory path.
      */

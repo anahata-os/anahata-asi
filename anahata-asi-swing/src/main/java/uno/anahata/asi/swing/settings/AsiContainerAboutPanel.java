@@ -117,7 +117,7 @@ public class AsiContainerAboutPanel extends ScrollablePanel {
 
         addPathRow(storageSection, "Root Working Directory:", AbstractAsiContainer.getWorkDir());
         try {
-            addPathRow(storageSection, "App Version Directory:", container.getDirectory());
+            addPathRow(storageSection, "App Version Directory:", container.getContainerRootDirectory());
             addPathRow(storageSection, "Providers Directory:", container.getProvidersDir());
             addPathRow(storageSection, "Templates Directory:", container.getTemplatesDir());
             addPathRow(storageSection, "Sessions Directory:", container.getSessionsDir());
