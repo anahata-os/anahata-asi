@@ -1,7 +1,6 @@
 /* Licensed under the Anahata Software License (ASL) v 108. See the LICENSE file for details. Força Barça! */
 package uno.anahata.asi.swing.toolkit.radio;
 
-import java.util.Map;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -91,11 +90,10 @@ public class RadioUI implements ToolkitUI<Radio> {
         boolean playing = toolkit.isPlaying();
         button.setIcon(getIcon(toolkit, iconSize));
         if (playing && toolkit.getCurrentStationUrl() != null) {
-            String stationName = Radio.STATIONS.entrySet().stream()
-                    .filter(entry -> entry.getValue().equals(toolkit.getCurrentStationUrl()))
-                    .map(Map.Entry::getKey)
-                    .findFirst()
-                    .orElse(toolkit.getCurrentStationUrl());
+            String stationName = toolkit.getStationName(toolkit.getCurrentStationUrl());
+            if ("Unknown Station".equals(stationName)) {
+                stationName = toolkit.getCurrentStationUrl();
+            }
             button.setToolTipText("Radio playing: " + stationName + ". Click to open Radio controls.");
         } else {
             button.setToolTipText("Radio idle. Click to open Radio controls.");

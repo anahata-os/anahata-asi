@@ -64,11 +64,17 @@ import uno.anahata.asi.swing.provider.OllamaAiProviderPanel;
 import uno.anahata.asi.swing.provider.OpenAiChatCompletionsProviderPanel;
 import uno.anahata.asi.swing.provider.OpenAiResponsesProviderPanel;
 import uno.anahata.asi.swing.settings.AsiContainerSettingsFrame;
+import uno.anahata.asi.swing.toolkit.Screens;
+import uno.anahata.asi.swing.toolkit.Webcam;
+import uno.anahata.asi.swing.toolkit.news.NewsUI;
 import uno.anahata.asi.swing.toolkit.radio.RadioUI;
 import uno.anahata.asi.swing.toolkit.render.ToolkitUiRegistry;
+import uno.anahata.asi.swing.toolkit.screens.ScreensUI;
+import uno.anahata.asi.swing.toolkit.webcam.WebcamUI;
 import uno.anahata.asi.toolkit.java.AgiClassSource;
 import uno.anahata.asi.toolkit.resources.text.FullTextFileCreate;
 import uno.anahata.asi.yam.tools.Radio;
+import uno.anahata.asi.yam.tools.news.News;
 
 /**
  * A Swing-specific base class for Anahata ASI containers.
@@ -91,6 +97,12 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
 
         //Legengary Radio toolkit
         ToolkitUiRegistry.getInstance().register(Radio.class, new RadioUI());
+        //Pure-Java News, Weather & FTA Live TV toolkit
+        ToolkitUiRegistry.getInstance().register(News.class, new NewsUI());
+        //Live Screen Sharing toolkit
+        ToolkitUiRegistry.getInstance().register(Screens.class, new ScreensUI());
+        //Live Webcam Sharing toolkit
+        ToolkitUiRegistry.getInstance().register(Webcam.class, new WebcamUI());
 
         //Default parameter renderers
         ParameterRendererFactory.register(FullTextFileCreate.class, FullTextFileCreateRenderer.class);
@@ -234,7 +246,7 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
      * </p>
      */
     @Override
-    public synchronized Path getDirectory() throws IOException {
+    public synchronized Path getContainerRootDirectory() throws IOException {
         Path base = getWorkDirSubDir(getHostApplicationId());
         String version = getContainerVersion();
         if (version == null || version.isBlank()) {
@@ -490,7 +502,7 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
      * @param agiPanel The parent AgiPanel providing session and configuration context.
      * @return A host-provided {@link MediaViewerComponent}, or {@code null} to use default rendering.
      */
-    public MediaViewerComponent createHostMediaViewer(byte[] data, String mimeType, String displayName, URI sourceUri, uno.anahata.asi.swing.agi.AgiPanel agiPanel) {
+    public MediaViewerComponent createHostMediaViewer(byte[] data, String mimeType, String displayName, URI sourceUri, AgiPanel agiPanel) {
         return null;
     }
 

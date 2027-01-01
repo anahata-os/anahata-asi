@@ -5,6 +5,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -12,19 +13,22 @@ import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeEvent;
-import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import uno.anahata.asi.swing.components.ExceptionDialog;
+import uno.anahata.asi.swing.internal.SwingTask;
 import uno.anahata.asi.swing.toolkit.render.AbstractToolkitRenderer;
 import uno.anahata.asi.toolkit.audio.AudioDevice;
 import uno.anahata.asi.yam.tools.Radio;
@@ -52,6 +56,12 @@ public class RadioRenderer extends AbstractToolkitRenderer<Radio> {
     private JButton playBtn;
     /** Selector for the hardware output device (audio routing). */
     private JComboBox<AudioDevice> deviceCombo;
+    /** Toggle enabling outbound Radio-Browser searches (unchecked = airgapped default). */
+    private JCheckBox onlineDirectoryCheck;
+    /** Query field for Radio-Browser MP3 station searches. */
+    private JTextField searchField;
+    /** Search trigger button. */
+    private JButton searchBtn;
 
     /**
      * Constructs a new RadioRenderer console with a default layout and
@@ -95,9 +105,7 @@ public class RadioRenderer extends AbstractToolkitRenderer<Radio> {
             }
         };
 
-        Radio.STATIONS.forEach((name, url) -> {
-            tableModel.addRow(new Object[]{name, url});
-        });
+        populateStationTable();
 
         stationTable = new JTable(tableModel);
         stationTable.setRowHeight(35);
@@ -209,6 +217,30 @@ public class RadioRenderer extends AbstractToolkitRenderer<Radio> {
         split.setBorder(null);
         add(split, BorderLayout.CENTER);
 
+        JPanel dirBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        dirBar.setBackground(new Color(22, 22, 26));
+        onlineDirectoryCheck = new JCheckBox("Online Directory (Radio-Browser)", anahataToolkit.isOnlineDirectoryEnabled());
+        onlineDirectoryCheck.setForeground(new Color(210, 210, 210));
+        onlineDirectoryCheck.setOpaque(false);
+        onlineDirectoryCheck.addActionListener(e -> {
+            boolean enabled = onlineDirectoryCheck.isSelected();
+            anahataToolkit.setOnlineDirectoryEnabled(enabled);
+            searchField.setEnabled(enabled);
+            searchBtn.setEnabled(enabled);
+        });
+        searchField = new JTextField(16);
+        searchField.setEnabled(anahataToolkit.isOnlineDirectoryEnabled());
+        searchField.setToolTipText("Search MP3 stations (e.g. RAC1, RNE, Cadena SER)");
+        searchBtn = new JButton("Search MP3");
+        searchBtn.setEnabled(anahataToolkit.isOnlineDirectoryEnabled());
+        searchField.addActionListener(e -> runDirectorySearch());
+        searchBtn.addActionListener(e -> runDirectorySearch());
+
+        dirBar.add(onlineDirectoryCheck);
+        dirBar.add(searchField);
+        dirBar.add(searchBtn);
+        add(dirBar, BorderLayout.SOUTH);
+
         syncUiWithToolkit();
     }
 
@@ -228,6 +260,32 @@ public class RadioRenderer extends AbstractToolkitRenderer<Radio> {
     }
 
     /**
+     * Rebuilds the station table from the toolkit's merged preset and discovered stations.
+     */
+    private void populateStationTable() {
+        tableModel.setRowCount(0);
+        anahataToolkit.getAvailableStations().forEach((name, url) -> tableModel.addRow(new Object[]{name, url}));
+    }
+
+    /**
+     * Executes a non-blocking Radio-Browser MP3 search off the EDT.
+     */
+    private void runDirectorySearch() {
+        String query = searchField.getText();
+        if (query == null || query.isBlank()) {
+            return;
+        }
+        searchBtn.setEnabled(false);
+        new SwingTask<>(getAgiPanel(), "Searching Radio-Browser MP3 Directory",
+                () -> anahataToolkit.searchRadioBrowser(query, null, 15),
+                found -> searchBtn.setEnabled(anahataToolkit.isOnlineDirectoryEnabled()),
+                ex -> {
+                    searchBtn.setEnabled(anahataToolkit.isOnlineDirectoryEnabled());
+                    ExceptionDialog.show(this, "Radio Directory Search", "Failed to query the Radio-Browser directory.", ex);
+                }, false).start();
+    }
+
+    /**
      * Synchronizes the UI components with the current state of the Radio toolkit.
      */
     private void syncUiWithToolkit() {
@@ -235,18 +293,21 @@ public class RadioRenderer extends AbstractToolkitRenderer<Radio> {
         playBtn.setText(playing ? "⏹ STOP" : "▶ PLAY");
         statusLabel.setText(playing ? "● STREAMING LIVE" : "● SYSTEM READY");
         statusLabel.setForeground(playing ? new Color(255, 50, 50) : new Color(0, 180, 255));
-        
+
+        if (onlineDirectoryCheck != null) {
+            boolean online = anahataToolkit.isOnlineDirectoryEnabled();
+            onlineDirectoryCheck.setSelected(online);
+            searchField.setEnabled(online);
+            searchBtn.setEnabled(online);
+        }
+
         if (playing && anahataToolkit.getCurrentStationUrl() != null) {
-            String name = Radio.STATIONS.entrySet().stream()
-                    .filter(e -> e.getValue().equals(anahataToolkit.getCurrentStationUrl()))
-                    .map(Map.Entry::getKey)
-                    .findFirst()
-                    .orElse("Unknown Station");
+            String name = anahataToolkit.getStationName(anahataToolkit.getCurrentStationUrl());
             stationLabel.setText(name.toUpperCase());
-            
+
             // Highlight in table
             for (int i = 0; i < tableModel.getRowCount(); i++) {
-                if (Radio.STATIONS.get(tableModel.getValueAt(i, 0)).equals(anahataToolkit.getCurrentStationUrl())) {
+                if (anahataToolkit.getCurrentStationUrl().equals(tableModel.getValueAt(i, 1))) {
                     stationTable.setRowSelectionInterval(i, i);
                     stationTable.scrollRectToVisible(stationTable.getCellRect(i, 0, true));
                     break;
@@ -255,7 +316,7 @@ public class RadioRenderer extends AbstractToolkitRenderer<Radio> {
         } else {
             stationLabel.setText("ANAHATA RADIO");
         }
-        
+
         deviceCombo.setSelectedItem(anahataToolkit.getSelectedOutputDevice());
     }
 
@@ -268,6 +329,9 @@ public class RadioRenderer extends AbstractToolkitRenderer<Radio> {
      */
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
+        if ("stations".equals(evt.getPropertyName())) {
+            populateStationTable();
+        }
         syncUiWithToolkit();
     }
 }
