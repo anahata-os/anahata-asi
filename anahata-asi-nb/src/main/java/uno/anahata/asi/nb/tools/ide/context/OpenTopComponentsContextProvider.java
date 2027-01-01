@@ -19,6 +19,7 @@ public class OpenTopComponentsContextProvider extends BasicContextProvider {
      */
     public OpenTopComponentsContextProvider() {
         super("netbeans-open-topcomponents", "Open TopComponents", "A real-time Markdown table of all open TopComponents (windows) in the IDE.");
+        setProviding(false);
     }
 
     /**

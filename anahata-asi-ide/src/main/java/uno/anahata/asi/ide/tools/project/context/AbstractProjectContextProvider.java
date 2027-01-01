@@ -114,15 +114,42 @@ public abstract class AbstractProjectContextProvider extends BasicContextProvide
     /**
      * {@inheritDoc}
      * <p>
-     * Updates providing state and synchronizes the project's {@code anahata.md} instructions file.
+     * Updates providing state and synchronizes the project's {@code anahata.md}
+     * instructions file.
      * </p>
      */
     @Override
     public void setProviding(boolean enabled) {
-        super.setProviding(enabled);
-        syncMdResource();
+        setProviding(enabled, true);
     }
 
+    /**
+     * Updates providing state with optional deferred synchronization of the
+     * project's {@code anahata.md} resource for atomic multi-project batch
+     * operations.
+     *
+     * @param syncMd {@code true} to immediately synchronize {@code anahata.md};
+     * {@code false} when the caller will perform a single consolidated batch
+     * sync.
+     * @param enabled Whether this project context provider should contribute
+     * context.
+     */
+    public void setProviding(boolean enabled, boolean syncMd) {
+        super.setProviding(enabled);
+        if (syncMd) {
+            syncMdResource();
+        }
+    }
+
+    /**
+     * Returns the absolute path to this project or module's {@code anahata.md}
+     * system instructions file.
+     *
+     * @return The absolute {@link Path} to {@code anahata.md}.
+     */
+    public Path getAnahataMdPath() {
+        return Path.of(projectPath).resolve("anahata.md").toAbsolutePath();
+    }
     /**
      * Synchronizes the project or module's {@code anahata.md} instructions file with the session's resource
      * manager to reflect this provider's active state.

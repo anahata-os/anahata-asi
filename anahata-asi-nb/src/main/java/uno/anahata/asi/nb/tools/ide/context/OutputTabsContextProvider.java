@@ -20,6 +20,7 @@ public class OutputTabsContextProvider extends BasicContextProvider {
      */
     public OutputTabsContextProvider() {
         super("netbeans-open-output-tabs", "Open Output Tabs", "A list of all open tabs in the NetBeans Output Window with a tail of their content.");
+        setProviding(false);
     }
 
     /**

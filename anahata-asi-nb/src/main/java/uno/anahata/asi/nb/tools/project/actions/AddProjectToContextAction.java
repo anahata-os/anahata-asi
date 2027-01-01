@@ -55,10 +55,11 @@ public final class AddProjectToContextAction extends AbstractAction implements C
 
     /**
      * Constructs the action with a specific lookup context.
+     *
      * @param context The lookup context.
      */
     private AddProjectToContextAction(Lookup context) {
-        super("Remove Project From AGI Context");
+        super("Add Project To AGI Context");
         this.context = context;
     }
 
@@ -166,17 +167,22 @@ public final class AddProjectToContextAction extends AbstractAction implements C
     }
 
     /**
-     * Enables the project context provider for all selected projects in the given agi.
-     * 
+     * Enables the project context provider for all selected projects in the
+     * given agi.
+     *
      * @param agi The target agi session.
      * @param projects The list of projects to add.
      */
     private void addProjectsToAgi(Agi agi, List<Project> projects) {
         agi.getToolManager().getToolkitInstance(NbProjects.class).ifPresent(projectsTool -> {
-            for (Project p : projects) {
-                String path = p.getProjectDirectory().getPath();
-                projectsTool.setProjectProviderEnabled(path, true);
-                LOG.info("Enabled project context for: " + path + " in session: " + agi.getDisplayName());
+            List<String> paths = projects.stream()
+                    .map(p -> NbProjects.getCanonicalPath(p.getProjectDirectory()))
+                    .collect(Collectors.toList());
+            try {
+                projectsTool.addProjectsToContext(paths);
+                LOG.info("Added " + paths.size() + " project(s) to context in session: " + agi.getDisplayName());
+            } catch (Exception ex) {
+                LOG.warning("Failed to add projects to context: " + ex.getMessage());
             }
         });
     }

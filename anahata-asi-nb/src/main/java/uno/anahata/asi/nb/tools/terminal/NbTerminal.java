@@ -42,36 +42,44 @@ import uno.anahata.asi.swing.internal.SwingUtils;
 public class NbTerminal extends AnahataToolkit {
 
     /**
-     * Constructs a new NbTerminal toolkit instance.
-     * The child terminal tabs are lazily and dynamically populated during the turn's sync pass.
+     * Constructs a new {@code NbTerminal} toolkit with ambient context
+     * providing disabled by default to avoid EDT polling in sessions that do
+     * not use NetBeans terminals. Calling {@link #run} automatically activates
+     * providing for this toolkit and the targeted {@link TerminalTab}.
      */
     public NbTerminal() {
-        // Constructor is empty; children are dynamically populated by syncTerminalTabs()
+        setProviding(false);
     }
 
     /**
      * {@inheritDoc}
      * <p>
-     * Performs the initial synchronization pass to register any pre-existing terminal tabs in the workspace.
+     * Performs the initial synchronization pass to register any pre-existing
+     * terminal tabs in the workspace.
      * </p>
      */
     @Override
     public void initialize() {
         super.initialize();
-        syncTerminalTabs();
+        if (isProviding()) {
+            syncTerminalTabs();
+        }
     }
 
     /**
      * {@inheritDoc}
      * <p>
-     * Re-synchronizes active terminal tabs with their newly instantiated Swing Term components
-     * upon session activation, restoring their transient memory references seamlessly.
+     * Re-synchronizes active terminal tabs with their newly instantiated Swing
+     * Term components upon session activation, restoring their transient memory
+     * references seamlessly.
      * </p>
      */
     @Override
     public void postActivate() {
         super.postActivate();
-        syncTerminalTabs();
+        if (isProviding()) {
+            syncTerminalTabs();
+        }
     }
 
     /**
@@ -116,23 +124,30 @@ public class NbTerminal extends AnahataToolkit {
     /**
      * Executes a command in a NetBeans terminal tab.
      * <p>
-     * If {@code terminalTabId} is provided, executes the command in that specific tab.
-     * If {@code terminalTabId} is omitted (null), a new terminal tab is created with
-     * {@code tabTitle} (or defaults to {@code "Anahata - " + getAgi().getDisplayName()}).
+     * If {@code terminalTabId} is provided, executes the command in that
+     * specific tab. If {@code terminalTabId} is omitted (null), a new terminal
+     * tab is created with {@code tabTitle} (or defaults to
+     * {@code "Anahata - " + getAgi().getDisplayName()}).
      * </p>
      * <p>
-     * If {@code timeoutMillis} is specified and greater than 0, blocks until command completion,
-     * returning the combined stdout and stderr visual output, or throwing an exception if the timeout
-     * is exceeded. If {@code timeoutMillis} is omitted or non-positive, dispatches asynchronously
-     * (fire-and-forget) and returns {@code null} immediately.
+     * If {@code timeoutMillis} is specified and greater than 0, blocks until
+     * command completion, returning the combined stdout and stderr visual
+     * output, or throwing an exception if the timeout is exceeded. If
+     * {@code timeoutMillis} is omitted or non-positive, dispatches
+     * asynchronously (fire-and-forget) and returns {@code null} immediately.
      * </p>
-     * 
+     *
      * @param command The shell command sequence to execute.
-     * @param terminalTabId Optional unique ID of an existing terminal tab. If omitted, a new tab is created.
-     * @param tabTitle Title of the new tab if creating one. Defaults to "Anahata - <code>agi.getDisplayName()</code>".
-     * @param directory Initial working directory if a new tab needs to be created.
-     * @param timeoutMillis Maximum milliseconds to wait for completion. If null, runs fire-and-forget.
-     * @return The captured command output if timeoutMillis is provided, or null if fire-and-forget.
+     * @param terminalTabId Optional unique ID of an existing terminal tab. If
+     * omitted, a new tab is created.
+     * @param tabTitle Title of the new tab if creating one. Defaults to
+     * "Anahata - <code>agi.getDisplayName()</code>".
+     * @param directory Initial working directory if a new tab needs to be
+     * created.
+     * @param timeoutMillis Maximum milliseconds to wait for completion. If
+     * null, runs fire-and-forget.
+     * @return The captured command output if timeoutMillis is provided, or null
+     * if fire-and-forget.
      * @throws Exception If command execution fails or times out.
      */
     @AgiTool("Executes a command in a NetBeans terminal tab. "
@@ -146,10 +161,11 @@ public class NbTerminal extends AnahataToolkit {
             @AgiToolParam(value = "Initial working directory if a new tab needs to be created.", required = false) String directory,
             @AgiToolParam(value = "Maximum timeout in milliseconds to wait for completion. If provided, blocks and returns output; if omitted, runs fire-and-forget and returns null.", required = false) Long timeoutMillis
     ) throws Exception {
+        syncTerminalTabs();
         TerminalTab targetTab = null;
         if (terminalTabId != null) {
-            targetTab = findTabById(terminalTabId).orElseThrow(() -> 
-                    new AgiToolException("Terminal tab not found with ID: " + terminalTabId));
+            targetTab = findTabById(terminalTabId).orElseThrow(()
+                    -> new AgiToolException("Terminal tab not found with ID: " + terminalTabId));
             log("Targeting existing terminal tab with ID: " + terminalTabId + " ('" + targetTab.getName() + "')");
         } else {
             String baseTitle = (tabTitle != null && !tabTitle.isBlank())
@@ -196,6 +212,10 @@ public class NbTerminal extends AnahataToolkit {
             }
             Thread.sleep(100);
         }
+
+        // Automatically enable context providing for this toolkit and the tab this AGI is driving
+        setProviding(true);
+        targetTab.setProviding(true);
 
         final TerminalTab tabToRun = targetTab;
         log("Dispatching command to tab '" + tabToRun.getName() + "': " + command);
@@ -333,12 +353,14 @@ public class NbTerminal extends AnahataToolkit {
     }
 
     /**
-     * Synchronizes terminal tabs with active Swing Term components in the window system.
-     * Matches JComponents with saved provider configurations using persistent client property UUIDs.
+     * Synchronizes terminal tabs with active Swing Term components in the
+     * window system. Matches JComponents with saved provider configurations
+     * using persistent client property UUIDs.
      */
     private synchronized void syncTerminalTabs() {
         List<Term> activeTerms = findActiveTerms();
         List<String> activeIds = new ArrayList<>();
+        boolean added = false;
 
         for (Term term : activeTerms) {
             long tabId = System.identityHashCode(term);
@@ -353,12 +375,13 @@ public class NbTerminal extends AnahataToolkit {
                 TerminalTab newTab = new TerminalTab(tabId, title, term);
                 newTab.setParent(this);
                 childrenProviders.add(newTab);
+                added = true;
                 log.info("Registered TerminalTab context provider for: {}", title);
             }
         }
 
         // Prune any closed terminal tabs from children list
-        childrenProviders.removeIf(cp -> {
+        boolean removed = childrenProviders.removeIf(cp -> {
             if (cp instanceof TerminalTab tab) {
                 boolean active = activeIds.contains(tab.getId());
                 if (!active) {
@@ -368,6 +391,10 @@ public class NbTerminal extends AnahataToolkit {
             }
             return false;
         });
+
+        if (added || removed) {
+            propertyChangeSupport.firePropertyChange("childrenProviders", null, childrenProviders);
+        }
     }
 
     /**

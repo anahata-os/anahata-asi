@@ -60,10 +60,10 @@ public class TerminalTab extends BasicContextProvider {
 
     /**
      * Constructs a new TerminalTab context provider.
-     * 
+     *
      * @param tabId The transient identity hashcode of the Term component.
-     * @param name  The display title of the tab.
-     * @param term  The active Swing Term component.
+     * @param name The display title of the tab.
+     * @param term The active Swing Term component.
      */
     public TerminalTab(long tabId, String name, Term term) {
         super(String.valueOf(tabId), name, "Active terminal tab: " + name);
@@ -72,6 +72,7 @@ public class TerminalTab extends BasicContextProvider {
         this.viewportSettings.setTail(true);
         this.viewportSettings.setTailLines(100);
         this.viewportSettings.setIncludeLineNumbers(false);
+        setProviding(false);
     }
 
     /**

@@ -1,8 +1,7 @@
 /* Licensed under the Anahata Software License (ASL) v 108. See the LICENSE file for details. Força Barça! */
 package uno.anahata.asi.ide.ui.project;
 
-import java.util.List;
-import javax.swing.tree.TreePath;
+import java.beans.PropertyChangeEvent;
 import lombok.extern.slf4j.Slf4j;
 import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.agi.context.AbstractContextNode;
@@ -25,20 +24,16 @@ import uno.anahata.asi.ide.tools.project.context.AbstractProjectContextProvider;
 @Slf4j
 public class ProjectContextProviderNode extends ContextProviderNode {
 
-    /**
-     * Lifecycle-aware listener bound to the parent AgiPanel component.
-     */
-    private final EdtPropertyChangeListener scopeListener;
 
     /**
      * Constructs a new ProjectContextProviderNode.
      *
-     * @param agiPanel The parent AgiPanel component governing listener lifecycle.
+     * @param agiPanel The parent AgiPanel component governing listener
+     * lifecycle.
      * @param userObject The project context provider to wrap.
      */
     public ProjectContextProviderNode(AgiPanel agiPanel, AbstractProjectContextProvider userObject) {
         super(agiPanel, userObject);
-        this.scopeListener = new EdtPropertyChangeListener(agiPanel, userObject, "projectStructureScope", evt -> onProjectScopeChanged());
         new EdtPropertyChangeListener(agiPanel, userObject.getProjectsToolkit(), "defaultScope", evt -> {
             if (userObject.getScope() == null) {
                 onProjectScopeChanged();
@@ -47,10 +42,28 @@ public class ProjectContextProviderNode extends ContextProviderNode {
     }
 
     /**
+     * {@inheritDoc}
+     * <p>
+     * Routes local {@code "projectStructureScope"} changes directly to
+     * {@link #onProjectScopeChanged()} so cascading subtree recalculation runs
+     * once on a background thread.</p>
+     *
+     * @param evt The property change event from the project context provider.
+     */
+    @Override
+    protected void onUserObjectPropertyChange(PropertyChangeEvent evt) {
+        if ("projectStructureScope".equals(evt.getPropertyName())) {
+            onProjectScopeChanged();
+            return;
+        }
+        super.onUserObjectPropertyChange(evt);
+    }
+
+    /**
      * Reacts to project structure scope changes on this project or module:
-     * dispatches token recalculation to a background SwingTask (preventing Git/VCS EDT lockups),
-     * cascades to child modules that inherit scope, bubbles totals up to ancestors,
-     * and refreshes the tree table model.
+     * dispatches token recalculation to a background SwingTask (preventing
+     * Git/VCS EDT lockups), cascades to child modules that inherit scope,
+     * bubbles totals up to ancestors, and refreshes the tree table model.
      */
     private void onProjectScopeChanged() {
         new SwingTask<Void>(agiPanel, "Recalculating Project Tokens", () -> {
@@ -58,11 +71,9 @@ public class ProjectContextProviderNode extends ContextProviderNode {
             bubbleUpTotals();
             return null;
         }, v -> {
-            if (agiPanel != null && agiPanel.getContextPanel() != null) {
-                ContextTreeTableModel model = (ContextTreeTableModel) agiPanel.getContextPanel().getTreeTable().getTreeTableModel();
-                model.refreshNodeData(this);
-                agiPanel.getContextPanel().getTreeTable().repaint();
-            }
+            ContextTreeTableModel model = (ContextTreeTableModel) agiPanel.getContextPanel().getTreeTable().getTreeTableModel();
+            model.notifyPathChanged(this);
+            agiPanel.getContextPanel().getTreeTable().repaint();
         }, null, false).start();
     }
 

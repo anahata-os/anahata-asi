@@ -50,6 +50,14 @@ import uno.anahata.asi.agi.tool.AgiTool;
 public class Editor extends AnahataToolkit {
 
     /**
+     * Constructs the NetBeans {@code Editor} toolkit with ambient context
+     * providing disabled by default to avoid EDT polling stalls when multiple
+     * AGI sessions run concurrently.
+     */
+    public Editor() {
+        setProviding(false);
+    }
+    /**
      * {@inheritDoc}
      * <p>
      * Provides a real-time list of all open editor files, their associated projects, 

@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -26,7 +27,6 @@ import org.netbeans.api.java.project.JavaProjectConstants;
 import org.netbeans.api.java.queries.SourceLevelQuery;
 import org.netbeans.api.java.source.JavaSource;
 import org.netbeans.api.project.Project;
-import org.netbeans.api.project.ProjectInformation;
 import org.netbeans.api.project.ProjectManager;
 import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.spi.project.AuxiliaryConfiguration;
@@ -124,11 +124,12 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
     /**
      * {@inheritDoc}
      * <p>
-     * Provides a Markdown-formatted guide on how the unified project context providers
-     * function, detailing the integrated Overview, Alerts, and Structure sections,
-     * FQN and path resolution strategies, structure granularity scoping, the automated
-     * Compile On Save / Project Alerts feedback loop, and Compile On Save (CoS)
-     * project property overrides explaining the priority of IDE configuration over POM properties.</p>
+     * Provides a Markdown-formatted guide on how the unified project context
+     * providers function, detailing the integrated Overview, Alerts, and
+     * Structure sections, FQN and path resolution strategies, structure
+     * granularity scoping, the automated Compile On Save / Project Alerts
+     * feedback loop, and Compile On Save (CoS) project property overrides
+     * explaining the priority of IDE configuration over POM properties.</p>
      *
      * @return A list containing the project management instructions.
      * @throws Exception on internal error.
@@ -136,15 +137,17 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
     @Override
     public List<String> getSystemInstructions() throws Exception {
         return Collections.singletonList("The Projects toolkit and its associated context providers allow you to interact with the NetBeans Projects API.\n\n"
-                + "Besides from the tools, this toolkit automatically registers a unified project context provider for each open project in the IDE, synchronizing whenever projects are opened or closed.\n"
-                + "Each project context provider populates three integrated sections in the RAG message:\n"
+                + "By default, `autoSyncOpenProjects` is **OFF** so sessions and sub-AGIs only receive context for projects explicitly added to the session. "
+                + "You can add **both open AND closed** NetBeans projects on disk using `addProjectsToContext`, remove them permanently using `removeProjectsFromContext`, "
+                + "pause/resume them using `setProjectProviderEnabled`, or mirror all open IDE projects dynamically via `setAutoSyncOpenProjects(true)`.\n"
+                + "Each attached project context provider populates three integrated sections in the RAG message:\n"
                 + "1. **Project Overview**: Core metadata (packaging, Java source/target levels, encoding, Compile on Save, actions, declared dependencies, and VCS repository status). It also automatically synchronizes the project's root `anahata.md` file as a managed resource with SYSTEM_INSTRUCTIONS context position. These `anahata.md` files contain project-level system instructions, so **do not unload them without user consent**. You can update `anahata.md` using the Resources toolkit if requested.\n"
-                + "2. **Project Alerts**: Diagnostic issues, compiler errors (file-level javac alerts), and high-level project problems if any are present.\n"
-                + "3. **Project Structure**: High-speed AST directory tree of source packages, types, inner classes, resource folders, root files, and version control status badges.\n\n"
-                + "**FQN & Path Resolutions**: Use the Project Structure section of each project in the RAG message to work out the FQNs of all project types and the paths of all project files. Load Java source files with `Resources.loadResources` or `CodeModel.loadTypeSourcesByFqn` and any other project files with the Resources toolkit. By default, each open project provides its structure in the RAG message, so you can see all types and packages; if you have no reason to believe that there could be another type with the same FQN, go straight to loading by FQN rather than calling `CodeModel.findTypes`.\n\n"
+                + "2. **Project Alerts**: Diagnostic issues, compiler errors (file-level javac alerts), and high-level project problems (active for open projects).\n"
+                + "3. **Project Structure**: High-speed AST directory tree of source packages, types, inner classes, resource folders, root files, and version control status badges (works on both open and closed projects!).\n\n"
+                + "**FQN & Path Resolutions**: Use the Project Structure section of each project in the RAG message to work out the FQNs of all project types and the paths of all project files. Load Java source files with `Resources.loadResources` or `CodeModel.loadTypeSourcesByFqn` (for open projects) and any other project files with the Resources toolkit.\n\n"
                 + "**Project Structure Granularity Scope**: Use `setProjectStructureScope` to dynamically configure what metadata is included in the project structure (e.g. alerts, element kinds, inner classes, file sizes, VCS badges, supertypes, Javadocs).\n\n"
                 + "**Compile on Save & Alert Feedback Loop (DO NOT routinely call Maven compile)**:\n"
-                + "When Compile on Save (CoS) and Project Alerts are enabled, the platform holds the reloop of tool execution until the NetBeans background parser/scanner completes, guaranteeing that all compiler alerts for modified files are automatically included in the next turn's RAG message along with the tool response. "
+                + "When Compile on Save (CoS) and Project Alerts are enabled on open projects, the platform holds the reloop of tool execution until the NetBeans background parser/scanner completes, guaranteeing that all compiler alerts for modified files are automatically included in the next turn's RAG message along with the tool response. "
                 + "Therefore, **never routinely invoke Maven compile (`Maven.runGoals`) or NetBeans project build actions (`NbProjects.invokeAction`) merely to check for compilation errors after modifying files**—doing so wastes turns. "
                 + "Only run Maven compile or build if new files were created, pom.xml dependencies were changed, or you have grounded reasons to believe Compile on Save is insufficient to verify your changes.\n\n"
                 + "Compile on Save (CoS) Management:\n"
@@ -205,15 +208,15 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
             return md;
         }
 
-        ProjectInformation info = ProjectUtils.getInformation(project);
+        String displayName = resolveProjectDisplayName(project, getCanonicalPath(root));
         md = root.createData("anahata.md");
         try (Writer writer = new OutputStreamWriter(md.getOutputStream())) {
-            writer.write("# Project Instructions: " + info.getDisplayName() + "\n\n");
-            writer.write("This file contains project-specific system instructions for the **" + info.getDisplayName() + "** project.\n");
+            writer.write("# Project Instructions: " + displayName + "\n\n");
+            writer.write("This file contains project-specific system instructions for the **" + displayName + "** project.\n");
 
             NbMavenProject mvn = project.getLookup().lookup(NbMavenProject.class);
             if (mvn != null) {
-                org.apache.maven.project.MavenProject raw = mvn.getMavenProject();
+                MavenProject raw = mvn.getMavenProject();
                 if (raw.getModules() != null && !raw.getModules().isEmpty()) {
                     writer.write("\n**Note**: This is a **Parent/Aggregator** project. Instructions here should focus on the overall architecture and shared standards for all modules.\n");
                 } else if (raw.getParent() != null) {
@@ -271,6 +274,93 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
             }
         }
         throw new Exception("Project not found or is not open: " + projectDirectoryPath);
+    }
+
+    /**
+     * Resolves a NetBeans {@link Project} by its directory path, checking
+     * currently open IDE projects first and transparently falling back to
+     * {@link ProjectManager#findProject(FileObject)} for closed projects on
+     * disk.
+     *
+     * @param projectDirectoryPath The absolute path to the project directory.
+     * @return The resolved open or closed {@link Project} instance.
+     * @throws java.lang.Exception if the directory does not exist or is not a
+     * valid NetBeans project.
+     */
+    public static Project findProject(String projectDirectoryPath) throws Exception {
+        File rawFile = new File(projectDirectoryPath);
+        File normalized = FileUtil.normalizeFile(rawFile);
+        FileObject dir = FileUtil.toFileObject(normalized);
+        if (dir == null) {
+            throw new Exception("Project directory not found: " + projectDirectoryPath);
+        }
+        String targetCanonical = getCanonicalPath(dir);
+        for (Project p : OpenProjects.getDefault().getOpenProjects()) {
+            if (targetCanonical.equals(getCanonicalPath(p.getProjectDirectory()))) {
+                return p;
+            }
+        }
+        Project closedProject = ProjectManager.getDefault().findProject(dir);
+        if (closedProject != null) {
+            return closedProject;
+        }
+        throw new Exception("No NetBeans project found at directory: " + projectDirectoryPath);
+    }
+
+    /**
+     * Checks whether a project at the given directory path is currently open in
+     * the NetBeans IDE.
+     *
+     * @param projectDirectoryPath The absolute path to the project directory.
+     * @return {@code true} if the project is currently open; {@code false} if
+     * closed.
+     */
+    public static boolean isProjectOpen(String projectDirectoryPath) {
+        if (projectDirectoryPath == null) {
+            return false;
+        }
+        FileObject dir = FileUtil.toFileObject(FileUtil.normalizeFile(new File(projectDirectoryPath)));
+        String targetCanonical = dir != null ? getCanonicalPath(dir) : projectDirectoryPath;
+        for (Project p : OpenProjects.getDefault().getOpenProjects()) {
+            if (targetCanonical.equals(getCanonicalPath(p.getProjectDirectory()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Resolves a clean human-readable display name for an open or closed
+     * NetBeans project.
+     * <p>
+     * For closed Maven projects, NetBeans
+     * {@code ProjectInformation.getDisplayName()} can return the raw directory
+     * path before the project is opened; this helper gracefully falls back to
+     * the POM {@code <name>}, {@code <artifactId>}, or folder name.</p>
+     *
+     * @param project The NetBeans project instance.
+     * @param projectPath The canonical path of the project directory.
+     * @return A clean human-readable display name.
+     */
+    public static String resolveProjectDisplayName(Project project, String projectPath) {
+        String name = ProjectUtils.getInformation(project).getDisplayName();
+        boolean looksLikePath = name == null || name.isBlank()
+                || name.equals(projectPath)
+                || name.contains("/") || name.contains("\\");
+        if (looksLikePath) {
+            NbMavenProject mvn = project.getLookup().lookup(NbMavenProject.class);
+            if (mvn != null) {
+                MavenProject raw = mvn.getMavenProject();
+                if (raw.getName() != null && !raw.getName().isBlank()) {
+                    return raw.getName().trim();
+                }
+                if (raw.getArtifactId() != null && !raw.getArtifactId().isBlank()) {
+                    return raw.getArtifactId().trim();
+                }
+            }
+            return project.getProjectDirectory().getNameExt();
+        }
+        return name;
     }
 
     /**
@@ -474,9 +564,8 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
      */
     @Override
     public ProjectOverview getOverview(@AgiToolParam("The absolute path of the project.") String projectPath) throws Exception {
-        Project target = findOpenProject(projectPath);
-
-        ProjectInformation info = ProjectUtils.getInformation(target);
+        Project target = findProject(projectPath);
+        String displayName = resolveProjectDisplayName(target, projectPath);
         FileObject root = target.getProjectDirectory();
         List<String> actions = Collections.emptyList();
         ActionProvider ap = target.getLookup().lookup(ActionProvider.class);
@@ -536,7 +625,7 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
 
         return ProjectOverview.builder()
                 .id(root.getNameExt())
-                .displayName(info.getDisplayName())
+                .displayName(displayName)
                 .htmlDisplayName(htmlDisplayName)
                 .projectDirectory(getCanonicalPath(root))
                 .packaging(packaging)
@@ -730,6 +819,131 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
     }
 
     /**
+     * {@inheritDoc}
+     * <p>
+     * Resolves each path via {@link #findProject(String)} so both open and
+     * closed NetBeans projects can be attached cleanly in one atomic batch.</p>
+     *
+     * @param projectPaths List of absolute paths to project root directories.
+     * @return Canonical paths of the attached or re-enabled projects.
+     * @throws java.lang.Exception if any path is not a valid NetBeans project
+     * directory.
+     */
+    @Override
+    @AgiTool("Attaches one or more NetBeans projects (open or closed on disk) to this AGI session's context in a single batch.")
+    public synchronized List<String> addProjectsToContext(
+            @AgiToolParam(value = "List of absolute paths to project root directories (works for both open and closed NetBeans projects).", rendererId = "path") List<String> projectPaths) throws Exception {
+        if (projectPaths == null || projectPaths.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> processed = new ArrayList<>();
+        List<NbProjectContextProvider> toEnableMd = new ArrayList<>();
+        boolean structureChanged = false;
+
+        for (String rawPath : new LinkedHashSet<>(projectPaths)) {
+            Project project = findProject(rawPath);
+            String canonicalPath = getCanonicalPath(project.getProjectDirectory());
+            Optional<NbProjectContextProvider> existingOpt = getProjectProvider(canonicalPath);
+            if (existingOpt.isPresent()) {
+                NbProjectContextProvider existing = existingOpt.get();
+                if (!existing.isProviding()) {
+                    existing.setProviding(true, false);
+                    toEnableMd.add(existing);
+                }
+            } else {
+                NbProjectContextProvider pcp = new NbProjectContextProvider(this, project, false);
+                childrenProviders.add(pcp);
+                toEnableMd.add(pcp);
+                structureChanged = true;
+                log.info("Attached NbProjectContextProvider for: {} ({})", pcp.getName(), canonicalPath);
+            }
+            processed.add(canonicalPath);
+        }
+
+        syncMdResourcesBatch(toEnableMd, true);
+        if (structureChanged) {
+            propertyChangeSupport.firePropertyChange("childrenProviders", null, childrenProviders);
+        }
+        refreshOpenProjectIcons(processed);
+        return processed;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Removes matching {@link NbProjectContextProvider} entries in a single
+     * batch, unregisters their {@code anahata.md} files together, and disables
+     * {@link #autoSyncOpenProjects} if an open project was explicitly removed
+     * so it never reappears automatically.</p>
+     *
+     * @param projectPaths List of absolute paths to remove from context.
+     * @return Canonical paths of the removed projects.
+     * @throws java.lang.Exception if removal fails.
+     */
+    @Override
+    @AgiTool("Permanently removes one or more projects from this AGI session's context (and unregisters their anahata.md files) so they will not be re-added on subsequent turns.")
+    public synchronized List<String> removeProjectsFromContext(
+            @AgiToolParam(value = "List of absolute paths to project root directories to remove from context.", rendererId = "path") List<String> projectPaths) throws Exception {
+        if (projectPaths == null || projectPaths.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<String> targetCanonicalPaths = new LinkedHashSet<>();
+        for (String rawPath : projectPaths) {
+            FileObject dir = FileUtil.toFileObject(FileUtil.normalizeFile(new File(rawPath)));
+            targetCanonicalPaths.add(dir != null ? getCanonicalPath(dir) : rawPath);
+        }
+
+        List<NbProjectContextProvider> removedProviders = new ArrayList<>();
+        List<String> removedPaths = new ArrayList<>();
+        boolean removedOpenProject = false;
+
+        childrenProviders.removeIf(cp -> {
+            if (cp instanceof NbProjectContextProvider pcp && targetCanonicalPaths.contains(pcp.getProjectPath())) {
+                removedProviders.add(pcp);
+                removedPaths.add(pcp.getProjectPath());
+                pcp.setProviding(false, false);
+                return true;
+            }
+            return false;
+        });
+
+        for (String path : removedPaths) {
+            if (isProjectOpen(path)) {
+                removedOpenProject = true;
+                break;
+            }
+        }
+
+        // If user explicitly removes an open project while autoSyncOpenProjects is ON,
+        // disable autoSyncOpenProjects so it will never be re-added on the next turn.
+        if (removedOpenProject && autoSyncOpenProjects) {
+            super.setAutoSyncOpenProjects(false);
+        }
+
+        if (!removedProviders.isEmpty()) {
+            syncMdResourcesBatch(removedProviders, false);
+            propertyChangeSupport.firePropertyChange("childrenProviders", null, childrenProviders);
+            refreshOpenProjectIcons(removedPaths);
+            log.info("Removed {} project(s) from AGI context", removedProviders.size());
+        }
+        return removedPaths;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Exposes the NetBeans auto-sync toggle as an AI-callable tool.</p>
+     *
+     * @param enabled Whether to automatically mirror open NetBeans projects.
+     */
+    @Override
+    @AgiTool("Enables or disables automatic synchronization of this AGI session's project context with all projects currently open in NetBeans.")
+    public void setAutoSyncOpenProjects(
+            @AgiToolParam("True to automatically mirror open NetBeans projects; false for explicit manual management.") boolean enabled) {
+        super.setAutoSyncOpenProjects(enabled);
+    }
+
+    /**
      * Toggles the context provider state for a specific project.
      * <p>
      * Locates the appropriate provider by its canonical path and updates its
@@ -751,6 +965,40 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
             FilesContextActionLogic.fireRefreshRecursive(p.getProjectDirectory());
         } catch (Exception ex) {
             log.debug("Failed to refresh project icons after toggle: {}", projectPath);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Triggers a coalesced NetBeans icon refresh after batch-toggling project
+     * providing states.</p>
+     */
+    @Override
+    public void setProjectsProviding(List<String> projectPaths, boolean enabled) {
+        super.setProjectsProviding(projectPaths, enabled);
+        refreshOpenProjectIcons(projectPaths);
+    }
+
+    /**
+     * Refreshes IDE project annotations for any currently open projects in
+     * {@code projectPaths}.
+     *
+     * @param projectPaths Canonical project paths to refresh.
+     */
+    private void refreshOpenProjectIcons(List<String> projectPaths) {
+        if (projectPaths == null) {
+            return;
+        }
+        for (String path : projectPaths) {
+            try {
+                if (isProjectOpen(path)) {
+                    Project p = findOpenProject(path);
+                    FilesContextActionLogic.fireRefreshRecursive(p.getProjectDirectory());
+                }
+            } catch (Exception ex) {
+                log.debug("Failed to refresh project icons for: {}", path);
+            }
         }
     }
 
@@ -799,46 +1047,58 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
     public synchronized List<ContextProvider> getChildrenProviders() {
         if (!listening) {
             OpenProjects.getDefault().addPropertyChangeListener(this);
-            syncProjects();
             listening = true;
+            if (autoSyncOpenProjects) {
+                syncOpenProjects();
+            }
         }
         return childrenProviders;
     }
 
     /**
-     * Synchronizes project context providers with currently open IDE projects.
+     * {@inheritDoc}
      * <p>
-     * Uses canonical paths to detect newly opened projects and stale providers
-     * for closed projects. It maintains the hierarchical context structure by
-     * adding or pruning providers as needed.
-     * </p>
+     * Reconciles {@link #childrenProviders} against {@link OpenProjects} in one
+     * single batched pass (adding newly opened projects and removing closed
+     * ones) strictly when {@link #autoSyncOpenProjects} is enabled.</p>
      */
-    private synchronized void syncProjects() {
+    @Override
+    protected synchronized void syncOpenProjects() {
+        if (!autoSyncOpenProjects) {
+            return;
+        }
         Project[] openProjects = OpenProjects.getDefault().getOpenProjects();
         List<String> currentPaths = new ArrayList<>();
-        boolean modified = false;
+        List<NbProjectContextProvider> addedProviders = new ArrayList<>();
+        List<NbProjectContextProvider> removedProviders = new ArrayList<>();
+
         for (Project p : openProjects) {
             String path = getCanonicalPath(p.getProjectDirectory());
             currentPaths.add(path);
             if (getProjectProvider(path).isEmpty()) {
-                NbProjectContextProvider gpcp = new NbProjectContextProvider(this, p);
-                childrenProviders.add(gpcp);
-                log.info("Added NbProjectContextProvider for: {}", gpcp.getName());
-                modified = true;
+                NbProjectContextProvider pcp = new NbProjectContextProvider(this, p, false);
+                childrenProviders.add(pcp);
+                addedProviders.add(pcp);
+                log.info("Auto-synced NbProjectContextProvider for open project: {}", pcp.getName());
             }
         }
-        boolean removed = childrenProviders.removeIf(cp -> {
-            if (cp instanceof NbProjectContextProvider gpcp) {
-                if (!currentPaths.contains(gpcp.getProjectPath())) {
-                    log.info("Removing NbProjectContextProvider for closed project at: {}", gpcp.getProjectPath());
-                    gpcp.getFlattenedHierarchy(false).forEach(child -> child.setProviding(false));
-                    return true;
-                }
+        childrenProviders.removeIf(cp -> {
+            if (cp instanceof NbProjectContextProvider pcp && !currentPaths.contains(pcp.getProjectPath())) {
+                log.info("Auto-removing NbProjectContextProvider for closed project at: {}", pcp.getProjectPath());
+                pcp.setProviding(false, false);
+                removedProviders.add(pcp);
+                return true;
             }
             return false;
         });
 
-        if (modified || removed) {
+        if (!addedProviders.isEmpty()) {
+            syncMdResourcesBatch(addedProviders, true);
+        }
+        if (!removedProviders.isEmpty()) {
+            syncMdResourcesBatch(removedProviders, false);
+        }
+        if (!addedProviders.isEmpty() || !removedProviders.isEmpty()) {
             propertyChangeSupport.firePropertyChange("childrenProviders", null, childrenProviders);
         }
     }
@@ -899,11 +1159,10 @@ public class NbProjects extends AbstractProjects implements PropertyChangeListen
      */
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if (OpenProjects.PROPERTY_OPEN_PROJECTS.equals(evt.getPropertyName())) {
-            syncProjects();
+        if (OpenProjects.PROPERTY_OPEN_PROJECTS.equals(evt.getPropertyName()) && autoSyncOpenProjects) {
+            syncOpenProjects();
         }
     }
-
 
     /**
      * Returns the root NetBeansProjects directory.

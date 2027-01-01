@@ -38,11 +38,9 @@ import org.netbeans.modules.xml.xam.dom.AbstractDocumentComponent;
 import org.netbeans.modules.xml.xam.dom.DocumentModelAccess;
 import org.w3c.dom.Comment;
 import org.w3c.dom.Element;
-import org.w3c.dom.Node;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectInformation;
 import org.netbeans.api.project.ProjectUtils;
-import org.netbeans.modules.maven.api.ModelUtils;
 import org.netbeans.modules.maven.api.NbMavenProject;
 import org.netbeans.modules.maven.api.execute.RunConfig;
 import org.netbeans.modules.maven.api.execute.RunUtils;
@@ -53,6 +51,8 @@ import org.netbeans.modules.maven.execute.cmd.ExecMojo;
 import org.netbeans.modules.maven.execute.cmd.ExecutionEventObject;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import org.apache.maven.model.DependencyManagement;
+import org.apache.maven.project.MavenProject;
 import org.netbeans.modules.maven.indexer.api.NBVersionInfo;
 import org.netbeans.modules.maven.indexer.api.QueryField;
 import org.netbeans.modules.maven.indexer.api.RepositoryInfo;
@@ -582,7 +582,7 @@ public class Maven extends AnahataToolkit {
         try {
             NbMavenProject nbMavenProject = project.getLookup().lookup(NbMavenProject.class);
             if (nbMavenProject != null && nbMavenProject.getMavenProject() != null) {
-                org.apache.maven.project.MavenProject mp = nbMavenProject.getMavenProject();
+                MavenProject mp = nbMavenProject.getMavenProject();
                 String propName = version.substring(2, version.length() - 1).trim();
 
                 if ("project.version".equals(propName) || "version".equals(propName)) {
@@ -618,7 +618,7 @@ public class Maven extends AnahataToolkit {
         try {
             NbMavenProject nbMavenProject = project.getLookup().lookup(NbMavenProject.class);
             if (nbMavenProject != null && nbMavenProject.getMavenProject() != null) {
-                org.apache.maven.model.DependencyManagement dm = nbMavenProject.getMavenProject().getDependencyManagement();
+                DependencyManagement dm = nbMavenProject.getMavenProject().getDependencyManagement();
                 if (dm != null && dm.getDependencies() != null) {
                     for (Dependency d : dm.getDependencies()) {
                         if (groupId.equalsIgnoreCase(d.getGroupId()) && artifactId.equalsIgnoreCase(d.getArtifactId())) {
@@ -877,8 +877,7 @@ public class Maven extends AnahataToolkit {
     @AgiTool(value = "Gets the list of dependencies directly declared in the pom.xml, grouped by scope and groupId for maximum token efficiency.", permission = ToolPermission.APPROVE_ALWAYS)
     public static List<DependencyScope> getDeclaredDependencies(
             @AgiToolParam("The absolute path of the project to analyze.") String projectPath) throws Exception {
-
-        Project project = NbProjects.findOpenProject(projectPath);
+        Project project = NbProjects.findProject(projectPath);
         NbMavenProject nbMavenProject = project.getLookup().lookup(NbMavenProject.class);
         List<Dependency> dependencies = nbMavenProject.getMavenProject().getDependencies();
         return groupDeclaredDependencies(dependencies);

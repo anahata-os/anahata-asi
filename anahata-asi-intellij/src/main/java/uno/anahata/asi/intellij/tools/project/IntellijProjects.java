@@ -2,7 +2,6 @@
 package uno.anahata.asi.intellij.tools.project;
 
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.compiler.CompileContext;
 import com.intellij.openapi.compiler.CompileScope;
 import com.intellij.openapi.compiler.CompileStatusNotification;
 import com.intellij.openapi.compiler.CompilerManager;
@@ -23,8 +22,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -74,16 +75,29 @@ public class IntellijProjects extends AbstractProjects {
      */
     @Override
     public synchronized List<ContextProvider> getChildrenProviders() {
-        syncProjects();
+        if (autoSyncOpenProjects) {
+            syncOpenProjects();
+        }
         return childrenProviders;
     }
 
     /**
-     * Synchronizes project context providers with currently open IDE projects.
+     * {@inheritDoc}
+     * <p>
+     * Reconciles {@link #childrenProviders} with open IntelliJ projects when
+     * {@link #autoSyncOpenProjects} is enabled, firing a single
+     * {@code childrenProviders} event.</p>
      */
-    private synchronized void syncProjects() {
+    @Override
+    protected synchronized void syncOpenProjects() {
+        if (!autoSyncOpenProjects) {
+            return;
+        }
         Project[] openProjects = ProjectManager.getInstance().getOpenProjects();
         List<String> currentPaths = new ArrayList<>();
+        List<IntellijProjectContextProvider> addedProviders = new ArrayList<>();
+        List<IntellijProjectContextProvider> removedProviders = new ArrayList<>();
+
         for (Project p : openProjects) {
             String path = p.getBasePath();
             if (path != null) {
@@ -94,22 +108,157 @@ public class IntellijProjects extends AbstractProjects {
                 if (!hasGrand) {
                     IntellijProjectContextProvider gpcp = new IntellijProjectContextProvider(this, p);
                     childrenProviders.add(gpcp);
-                    log.info("Added GrandProjectContextProvider for IntelliJ project: {}", gpcp.getName());
+                    addedProviders.add(gpcp);
+                    log.info("Auto-synced IntellijProjectContextProvider for: {}", gpcp.getName());
                 }
             }
         }
         childrenProviders.removeIf(cp -> {
-            if (cp instanceof IntellijProjectContextProvider gpcp) {
-                if (!currentPaths.contains(gpcp.getProjectPath())) {
-                    log.info("Removing GrandProjectContextProvider for closed IntelliJ project at: {}", gpcp.getProjectPath());
-                    gpcp.getFlattenedHierarchy(false).forEach(child -> child.setProviding(false));
-                    return true;
+            if (cp instanceof IntellijProjectContextProvider gpcp && !currentPaths.contains(gpcp.getProjectPath())) {
+                log.info("Auto-removing IntellijProjectContextProvider for closed IntelliJ project at: {}", gpcp.getProjectPath());
+                for (ContextProvider child : gpcp.getFlattenedHierarchy(true)) {
+                    if (child instanceof IntellijProjectContextProvider ipcp) {
+                        ipcp.setProviding(false, false);
+                        removedProviders.add(ipcp);
+                    }
                 }
+                return true;
             }
             return false;
         });
+
+        if (!removedProviders.isEmpty()) {
+            syncMdResourcesBatch(removedProviders, false);
+        }
+        if (!addedProviders.isEmpty() || !removedProviders.isEmpty()) {
+            propertyChangeSupport.firePropertyChange("childrenProviders", null, childrenProviders);
+        }
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Attaches open IntelliJ projects to this AGI session's context in one
+     * batch.</p>
+     *
+     * @param projectPaths List of absolute paths of open IntelliJ project
+     * directories.
+     * @return Normalized paths of attached or re-enabled projects.
+     * @throws java.lang.Exception if any path does not correspond to an open
+     * IntelliJ project.
+     */
+    @Override
+    @AgiTool("Attaches one or more open IntelliJ projects to this AGI session's context in a single batch.")
+    public synchronized List<String> addProjectsToContext(
+            @AgiToolParam("List of absolute paths of open IntelliJ project directories to attach.") List<String> projectPaths) throws Exception {
+        if (projectPaths == null || projectPaths.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> processed = new ArrayList<>();
+        List<IntellijProjectContextProvider> toEnableMd = new ArrayList<>();
+        boolean structureChanged = false;
+
+        for (String rawPath : new LinkedHashSet<>(projectPaths)) {
+            Project project = findProjectByPath(rawPath);
+            if (project == null) {
+                throw new AgiToolException("IntelliJ project is not open (open it first via openProject): " + rawPath);
+            }
+            String absPath = Path.of(project.getBasePath()).toAbsolutePath().toString();
+            Optional<IntellijProjectContextProvider> existingOpt = getProjectProvider(absPath);
+            if (existingOpt.isPresent()) {
+                IntellijProjectContextProvider existing = existingOpt.get();
+                if (!existing.isProviding()) {
+                    existing.setProviding(true, false);
+                    toEnableMd.add(existing);
+                }
+            } else {
+                IntellijProjectContextProvider gpcp = new IntellijProjectContextProvider(this, project);
+                childrenProviders.add(gpcp);
+                structureChanged = true;
+                log.info("Attached IntellijProjectContextProvider for: {}", gpcp.getName());
+            }
+            processed.add(absPath);
+        }
+
+        syncMdResourcesBatch(toEnableMd, true);
+        if (structureChanged) {
+            propertyChangeSupport.firePropertyChange("childrenProviders", null, childrenProviders);
+        }
+        return processed;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Removes matching IntelliJ project providers (and their child module
+     * providers) in a single batch and disables {@link #autoSyncOpenProjects}
+     * if an open project was explicitly removed.</p>
+     *
+     * @param projectPaths List of absolute paths of IntelliJ projects to
+     * remove.
+     * @return Normalized paths of removed projects.
+     * @throws java.lang.Exception if removal fails.
+     */
+    @Override
+    @AgiTool("Permanently removes one or more IntelliJ projects from this AGI session's context.")
+    public synchronized List<String> removeProjectsFromContext(
+            @AgiToolParam("List of absolute paths of IntelliJ project directories to remove from context.") List<String> projectPaths) throws Exception {
+        if (projectPaths == null || projectPaths.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<String> targetPaths = new LinkedHashSet<>();
+        for (String rawPath : projectPaths) {
+            targetPaths.add(Path.of(rawPath).toAbsolutePath().toString());
+        }
+
+        List<IntellijProjectContextProvider> removedProviders = new ArrayList<>();
+        List<String> removedPaths = new ArrayList<>();
+        boolean removedOpen = false;
+
+        childrenProviders.removeIf(cp -> {
+            if (cp instanceof IntellijProjectContextProvider gpcp && targetPaths.contains(gpcp.getProjectPath())) {
+                removedPaths.add(gpcp.getProjectPath());
+                for (ContextProvider child : gpcp.getFlattenedHierarchy(true)) {
+                    if (child instanceof IntellijProjectContextProvider ipcp) {
+                        ipcp.setProviding(false, false);
+                        removedProviders.add(ipcp);
+                    }
+                }
+                return true;
+            }
+            return false;
+        });
+
+        for (String path : removedPaths) {
+            if (findProjectByPath(path) != null) {
+                removedOpen = true;
+                break;
+            }
+        }
+        if (removedOpen && autoSyncOpenProjects) {
+            super.setAutoSyncOpenProjects(false);
+        }
+
+        if (!removedProviders.isEmpty()) {
+            syncMdResourcesBatch(removedProviders, false);
+            propertyChangeSupport.firePropertyChange("childrenProviders", null, childrenProviders);
+        }
+        return removedPaths;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Exposes the IntelliJ auto-sync toggle as an AI-callable tool.</p>
+     *
+     * @param enabled Whether to automatically mirror open IntelliJ projects.
+     */
+    @Override
+    @AgiTool("Enables or disables automatic synchronization of this AGI session's project context with all open IntelliJ projects.")
+    public void setAutoSyncOpenProjects(
+            @AgiToolParam("True to automatically mirror open IntelliJ projects; false for explicit manual management.") boolean enabled) {
+        super.setAutoSyncOpenProjects(enabled);
+    }
     /**
      * {@inheritDoc}
      * <p>

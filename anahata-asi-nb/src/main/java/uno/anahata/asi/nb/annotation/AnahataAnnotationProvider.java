@@ -5,9 +5,11 @@ import java.awt.Image;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Logger;
 import javax.swing.Action;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import lombok.extern.slf4j.Slf4j;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ui.OpenProjects;
@@ -66,10 +68,20 @@ public class AnahataAnnotationProvider extends AnnotationProvider {
     private static final ThreadLocal<Boolean> DELEGATING_NAME = ThreadLocal.withInitial(() -> false);
     
     /** 
-     * The scaled Anahata context badge (bell icon). 
+     * The scaled Anahata context badge (bell icon).
      */
     private static final Image BADGE;
 
+    /**
+     * Coalescing guard collapsing rapid bursts of global annotation refresh
+     * pulses into a single EDT pass.
+     */
+    private static final AtomicBoolean GLOBAL_REFRESH_PENDING = new AtomicBoolean(false);
+    /**
+     * Debounce window in milliseconds for coalescing bursts of global IDE
+     * annotation refresh requests.
+     */
+    private static final int GLOBAL_REFRESH_COALESCE_MS = 80;
     static {
         // Load the branding icon from resources
         Image img = ImageUtilities.loadImage("icons/anahata_16.png");
@@ -301,87 +313,121 @@ public class AnahataAnnotationProvider extends AnnotationProvider {
      * directly to standard NetBeans annotation hooks.</p>
      * @return null.
      */
-    @Override public InterceptionListener getInterceptionListener() { return null; }
+    @Override 
+    public InterceptionListener getInterceptionListener() {
+        return null;
+    }
 
     /**
-     * Fires a refresh event to redraw nodes for specific files across all AnnotationProviders.
+     * Fires a refresh event to redraw nodes for specific files across all
+     * AnnotationProviders.
      * <p>
-     * Implementation details: This method triggers a broad IDE status change to 
-     * force a repaint of project views. It uses {@link SwingUtilities#invokeLater} 
-     * to ensure the refresh happens in the <b>next</b> event cycle.
+     * Implementation details: This method triggers a broad IDE status change to
+     * force a repaint of project views. It uses
+     * {@link SwingUtilities#invokeLater} to ensure the refresh happens in the
+     * <b>next</b> event cycle.
      * </p>
      * <p>
-     * <b>Multi-FileSystem Support:</b> If no specific filesystem is provided, the 
-     * method gathers all filesystems currently involved in active projects and 
-     * AI resources and broadcasts a broad invalidation pulse (using null set) 
-     * to all of them. This is the authoritative way to handle nickname updates 
-     * and resource removals.
+     * <b>Multi-FileSystem Support:</b> If no specific filesystem is provided,
+     * the method gathers all filesystems currently involved in active projects
+     * and AI resources and broadcasts a broad invalidation pulse (using null
+     * set) to all of them. This is the authoritative way to handle nickname
+     * updates and resource removals.
      * </p>
-     * 
-     * @param fs The filesystem of the target files (can be null for global pulse).
-     * @param files The set of files requiring a redraw (can be null for global pulse).
+     *
+     * @param fs The filesystem of the target files (can be null for global
+     * pulse).
+     * @param files The set of files requiring a redraw (can be null for global
+     * pulse).
      */
     public static void fireRefresh(FileSystem fs, Set<FileObject> files) {
         log.debug("fireRefresh pulse requested (Outer Thread: {})", Thread.currentThread().getName());
-        
-        SwingUtilities.invokeLater(() -> {
-            log.debug("Executing async IDE annotation refresh (EDT Triggered)");
-            try {
-                Set<FileSystem> fss = new HashSet<>();
-                
-                if (fs != null) {
-                    fss.add(fs);
-                } else {
-                    // BROADCAST MODE: Gather all relevant filesystems
-                    // 1. All open projects (ensures nicknames update even in empty sessions)
-                    for (Project p : OpenProjects.getDefault().getOpenProjects()) {
-                        try {
-                            fss.add(p.getProjectDirectory().getFileSystem());
-                        } catch (Exception ex) {
-                            log.warn("Failed to resolve filesystem for project: {}", p.getProjectDirectory().getName(), ex);
-                        }
+
+        boolean isGlobalPulse = (fs == null && (files == null || files.isEmpty()));
+        if (isGlobalPulse) {
+            if (!GLOBAL_REFRESH_PENDING.compareAndSet(false, true)) {
+                return;
+            }
+            SwingUtilities.invokeLater(() -> {
+                Timer timer = new Timer(GLOBAL_REFRESH_COALESCE_MS, evt -> {
+                    GLOBAL_REFRESH_PENDING.set(false);
+                    dispatchRefreshOnEdt(null, null);
+                });
+                timer.setRepeats(false);
+                timer.start();
+            });
+            return;
+        }
+
+        SwingUtilities.invokeLater(() -> dispatchRefreshOnEdt(fs, files));
+    }
+
+    /**
+     * Dispatches the actual {@link FileStatusEvent} invalidation pulse on the
+     * Event Dispatch Thread across target or all relevant IDE filesystems.
+     *
+     * @param files The specific files to redraw, or {@code null} for a broad
+     * filesystem pulse.
+     * @param fs The target filesystem, or {@code null} to broadcast across all
+     * active project and resource filesystems.
+     */
+    private static void dispatchRefreshOnEdt(FileSystem fs, Set<FileObject> files) {
+        log.debug("Executing async IDE annotation refresh (EDT Triggered)");
+        try {
+            Set<FileSystem> fss = new HashSet<>();
+
+            if (fs != null) {
+                fss.add(fs);
+            } else {
+                // BROADCAST MODE: Gather all relevant filesystems
+                // 1. All open projects (ensures nicknames update even in empty sessions)
+                for (Project p : OpenProjects.getDefault().getOpenProjects()) {
+                    try {
+                        fss.add(p.getProjectDirectory().getFileSystem());
+                    } catch (Exception ex) {
+                        log.warn("Failed to resolve filesystem for project: {}", p.getProjectDirectory().getName(), ex);
                     }
-                    // 2. All filesystems containing active AI resources in OPEN sessions
-                    for (Agi agi : AnahataInstaller.getContainer().getOpenAgis()) {
-                        for (Resource res : agi.getResourceManager().getResourcesList()) {
-                            if (res.getHandle() instanceof NbHandle nbh) {
-                                FileObject fo = nbh.getFileObject();
-                                if (fo != null && fo.isValid()) {
-                                    try {
-                                        fss.add(fo.getFileSystem());
-                                    } catch (Exception ex) {
-                                        log.warn("Failed to resolve filesystem for resource: {}", res.getName(), ex);
-                                    }
+                }
+                // 2. All filesystems containing active AI resources in OPEN sessions
+                for (Agi agi : AnahataInstaller.getContainer().getOpenAgis()) {
+                    for (Resource res : agi.getResourceManager().getResourcesList()) {
+                        if (res.getHandle() instanceof NbHandle nbh) {
+                            FileObject fo = nbh.getFileObject();
+                            if (fo != null && fo.isValid()) {
+                                try {
+                                    fss.add(fo.getFileSystem());
+                                } catch (Exception ex) {
+                                    log.warn("Failed to resolve filesystem for resource: {}", res.getName(), ex);
                                 }
                             }
                         }
                     }
-                    // 3. Always include the ConfigRoot just in case
-                    try {
-                        fss.add(FileUtil.getConfigRoot().getFileSystem());
-                    } catch (Exception ex) {
-                        log.error("Critical failure: Could not resolve IDE ConfigRoot filesystem.", ex);
-                    }
                 }
+                // 3. Always include the ConfigRoot just in case
+                try {
+                    fss.add(FileUtil.getConfigRoot().getFileSystem());
+                } catch (Exception ex) {
+                    log.error("Critical failure: Could not resolve IDE ConfigRoot filesystem.", ex);
+                }
+            }
 
-                for (AnnotationProvider ap : Lookup.getDefault().lookupAll(AnnotationProvider.class)) {
-                    if (ap instanceof AnahataAnnotationProvider aap) {
-                        for (FileSystem targetFs : fss) {
-                            if (fs == null && (files == null || files.isEmpty())) {
-                                // Broad Pulse (null set = "status of all files might be changed")
-                                // This is mandatory for nickname updates and resource removals.
-                                aap.fireFileStatusChanged(new FileStatusEvent(targetFs, (Set<FileObject>) null, true, true));
-                            } else {
-                                // Targeted Pulse for specific files
-                                aap.fireFileStatusChanged(new FileStatusEvent(targetFs, files, true, true));
-                            }
+            for (AnnotationProvider ap : Lookup.getDefault().lookupAll(AnnotationProvider.class)) {
+                if (ap instanceof AnahataAnnotationProvider aap) {
+                    for (FileSystem targetFs : fss) {
+                        if (fs == null && (files == null || files.isEmpty())) {
+                            // Broad Pulse (null set = "status of all files might be changed")
+                            // This is mandatory for nickname updates and resource removals.
+                            aap.fireFileStatusChanged(new FileStatusEvent(targetFs, (Set<FileObject>) null, true, true));
+                        } else {
+                            // Targeted Pulse for specific files
+                            aap.fireFileStatusChanged(new FileStatusEvent(targetFs, files, true, true));
                         }
                     }
                 }
-                log.debug("IDE annotation refresh sequence complete for {} filesystems.", fss.size());
-            } catch (Exception ex) {
-                log.error("Fatal error during IDE annotation refresh pulse.", ex);
             }
-        });
+            log.debug("IDE annotation refresh sequence complete for {} filesystems.", fss.size());
+        } catch (Exception ex) {
+            log.error("Fatal error during IDE annotation refresh pulse.", ex);
+        }
     }
 }

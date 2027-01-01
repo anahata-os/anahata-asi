@@ -137,28 +137,34 @@ public final class RemoveProjectFromContextAction extends AbstractAction impleme
     }
 
     /**
-     * Checks if any of the selected projects are in the context of the given agi.
-     * 
+     * Checks if any of the selected projects are in the context of the given
+     * agi.
+     *
      * @param agi The agi session to check.
      * @param projects The list of projects.
      * @return {@code true} if at least one project is in context.
      */
     private boolean anyProjectInContext(Agi agi, List<Project> projects) {
-        return projects.stream().anyMatch(p -> ProjectsContextActionLogic.isProjectInContext(p, agi));
+        return projects.stream().anyMatch(p -> ProjectsContextActionLogic.isProjectAttached(p, agi));
     }
 
     /**
-     * Disables the project context provider for all selected projects in the given agi.
-     * 
+     * Disables the project context provider for all selected projects in the
+     * given agi.
+     *
      * @param agi The target agi session.
      * @param projects The list of projects to remove.
      */
     private void removeProjectsFromAgi(Agi agi, List<Project> projects) {
         agi.getToolManager().getToolkitInstance(NbProjects.class).ifPresent(projectsTool -> {
-            for (Project p : projects) {
-                String path = p.getProjectDirectory().getPath();
-                projectsTool.setProjectProviderEnabled(path, false);
-                LOG.info("Disabled project context for: " + path + " in session: " + agi.getDisplayName());
+            List<String> paths = projects.stream()
+                    .map(p -> NbProjects.getCanonicalPath(p.getProjectDirectory()))
+                    .collect(Collectors.toList());
+            try {
+                projectsTool.removeProjectsFromContext(paths);
+                LOG.info("Removed " + paths.size() + " project(s) from context in session: " + agi.getDisplayName());
+            } catch (Exception ex) {
+                LOG.warning("Failed to remove projects from context: " + ex.getMessage());
             }
         });
     }

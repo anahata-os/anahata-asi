@@ -21,19 +21,37 @@ public class ProjectsContextActionLogic {
     private static final Logger LOG = Logger.getLogger(ProjectsContextActionLogic.class.getName());
 
     /**
-     * Checks if a specific project is currently active in the given agi's context.
-     * 
+     * Checks if a specific project is currently active in the given agi's
+     * context.
+     *
      * @param project The project to check.
      * @param agi The agi session to check against.
      * @return {@code true} if the project is in context.
      */
     public static boolean isProjectInContext(Project project, Agi agi) {
+        String path = NbProjects.getCanonicalPath(project.getProjectDirectory());
         return agi.getToolManager().getToolkitInstance(NbProjects.class)
-                .flatMap(pt -> pt.getProjectProvider(project.getProjectDirectory().getPath()))
+                .flatMap(pt -> pt.getProjectProvider(path))
                 .map(pcp -> pcp.isProviding())
                 .orElse(false);
     }
 
+    /**
+     * Checks whether a specific project is attached to the given AGI's
+     * {@link NbProjects} toolkit (regardless of whether {@code providing} is
+     * currently paused or active).
+     *
+     * @param agi The AGI session to inspect.
+     * @param project The NetBeans project to check.
+     * @return {@code true} if a project context provider exists for the project
+     * in this session.
+     */
+    public static boolean isProjectAttached(Project project, Agi agi) {
+        String path = NbProjects.getCanonicalPath(project.getProjectDirectory());
+        return agi.getToolManager().getToolkitInstance(NbProjects.class)
+                .flatMap(pt -> pt.getProjectProvider(path))
+                .isPresent();
+    }
     /**
      * Counts how many active agi sessions have the given project in their context.
      * 

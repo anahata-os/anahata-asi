@@ -6,7 +6,6 @@ import java.nio.file.Path;
 import lombok.extern.slf4j.Slf4j;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectManager;
-import org.netbeans.api.project.ProjectUtils;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import uno.anahata.asi.agi.message.RagMessage;
@@ -64,27 +63,44 @@ public class NbProjectContextProvider extends AbstractProjectContextProvider {
      * @param project The NetBeans project instance.
      */
     public NbProjectContextProvider(NbProjects projectsToolkit, Project project) {
+        this(projectsToolkit, project, true);
+    }
+
+    /**
+     * Constructs a new unified project context provider with optional deferred
+     * {@code anahata.md} synchronization for atomic multi-project batch
+     * additions.
+     *
+     * @param syncMd {@code true} to immediately synchronize {@code anahata.md};
+     * {@code false} when the caller performs a single consolidated batch sync.
+     * @param projectsToolkit The parent Projects toolkit.
+     * @param project The NetBeans project instance (open or closed on disk).
+     */
+    public NbProjectContextProvider(NbProjects projectsToolkit, Project project, boolean syncMd) {
         super(NbProjects.getCanonicalPath(project.getProjectDirectory()),
-                ProjectUtils.getInformation(project).getDisplayName(),
-                "Unified Project Context Provider for: " + ProjectUtils.getInformation(project).getDisplayName(),
+                NbProjects.resolveProjectDisplayName(project, NbProjects.getCanonicalPath(project.getProjectDirectory())),
+                "Unified Project Context Provider for: " + NbProjects.resolveProjectDisplayName(project, NbProjects.getCanonicalPath(project.getProjectDirectory())),
                 projectsToolkit,
                 NbProjects.getCanonicalPath(project.getProjectDirectory())
         );
-        syncMdResource();
+        if (syncMd) {
+            syncMdResource();
+        }
     }
 
     /**
      * {@inheritDoc}
      * <p>
-     * Returns the dynamic display name of the NetBeans project as retrieved from the project information,
-     * falling back to the persisted display name if the project is not currently resolved.
+     * Returns the dynamic display name of the NetBeans project as retrieved
+     * from the project information, falling back to the persisted display name
+     * if the project is not currently resolved.
      * </p>
      */
     @Override
     public String getName() {
         Project p = getProject();
         if (p != null) {
-            return ProjectUtils.getInformation(p).getDisplayName();
+            return NbProjects.resolveProjectDisplayName(p, projectPath);
         }
         return super.getName();
     }
@@ -113,18 +129,19 @@ public class NbProjectContextProvider extends AbstractProjectContextProvider {
     /**
      * {@inheritDoc}
      * <p>
-     * Unified RAG message generator: emits the Project Overview,
-     * compiler alerts (if enabled in scope), and project AST structure.
+     * Unified RAG message generator: emits the Project Overview, compiler
+     * alerts (if enabled in scope), and project AST structure.
      * </p>
      */
     @Override
     public void populateMessage(RagMessage ragMessage) throws Exception {
         Project p = getProject();
         if (p == null) {
-            ragMessage.addTextPart("Couldn't fetch NetBeans Project, project may have been closed");
+            ragMessage.addTextPart("Couldn't fetch NetBeans Project at `" + projectPath + "` — directory may have been deleted or moved.");
             return;
         }
 
+        boolean projectOpen = NbProjects.isProjectOpen(projectPath);
         StringBuilder sb = new StringBuilder();
         ProjectStructureScope effectiveScope = getEffectiveScope();
 
@@ -132,9 +149,13 @@ public class NbProjectContextProvider extends AbstractProjectContextProvider {
         ProjectOverview overview = getOverview();
         sb.append(overview.toMarkdown()).append("\n");
 
-        // 2. Alerts Section
+        // 2. Alerts Section (open projects only; closed projects still deliver full Overview, Git, and AST Structure)
         if (effectiveScope.isShowAlerts()) {
-            appendAlerts(sb);
+            if (projectOpen) {
+                appendAlerts(sb);
+            } else {
+                sb.append("\n> [!NOTE]\n> Project is currently **closed** in NetBeans — Overview, Git status, and full AST Structure are loaded directly from disk. Live IDE compiler alerts and global `CodeModel` indexing require opening the project.\n");
+            }
         }
 
         // 3. Structure Section
