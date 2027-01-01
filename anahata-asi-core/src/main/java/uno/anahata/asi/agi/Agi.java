@@ -5,6 +5,7 @@ package uno.anahata.asi.agi;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -25,6 +26,7 @@ import uno.anahata.asi.AbstractAsiContainer;
 import uno.anahata.asi.agi.context.ContextManager;
 import uno.anahata.asi.agi.message.AbstractMessage;
 import uno.anahata.asi.agi.message.AbstractModelMessage;
+import uno.anahata.asi.agi.message.ResponseUsageMetadata;
 import uno.anahata.asi.agi.event.BasicPropertyChangeSource;
 import uno.anahata.asi.agi.provider.GenerationRequest;
 import uno.anahata.asi.agi.message.UserMessage;
@@ -42,6 +44,9 @@ import uno.anahata.asi.agi.status.AgiStatus;
 import uno.anahata.asi.agi.status.StatusManager;
 import uno.anahata.asi.agi.provider.RetryableApiException;
 import uno.anahata.asi.agi.tool.ToolManager;
+import uno.anahata.asi.agi.live.LiveSession;
+import uno.anahata.asi.agi.live.LiveSessionConfig;
+import uno.anahata.asi.agi.live.LiveSessionListener;
 
 /**
  * The central, provider-agnostic artificial super intelligence (ASI)
@@ -111,6 +116,16 @@ public class Agi extends BasicPropertyChangeSource {
     private final RequestConfig requestConfig;
 
     /**
+     * The live streaming session configuration blueprint.
+     */
+    private final LiveSessionConfig liveSessionConfig;
+
+    /**
+     * The latest usage metadata received from the model (both standard generation and live WebSocket).
+     */
+    private ResponseUsageMetadata lastUsageMetadata;
+
+    /**
      * A thread-safe flag indicating if the main agi loop is currently active.
      */
     private transient volatile boolean running = false;
@@ -146,6 +161,12 @@ public class Agi extends BasicPropertyChangeSource {
     private Response<? extends AbstractModelMessage> lastResponse;
 
     /**
+     * The currently active full-duplex live session, or null if no live stream
+     * is running.
+     */
+    private transient volatile LiveSession activeLiveSession;
+
+    /**
      * Ephemeral wire-level debug payload of the most recent API exchange.
      * Marked transient so it is never serialized into session Kryo files.
      */
@@ -157,7 +178,6 @@ public class Agi extends BasicPropertyChangeSource {
      */
     private final List<AbstractModelMessage> activeCandidates = new ArrayList<>();
 
-
     /**
      * A ReentrantLock to synchronize access to shared mutable state (e.g.,
      * `running`, `stagedUserMessage`).
@@ -165,7 +185,9 @@ public class Agi extends BasicPropertyChangeSource {
     private transient ReentrantLock runningLock = new ReentrantLock();
 
     /**
-     * The message currently active in the execution turn (either the incoming user message or the resulting model message). Acts as the single source of truth for turn ownership.
+     * The message currently active in the execution turn (either the incoming
+     * user message or the resulting model message). Acts as the single source
+     * of truth for turn ownership.
      */
     private volatile AbstractMessage activeTurnMessage;
     /**
@@ -191,6 +213,8 @@ public class Agi extends BasicPropertyChangeSource {
         this.statusManager = new StatusManager(this);
         this.toolManager = new ToolManager(this);
         this.requestConfig = new RequestConfig(this);
+        this.liveSessionConfig = new LiveSessionConfig();
+        this.liveSessionConfig.setAgi(this);
 
         // Final manager initialization cascade
         contextManager.init();
@@ -247,15 +271,15 @@ public class Agi extends BasicPropertyChangeSource {
         // Late-Binding restoration of the selected model from the master registry
         String providerId = config.getSelectedProviderUuid();
         String modelId = config.getSelectedModelId();
-        if (providerId != null) {            
+        if (providerId != null) {
             if (modelId != null) {
-                AbstractAiProvider prov = container.getProvider(providerId);            
+                AbstractAiProvider prov = container.getProvider(providerId);
                 Optional<? extends AbstractModel> model = prov.getModel(modelId);
                 if (model.isPresent()) {
                     log.info("Restoring transient selected model: {}", modelId);
                     setSelectedModel(model.get());
                 }
-                
+
             }
         }
 
@@ -274,16 +298,16 @@ public class Agi extends BasicPropertyChangeSource {
     /**
      * Performs an automatic backup of the session to the active sessions
      * directory.
-     * 
+     *
      * @param reason the reason for the autosave
      */
-    public void autoSave(String reason)  {
+    public void autoSave(String reason) {
         try {
             config.getAsiContainer().autoSaveSession(this, reason);
         } catch (Exception e) {
             log.error("Could not auto save session " + this, e);
         }
-        
+
     }
 
     /**
@@ -297,10 +321,21 @@ public class Agi extends BasicPropertyChangeSource {
 
     /**
      * Manually saves the session to the 'saved' directory.
+     *
      * @throws java.io.IOException
      */
     public void save() throws IOException {
         config.getAsiContainer().manualSaveSession(this);
+    }
+
+    /**
+     * Gets the dedicated directory for this AGI session on disk.
+     *
+     * @return The session directory path.
+     * @throws IOException If resolving or creating the directory fails.
+     */
+    public Path getAgiDir() throws IOException {
+        return config.getAsiContainer().getAgiDir(this);
     }
 
     /**
@@ -329,6 +364,7 @@ public class Agi extends BasicPropertyChangeSource {
         if (Objects.equals(oldModel, selectedModel)) {
             return;
         }
+        stopLiveSession();
         this.selectedModel = selectedModel;
 
         boolean modelIdChanged;
@@ -408,7 +444,10 @@ public class Agi extends BasicPropertyChangeSource {
     }
 
     /**
-     * The primary entry point for sending a user message. Non-null contract enforced. Claims activeTurnMessage ownership. If an API call is actively in progress, the message is staged; during WAITING_WITH_BACKOFF or tool execution, the new message supersedes previous activity.
+     * The primary entry point for sending a user message. Non-null contract
+     * enforced. Claims activeTurnMessage ownership. If an API call is actively
+     * in progress, the message is staged; during WAITING_WITH_BACKOFF or tool
+     * execution, the new message supersedes previous activity.
      *
      * @param message The non-null user message to send.
      */
@@ -487,6 +526,7 @@ public class Agi extends BasicPropertyChangeSource {
      * Stops the current agi execution by interrupting the execution thread.
      */
     public void stop() {
+        stopLiveSession();
         Thread thread = currentExecutionThread;
         if (thread != null && thread.isAlive()) {
             log.info("Stopping agi execution by interrupting thread: {}", thread.getName());
@@ -497,15 +537,16 @@ public class Agi extends BasicPropertyChangeSource {
     /**
      * Prepares the request by building the history from the context manager.
      *
+     * @param recordVolatility Whether unchanged providers should increment their stability counters.
      * @return A GenerationRequest containing the config and history.
      * @throws IllegalStateException if no model is selected.
      */
-    private GenerationRequest prepareRequest() {
+    private GenerationRequest prepareRequest(boolean recordVolatility) {
         if (selectedModel == null) {
             throw new IllegalStateException("A model must be selected before sending a message.");
         }
 
-        List<AbstractMessage> history = contextManager.buildVisibleHistory();
+        List<AbstractMessage> history = contextManager.buildVisibleHistory(recordVolatility);
         return new GenerationRequest(requestConfig, history);
     }
 
@@ -534,9 +575,9 @@ public class Agi extends BasicPropertyChangeSource {
      * continue (e.g. tool auto-run).
      */
     private boolean performSingleTurn() {
-        int maxRetries = config.getApiMaxRetries();
-        long initialDelayMillis = config.getApiInitialDelayMillis();
-        long maxDelayMillis = config.getApiMaxDelayMillis();
+        int maxRetries = Math.max(1, config.getApiMaxRetries());
+        long initialDelayMillis = Math.max(0L, config.getApiInitialDelayMillis());
+        long maxDelayMillis = Math.max(0L, config.getApiMaxDelayMillis());
 
         for (int attempt = 0; attempt < maxRetries; attempt++) {
             try {
@@ -556,7 +597,7 @@ public class Agi extends BasicPropertyChangeSource {
                 }
 
                 statusManager.fireStatusChanged(AgiStatus.AWAKENING_KUNDALINI);
-                GenerationRequest request = prepareRequest();
+                GenerationRequest request = prepareRequest(attempt == 0);
                 statusManager.fireStatusChanged(AgiStatus.API_CALL_IN_PROGRESS);
                 log.info("Sending request to model '{}' (attempt {}/{}) with {} messages.",
                         selectedModel.getModelId(), attempt + 1, maxRetries, request.history().size());
@@ -585,8 +626,11 @@ public class Agi extends BasicPropertyChangeSource {
 
                 if (e instanceof RetryableApiException rae) {
                     errorRecordBuilder.apiKey(rae.getApiKey());
-                    long delay = (long) (initialDelayMillis * Math.pow(2, attempt)) + (long) (Math.random() * 500);
-                    long backoffAmount = Math.min(delay, maxDelayMillis);
+                    double expDelay = initialDelayMillis * Math.pow(2.0, Math.min(attempt, 60));
+                    double jitter = Math.random() * 500.0;
+                    long backoffAmount = (expDelay + jitter >= maxDelayMillis)
+                            ? maxDelayMillis
+                            : Math.max(0L, (long) (expDelay + jitter));
                     errorRecordBuilder.backoffAmount(backoffAmount);
 
                     if (attempt < maxRetries - 1) {
@@ -644,6 +688,9 @@ public class Agi extends BasicPropertyChangeSource {
             @Override
             public void onNext(Response<? extends AbstractModelMessage> response) {
                 lastResponse = response;
+                if (response != null && response.getUsageMetadata() != null) {
+                    setLastUsageMetadata(response.getUsageMetadata());
+                }
             }
 
             @Override
@@ -712,7 +759,10 @@ public class Agi extends BasicPropertyChangeSource {
     }
 
     /**
-     * Adds a chosen model message to the history, handles tool execution, and continues the conversation turn loop if auto-replying on full batch completion.
+     * Adds a chosen model message to the history, handles tool execution, and
+     * continues the conversation turn loop if auto-replying on full batch
+     * completion.
+     *
      * @param message The model message to add.
      * @return true if the conversation turn is complete, false if it should
      * continue.
@@ -766,11 +816,8 @@ public class Agi extends BasicPropertyChangeSource {
 
     /**
      * Resolves the model message whose tool calls are currently awaiting review
-     *      * or execution, derived directly from the active turn message single
-     * source
-  
-     *
-     f truth.
+     * or execution, derived directly from the active turn message single source
+     * of truth.
      *
      * @return The active model message if it has pending tools, or null.
      */
@@ -782,8 +829,8 @@ public class Agi extends BasicPropertyChangeSource {
     }
 
     /**
-     * Checks if the active tool prompt message has no more pending tools,
-     * and transitions the Agi status from TOOL_PROMPT to IDLE if complete.
+     * Checks if the active tool prompt message has no more pending tools, and
+     * transitions the Agi status from TOOL_PROMPT to IDLE if complete.
      */
     public void checkToolPromptCompletion() {
         if (statusManager.getCurrentStatus() == AgiStatus.TOOL_PROMPT) {
@@ -792,6 +839,7 @@ public class Agi extends BasicPropertyChangeSource {
             }
         }
     }
+
     /**
      * Sets the active candidates and fires a property change event.
      *
@@ -803,10 +851,6 @@ public class Agi extends BasicPropertyChangeSource {
         this.activeCandidates.addAll(candidates);
         propertyChangeSupport.firePropertyChange("activeCandidates", oldCandidates, this.activeCandidates);
     }
-
-
-
-
 
     /**
      * Gets an unmodifiable view of the active candidates.
@@ -867,7 +911,8 @@ public class Agi extends BasicPropertyChangeSource {
     /**
      * Gets the ephemeral wire-level debug snapshot of the most recent API turn.
      *
-     * @return An Optional containing the last RawApiJson, or empty if none exists.
+     * @return An Optional containing the last RawApiJson, or empty if none
+     * exists.
      */
     public Optional<RawApiJson> getLastRawApiJson() {
         return Optional.ofNullable(lastRawApiJson);
@@ -886,12 +931,26 @@ public class Agi extends BasicPropertyChangeSource {
     }
 
     /**
+     * Sets the latest usage metadata and broadcasts a property change event.
+     *
+     * @param lastUsageMetadata The new usage metadata.
+     */
+    public void setLastUsageMetadata(ResponseUsageMetadata lastUsageMetadata) {
+        ResponseUsageMetadata old = this.lastUsageMetadata;
+        this.lastUsageMetadata = lastUsageMetadata;
+        propertyChangeSupport.firePropertyChange("lastUsageMetadata", old, lastUsageMetadata);
+    }
+
+    /**
      * Gets the total token count from the last response, if available.
      *
      * @return The total token count of the last response, or 0 if no response
      * is available.
      */
     public int getLastTotalTokenCount() {
+        if (lastUsageMetadata != null) {
+            return lastUsageMetadata.getTotalTokenCount();
+        }
         return getLastResponse()
                 .map(Response::getTotalTokenCount)
                 .orElse(0);
@@ -904,7 +963,7 @@ public class Agi extends BasicPropertyChangeSource {
      */
     public double getContextWindowUsage() {
         int totalTokens = getLastTotalTokenCount();
-        int totalThreshold = config.getTokenThreshold();
+        int totalThreshold = config.getEffectiveTokenThreshold();
         if (totalThreshold <= 0) {
             return 0.0;
         }
@@ -916,12 +975,13 @@ public class Agi extends BasicPropertyChangeSource {
      * <p>
      * Evaluates the user's explicit request configuration override first
      * ({@link RequestConfig#maxOutputTokens}). If not explicitly specified by
-     * the user, it falls back to the selected model's default maximum output tokens
-     * ({@link AbstractModel#maxOutputTokens}). If no model is active or both
-     * values are null, returns null.
+     * the user, it falls back to the selected model's default maximum output
+     * tokens ({@link AbstractModel#maxOutputTokens}). If no model is active or
+     * both values are null, returns null.
      * </p>
      *
-     * @return the effective maximum output tokens, or {@code null} if unconstrained.
+     * @return the effective maximum output tokens, or {@code null} if
+     * unconstrained.
      */
     public Integer getEffectiveUserMaxOutputTokens() {
         if (requestConfig != null && requestConfig.getMaxOutputTokens() != null) {
@@ -983,11 +1043,61 @@ public class Agi extends BasicPropertyChangeSource {
     }
 
     /**
+     * Starts an active live session using the provided configuration and
+     * listener.
+     *
+     * @param config The live session configuration.
+     * @param listener The live session event listener.
+     * @return The newly connected {@link LiveSession}.
+     * @throws Exception if connection fails or if the selected model does not
+     * support live streaming.
+     */
+    public synchronized LiveSession startLiveSession(LiveSessionConfig config, LiveSessionListener listener) throws Exception {
+        if (selectedModel == null || !selectedModel.isSupportsLive()) {
+            throw new IllegalStateException("Selected model does not support full-duplex live streaming: " + (selectedModel != null ? selectedModel.getModelId() : "none"));
+        }
+        stopLiveSession();
+        config.setAgi(this);
+        LiveSession session = selectedModel.openLiveSession(config, listener);
+        this.activeLiveSession = session;
+        propertyChangeSupport.firePropertyChange("activeLiveSession", null, session);
+        return session;
+    }
+
+    /**
+     * Stops and closes the currently active live session, if any.
+     */
+    public synchronized void stopLiveSession() {
+        if (activeLiveSession != null) {
+            LiveSession old = this.activeLiveSession;
+            this.activeLiveSession = null;
+            try {
+                old.close();
+            } catch (Exception e) {
+                log.warn("Error closing active live session", e);
+            }
+            propertyChangeSupport.firePropertyChange("activeLiveSession", old, null);
+        }
+    }
+
+    /**
+     * Gets the currently active live session, if established and active.
+     *
+     * @return An Optional containing the active LiveSession, or empty if not streaming.
+     */
+    public Optional<LiveSession> getActiveLiveSession() {
+        LiveSession session = this.activeLiveSession;
+        return (session != null && session.isActive()) ? Optional.of(session) : Optional.empty();
+    }
+
+    /**
      * Shuts down the agi session, releasing resources and unregistering from
      * global config.
      */
     public void shutdown() {
         shutdown.set(true);
+        stopLiveSession();
+        toolManager.shutdown();
         log.info("Shuts down Agi for session {}", config.getSessionId());
         //this line seems unnecessary as the only caller of this method already unregisters the agi
         //config.getAsiContainer().unregisterAgi(this);

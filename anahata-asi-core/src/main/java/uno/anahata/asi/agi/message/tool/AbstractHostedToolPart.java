@@ -135,13 +135,12 @@ public abstract class AbstractHostedToolPart extends AbstractPart implements Tho
     /**
      * {@inheritDoc}
      * <p>
-     * Currently delegates to the session's local tool max depth policy so associated
-     * server-side state signatures remain available for multi-turn replay.
-     * </p>
+     * Delegates to the session's dedicated hosted tool max depth policy so
+     * server-side state signatures remain available for multi-turn replay.</p>
      */
     @Override
     protected int getDefaultMaxDepth() {
-        return getAgiConfig().getDefaultToolMaxDepth();
+        return getAgiConfig().getDefaultHostedToolMaxDepth();
     }
 
     /**

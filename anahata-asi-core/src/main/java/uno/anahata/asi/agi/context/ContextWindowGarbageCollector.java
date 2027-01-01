@@ -129,12 +129,12 @@ public class ContextWindowGarbageCollector extends BasicPropertyChangeSource {
         int totalRagTokens = ragMessage.getTokenCount(true);
 
         if (!injectInband) {
-            // In consolidated mode, calculate the History Metadata block tokens specifically
+            // In consolidated mode, subtract the History Metadata block tokens only if History actually contributed them
             History historyToolkit = contextManager.getAgi().getToolkit(History.class).orElse(null);
-            if (historyToolkit != null) {
+            if (historyToolkit != null && historyToolkit.isEffectivelyProviding()) {
                 metadata = model.countTokens(historyToolkit.createConsolidatedIndex());
             }
-            sb.ragTokens(totalRagTokens - metadata);
+            sb.ragTokens(Math.max(0, totalRagTokens - metadata));
         } else {
             sb.ragTokens(totalRagTokens);
         }

@@ -17,6 +17,7 @@ import uno.anahata.asi.AbstractAsiContainer;
 import uno.anahata.asi.agi.context.RagExecutionMode;
 import uno.anahata.asi.agi.event.BasicPropertyChangeSource;
 import uno.anahata.asi.agi.provider.AbstractAiProvider;
+import uno.anahata.asi.agi.provider.AbstractModel;
 import uno.anahata.asi.agi.resource.handle.PathHandle;
 import uno.anahata.asi.agi.resource.handle.ResourceHandle;
 import uno.anahata.asi.toolkit.resources.Resources;
@@ -156,9 +157,17 @@ public class AgiConfig extends BasicPropertyChangeSource {
     private RagExecutionMode ragExecutionMode = RagExecutionMode.PARALLEL;
 
     /**
-     * The maximum number of tokens allowed in the context window.
+     * Fallback context window token threshold used when no model is selected or the
+     * selected model does not report a {@code maxInputTokens} limit.
      */
-    private int tokenThreshold = 1000000; //1M
+    public static final int DEFAULT_FALLBACK_TOKEN_THRESHOLD = 1_000_000;
+
+    /**
+     * Optional user override for the maximum number of tokens allowed in the context window.
+     * A value of {@code 0} (default) defers automatically to the active model's
+     * {@link AbstractModel#getMaxInputTokens()}.
+     */
+    private int tokenThreshold = 0;
 
     /**
      * The default maximum depth a BlobPart should be kept in context.
@@ -190,6 +199,11 @@ public class AgiConfig extends BasicPropertyChangeSource {
      */
     private int defaultWebSearchMaxDepth = 8;
 
+    /**
+     * The default maximum depth a generic server-side hosted tool call/result
+     * part should be kept in context.
+     */
+    private int defaultHostedToolMaxDepth = 8;
     //</editor-fold>
 
         {
@@ -461,6 +475,19 @@ public class AgiConfig extends BasicPropertyChangeSource {
     }
 
     /**
+     * Sets the default hosted server tool part max depth and fires a property
+     * change event.
+     *
+     * @param defaultHostedToolMaxDepth The default max depth.
+     */
+    public void setDefaultHostedToolMaxDepth(int defaultHostedToolMaxDepth) {
+        int old = this.defaultHostedToolMaxDepth;
+        if (old != defaultHostedToolMaxDepth) {
+            this.defaultHostedToolMaxDepth = defaultHostedToolMaxDepth;
+            propertyChangeSupport.firePropertyChange("defaultHostedToolMaxDepth", old, defaultHostedToolMaxDepth);
+        }
+    }
+    /**
      * Configures the session to utilize local Java-based toolkits independently
      * of hosted server-side tools.
      *
@@ -489,12 +516,35 @@ public class AgiConfig extends BasicPropertyChangeSource {
     }
 
     /**
-     * Gets the maximum number of tokens allowed in the context window.
+     * Gets the raw configured context window token threshold override ({@code 0} means Use Model Default).
      *
-     * @return The token threshold.
+     * @return The raw configured token threshold.
      */
     public int getTokenThreshold() {
         return tokenThreshold;
+    }
+
+    /**
+     * Resolves the effective context window token threshold for the active session.
+     * <p>
+     * When {@link #tokenThreshold} is {@code <= 0}, returns the selected model's
+     * {@link AbstractModel#getMaxInputTokens()} (or {@link #DEFAULT_FALLBACK_TOKEN_THRESHOLD}
+     * if unavailable). When an explicit positive override is configured, caps it cleanly at
+     * the selected model's input limit so smaller-window models (such as 131K Live models)
+     * never display misleading 1M bars.
+     * </p>
+     *
+     * @return The effective token threshold for context usage calculations and UI bars.
+     */
+    public int getEffectiveTokenThreshold() {
+        AbstractModel model = agi != null ? agi.getSelectedModel() : null;
+        Integer modelMax = (model != null && model.getMaxInputTokens() != null && model.getMaxInputTokens() > 0)
+                ? model.getMaxInputTokens()
+                : null;
+        if (tokenThreshold <= 0) {
+            return modelMax != null ? modelMax : DEFAULT_FALLBACK_TOKEN_THRESHOLD;
+        }
+        return modelMax != null ? Math.min(tokenThreshold, modelMax) : tokenThreshold;
     }
 
     /**

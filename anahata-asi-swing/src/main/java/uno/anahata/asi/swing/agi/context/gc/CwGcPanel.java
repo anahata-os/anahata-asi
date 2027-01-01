@@ -14,6 +14,8 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.table.DefaultTableModel;
 import lombok.NonNull;
 import net.miginfocom.swing.MigLayout;
@@ -24,7 +26,6 @@ import uno.anahata.asi.agi.context.ContextWindowGarbageCollector;
 import uno.anahata.asi.agi.context.GarbageCollectorRecord;
 import uno.anahata.asi.internal.TimeUtils;
 import uno.anahata.asi.swing.agi.AgiPanel;
-import uno.anahata.asi.swing.agi.SwingAgiConfig;
 import uno.anahata.asi.swing.icons.DeleteIcon;
 import uno.anahata.asi.swing.icons.RestartIcon;
 import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
@@ -91,6 +92,16 @@ public class CwGcPanel extends JPanel {
      */
     private JButton refreshBtn;
     /**
+     * Spinner configuring the rolling window of GC log rows displayed in the
+     * RAG prompt (0 = all).
+     */
+    private JSpinner logWindowSpinner;
+    /**
+     * Reentrancy guard suppressing spinner change events while synchronizing
+     * from the domain model.
+     */
+    private boolean adjustingLogWindow = false;
+    /**
      * Table displaying logs of permanently garbage collected messages.
      */
     private JXTable logTable;
@@ -153,10 +164,10 @@ public class CwGcPanel extends JPanel {
     }
 
     /**
-     * Constructs and organizes the complex UI tree for the metabolism dashboard.
-     * This method uses {@link MigLayout} to create a responsive, high-fidelity grid
-     * that balances the detailed metric labels with the metabolic donut chart 
-     * and the historical recycling log.
+     * Constructs and organizes the complex UI tree for the metabolism
+     * dashboard. This method uses {@link MigLayout} to create a responsive,
+     * high-fidelity grid that balances the detailed metric labels with the
+     * metabolic donut chart and the historical recycling log.
      */
     private void initComponents() {
         JPanel headerPanel = new JPanel(new MigLayout("insets 10, fillx", "[grow]", "[]0[]"));
@@ -215,7 +226,7 @@ public class CwGcPanel extends JPanel {
         metricsPanel.add(new JLabel("Effectively Pruned:"));
         prunedHistoryTokensLabel = createValueLabel(valueFont, new Color(149, 165, 166)); // Grey
         metricsPanel.add(prunedHistoryTokensLabel, "wrap");
-        
+
         metricsPanel.add(new JLabel("Total Prompt Load:"), "gaptop 5");
         totalPromptLoadLabel = new JLabel("0");
         totalPromptLoadLabel.setFont(valueFont.deriveFont(18f));
@@ -242,9 +253,20 @@ public class CwGcPanel extends JPanel {
             agi.getContextManager().getGarbageCollector().clearLog();
             refreshLogTable();
         });
-        JPanel topLogActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 2));
+        int initialWindow = agi.getContextManager().getGarbageCollector().getMaxLogDisplayRecords();
+        logWindowSpinner = new JSpinner(new SpinnerNumberModel(Math.max(0, Math.min(500, initialWindow)), 0, 500, 5));
+        logWindowSpinner.setToolTipText("Maximum number of most recent GC log rows included in the RAG prompt (0 = show all)");
+        logWindowSpinner.addChangeListener(e -> {
+            if (!adjustingLogWindow) {
+                int val = ((Number) logWindowSpinner.getValue()).intValue();
+                agi.getContextManager().getGarbageCollector().setMaxLogDisplayRecords(val);
+            }
+        });
+        JPanel topLogActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
         topLogActions.setOpaque(false);
         topLogActions.add(clearBtn);
+        topLogActions.add(new JLabel("Prompt Log Window (0 = All):"));
+        topLogActions.add(logWindowSpinner);
         logPanel.add(topLogActions, BorderLayout.NORTH);
 
         logModel = new DefaultTableModel(new Object[]{"Timestamp", "Msg ID", "Type", "Tokens Recycled", "Parts Summary"}, 0) {
@@ -254,7 +276,7 @@ public class CwGcPanel extends JPanel {
             }
         };
         logTable = new JXTable(logModel);
-        
+
         JPanel tableContainer = new JPanel(new BorderLayout());
         tableContainer.add(logTable.getTableHeader(), BorderLayout.NORTH);
         tableContainer.add(logTable, BorderLayout.CENTER);
@@ -263,8 +285,6 @@ public class CwGcPanel extends JPanel {
         mainContent.add(logPanel, "grow");
 
         add(mainContent, BorderLayout.CENTER);
-        
-
     }
 
     /**
@@ -295,8 +315,11 @@ public class CwGcPanel extends JPanel {
     }
 
     /**
-     * Performs a high-fidelity metabolism refresh using a background {@link SwingTask}.
-     * <p>The refresh button is disabled and updated with feedback during the process.</p>
+     * Performs a high-fidelity metabolism refresh using a background
+     * {@link SwingTask}.
+     * <p>
+     * The refresh button is disabled and updated with feedback during the
+     * process.</p>
      */
     public void refresh() {
         if (refreshBtn != null) {
@@ -306,13 +329,20 @@ public class CwGcPanel extends JPanel {
 
         ContextManager cm = agi.getContextManager();
         ContextWindowGarbageCollector gc = cm.getGarbageCollector();
-        
+
+        adjustingLogWindow = true;
+        try {
+            logWindowSpinner.setValue(Math.max(0, Math.min(500, gc.getMaxLogDisplayRecords())));
+        } finally {
+            adjustingLogWindow = false;
+        }
+
         new SwingTask<ContextWindowGarbageCollector.Stats>(agiPanel, "CwGC Metabolism Check", () -> {
             gc.calculate();
             return gc.getStats();
         }, stats -> {
             int threshold = cm.getTokenThreshold();
-            
+
             boolean inject = agi.getRequestConfig().isInjectInbandMetadata();
             String strategyName = inject ? "In-Band Injection" : "Consolidated Index";
             strategyValueLabel.setText(strategyName);
@@ -323,12 +353,12 @@ public class CwGcPanel extends JPanel {
             activeHistoryTokensLabel.setText(NUMBER_FORMAT.format(stats.getActiveHistoryTokens()));
             prunedHistoryTokensLabel.setText(NUMBER_FORMAT.format(stats.getPrunedHistoryTokens()));
             ragTokensLabel.setText(NUMBER_FORMAT.format(stats.getRagTokens()));
-            
+
             totalPromptLoadLabel.setText(NUMBER_FORMAT.format(stats.getTotalPromptLoad()) + " / " + NUMBER_FORMAT.format(threshold));
-            
+
             donutChart.update(stats, threshold);
             refreshLogTable();
-            
+
             if (refreshBtn != null) {
                 refreshBtn.setEnabled(true);
                 refreshBtn.setText("Refresh Now");
