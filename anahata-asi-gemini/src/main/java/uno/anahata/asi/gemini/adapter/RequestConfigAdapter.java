@@ -14,12 +14,15 @@ import com.google.genai.types.GoogleSearch;
 import com.google.genai.types.GoogleSearchRetrieval;
 import com.google.genai.types.ImageSearch;
 import com.google.genai.types.Part;
+import com.google.genai.types.PrebuiltVoiceConfig;
 import com.google.genai.types.SearchTypes;
+import com.google.genai.types.SpeechConfig;
 import com.google.genai.types.ThinkingConfig;
 import com.google.genai.types.Tool;
 import com.google.genai.types.ToolCodeExecution;
 import com.google.genai.types.ToolConfig;
 import com.google.genai.types.UrlContext;
+import com.google.genai.types.VoiceConfig;
 import com.google.genai.types.WebSearch;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +31,7 @@ import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import uno.anahata.asi.agi.provider.MediaResolution;
 import uno.anahata.asi.internal.TokenizerUtils;
 import uno.anahata.asi.agi.provider.RequestConfig;
@@ -49,15 +53,18 @@ import uno.anahata.asi.gemini.GeminiModel;
 public final class RequestConfigAdapter {
 
     /**
-     * Converts an Anahata RequestConfig to a native Google GenAI 
+     * Converts an Anahata RequestConfig to a native Google GenAI
      * GenerateContentConfig.
-     * <p>Implementation details: This method performs high-fidelity mapping of the system instructions,
-     * thinking levels, tool declarations (both local Java tools and server-side capabilities), and
-     * candidate counts/sampling parameters.</p>
+     * <p>
+     * Implementation details: This method performs high-fidelity mapping of the
+     * system instructions, thinking levels, tool declarations (both local Java
+     * tools and server-side capabilities), and candidate counts/sampling
+     * parameters.</p>
+     *
      * @param requestConfig The Anahata config to convert.
      * @return The corresponding GenerateContentConfig.
      */
-        public static GenerateContentConfig toGoogle(RequestConfig requestConfig) {
+    public static GenerateContentConfig toGoogle(RequestConfig requestConfig) {
         log.info("Generating GenerateContentConfig for " + requestConfig);
 
         GenerateContentConfig.Builder builder = GenerateContentConfig.builder();
@@ -71,7 +78,7 @@ public final class RequestConfigAdapter {
         if (!requestConfig.getSystemInstructions().isEmpty()) {
             List<Part> parts = new ArrayList<>();
             for (String si : requestConfig.getSystemInstructions()) {
-               parts.add(Part.fromText(si));
+                parts.add(Part.fromText(si));
             }
 
             Content sysInstContent = Content.builder().role("system").parts(parts).build();
@@ -88,6 +95,15 @@ public final class RequestConfigAdapter {
         List<ResponseModality> modalities = requestConfig.getResponseModalities();
         if (modalities != null && !modalities.isEmpty()) {
             builder.responseModalities(modalities.stream().map(Enum::name).collect(Collectors.toList()));
+            if (modalities.contains(ResponseModality.AUDIO) && StringUtils.isNotBlank(requestConfig.getVoiceName())) {
+                builder.speechConfig(SpeechConfig.builder()
+                        .voiceConfig(VoiceConfig.builder()
+                                .prebuiltVoiceConfig(PrebuiltVoiceConfig.builder()
+                                        .voiceName(requestConfig.getVoiceName().trim())
+                                        .build())
+                                .build())
+                        .build());
+            }
         } else {
             builder.responseModalities("TEXT");
         }
@@ -111,7 +127,7 @@ public final class RequestConfigAdapter {
         List<Tool> tools = new ArrayList<>();
         boolean hasLocalDeclarations = false;
         boolean hasServerTools = false;
-        boolean isVertex = model.getProvider().isVertex();
+        boolean isVertex = model != null && model.getProvider().isVertex();
 
         List<? extends AbstractTool> localTools = requestConfig.getLocalTools();
         if (localTools != null && !localTools.isEmpty()) {
@@ -153,7 +169,9 @@ public final class RequestConfigAdapter {
                         tools.add(Tool.builder().urlContext(UrlContext.builder().build()).build());
                         hasServerTools = true;
                     } else if (id == GoogleMaps.class) {
-                        tools.add(Tool.builder().googleMaps(GoogleMaps.builder().build()).build());
+                        tools.add(Tool.builder()
+                                .googleMaps(GoogleMaps.builder().enableWidget(true).build())
+                                .build());
                         hasServerTools = true;
                     } else if (id == ToolCodeExecution.class) {
                         tools.add(Tool.builder().codeExecution(ToolCodeExecution.builder().build()).build());

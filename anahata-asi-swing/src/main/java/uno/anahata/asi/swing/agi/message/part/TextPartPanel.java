@@ -4,6 +4,7 @@
 package uno.anahata.asi.swing.agi.message.part;
 
 import java.awt.Component;
+import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -11,7 +12,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.swing.Box;
+import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JPanel;
 import lombok.Getter;
 import lombok.NonNull;
 import uno.anahata.asi.agi.message.TextPart;
@@ -20,6 +23,10 @@ import uno.anahata.asi.swing.agi.message.part.text.CodeBlockSegmentRenderer;
 import uno.anahata.asi.swing.agi.message.part.text.AbstractTextSegmentRenderer;
 import uno.anahata.asi.swing.agi.message.part.text.TextSegmentDescriptor;
 import uno.anahata.asi.swing.agi.message.part.text.TextSegmentType;
+import uno.anahata.asi.swing.icons.AudioModalityIcon;
+import uno.anahata.asi.swing.icons.StopIcon;
+import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
+import uno.anahata.asi.yam.tools.Speech;
 
 /**
  * Renders a {@link uno.anahata.asi.agi.message.TextPart} into a list of JComponents,
@@ -41,10 +48,20 @@ public class TextPartPanel extends AbstractPartPanel<TextPart> {
      */
     private static final Pattern CODE_BLOCK_PATTERN = Pattern.compile("```([^\\s\\n]*)\\r?\\n([\\s\\S]*?)(?:\\r?\\n(```)|(```)|\\z)");
 
-    /** Cache of segment renderers to support incremental updates. */
+    /**
+     * Cache of segment renderers to support incremental updates.
+     */
     private final List<AbstractTextSegmentRenderer> cachedSegmentRenderers = new ArrayList<>();
-    /** The markdown text that was last rendered. */
-    private String lastRenderedMarkdownText; 
+    /**
+     * The markdown text that was last rendered.
+     */
+    private String lastRenderedMarkdownText;
+
+    /**
+     * Header action button invoking {@link Speech} to read this text part aloud
+     * (or stop active speech).
+     */
+    private JButton readAloudButton;
 
     /**
      * Constructs a new TextPartPanel.
@@ -54,6 +71,30 @@ public class TextPartPanel extends AbstractPartPanel<TextPart> {
      */
     public TextPartPanel(@NonNull AgiPanel agiPanel, @NonNull TextPart part) {
         super(agiPanel, part);
+        Speech speech = agiPanel.getAgi().getToolkit(Speech.class).orElse(null);
+        if (speech != null) {
+            readAloudButton = new JButton(new AudioModalityIcon(14));
+            agiConfig.forceSquare(readAloudButton, 14);
+            readAloudButton.setToolTipText("Read Aloud (via Speech toolkit)");
+            readAloudButton.addActionListener(e -> {
+                if (speech.isSpeaking()) {
+                    speech.stopSpeaking();
+                } else {
+                    speech.speakAsync(part.getText());
+                }
+            });
+            new EdtPropertyChangeListener(this, speech, "speaking", evt -> {
+                boolean active = Boolean.TRUE.equals(evt.getNewValue());
+                readAloudButton.setIcon(active ? new StopIcon(14) : new AudioModalityIcon(14));
+                readAloudButton.setToolTipText(active ? "Stop Reading Aloud" : "Read Aloud (via Speech toolkit)");
+            });
+
+            JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+            leftPanel.setOpaque(false);
+            leftPanel.add(getCopyButton());
+            leftPanel.add(readAloudButton);
+            setLeftDecoration(leftPanel);
+        }
     }
 
     /**

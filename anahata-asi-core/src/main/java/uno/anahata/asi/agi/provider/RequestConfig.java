@@ -4,6 +4,7 @@ package uno.anahata.asi.agi.provider;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import lombok.Getter;
 import lombok.Setter;
 import uno.anahata.asi.agi.Agi;
@@ -59,6 +60,11 @@ public class RequestConfig extends BasicPropertyChangeSource {
     /** The list of response modalities requested for this specific request. */
     private List<ResponseModality> responseModalities = new ArrayList<>(List.of(ResponseModality.TEXT));
 
+    /**
+     * Optional pre-built voice name for audio/TTS response synthesis (e.g.
+     * {@code "Aoede"}, {@code "Puck"}, {@code "Kore"}).
+     */
+    private String voiceName;
     /** The list of server-side tools enabled for this specific request. */
     private List<ServerTool> enabledServerTools = new ArrayList<>();
 
@@ -71,6 +77,20 @@ public class RequestConfig extends BasicPropertyChangeSource {
     /** If true, sending a user message or content during an active Live session immediately interrupts model speech (turnComplete: true). Defaults to false. */
     private boolean interruptOnSend = false;
 
+    /**
+     * Sets the optional pre-built voice name for audio/TTS responses and fires
+     * a property change event.
+     *
+     * @param voiceName The pre-built voice name, or {@code null} for model
+     * default.
+     */
+    public void setVoiceName(String voiceName) {
+        String old = this.voiceName;
+        if (!Objects.equals(old, voiceName)) {
+            this.voiceName = voiceName;
+            propertyChangeSupport.firePropertyChange("voiceName", old, voiceName);
+        }
+    }
     /**
      * Sets whether sending a message during an active Live session interrupts the model and fires a property change event.
      *

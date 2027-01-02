@@ -70,10 +70,12 @@ import uno.anahata.asi.swing.toolkit.news.NewsUI;
 import uno.anahata.asi.swing.toolkit.radio.RadioUI;
 import uno.anahata.asi.swing.toolkit.render.ToolkitUiRegistry;
 import uno.anahata.asi.swing.toolkit.screens.ScreensUI;
+import uno.anahata.asi.swing.toolkit.speech.SpeechUI;
 import uno.anahata.asi.swing.toolkit.webcam.WebcamUI;
 import uno.anahata.asi.toolkit.java.AgiClassSource;
 import uno.anahata.asi.toolkit.resources.text.FullTextFileCreate;
 import uno.anahata.asi.yam.tools.Radio;
+import uno.anahata.asi.yam.tools.Speech;
 import uno.anahata.asi.yam.tools.news.News;
 
 /**
@@ -97,6 +99,8 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
 
         //Legengary Radio toolkit
         ToolkitUiRegistry.getInstance().register(Radio.class, new RadioUI());
+        //Speech & AI TTS toolkit
+        ToolkitUiRegistry.getInstance().register(Speech.class, new SpeechUI());
         //Pure-Java News, Weather & FTA Live TV toolkit
         ToolkitUiRegistry.getInstance().register(News.class, new NewsUI());
         //Live Screen Sharing toolkit
@@ -107,7 +111,7 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
         //Default parameter renderers
         ParameterRendererFactory.register(FullTextFileCreate.class, FullTextFileCreateRenderer.class);
         ParameterRendererFactory.register(AgiClassSource.class, AgiClassSourceParameterRenderer.class);
-        
+
         ParameterRendererFactory.registerById("tabs", TabbedListParameterRenderer.class);
         ParameterRendererFactory.registerById("vbox", VBoxListParameterRenderer.class);
         ParameterRendererFactory.registerById("wrap", WrapListParameterRenderer.class);
@@ -156,11 +160,11 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
     /**
      * Constructs a new Swing ASI container.
      *
-     * @param hostApplicationId The unique ID of the host application.
-     * @throws IOException If initializing directories fails.
+     * @param asiContainerId The unique ID of this ASI container instance.
+     * @throws java.io.IOException If initializing directories fails.
      */
-    public AbstractSwingAsiContainer(String hostApplicationId) throws IOException {
-        super(hostApplicationId);
+    public AbstractSwingAsiContainer(String asiContainerId) throws IOException {
+        super(asiContainerId);
 
         if (getProvider("GeminiGCExpress") == null) {
             registerProvider(new GeminiGoogleCloudExpressAIProvider());
@@ -221,13 +225,6 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
             log.info("Registering OpenRouter");
             registerProvider(new OpenRouterAiProvider());
         }
-        //Ollamas can be added manually or else the default one will be trying to connect to localhost all the time as it doesn't need api keys
-        /*
-        if (getProvider("Ollama") == null) {
-            log.info("Registering Ollama");
-            registerProvider(new OllamaAiProvider());
-        }
-         */
 
         // Background Model Discovery for effectively enabled providers
         for (AbstractAiProvider provider : getEffectivelyEnabledProviders()) {
@@ -247,7 +244,7 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
      */
     @Override
     public synchronized Path getContainerRootDirectory() throws IOException {
-        Path base = getWorkDirSubDir(getHostApplicationId());
+        Path base = resolveContainerBaseDirectory();
         String version = getContainerVersion();
         if (version == null || version.isBlank()) {
             return base;
@@ -275,7 +272,7 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
 
             ensureDir(targetDir);
             if (!AsiContainerProperties.exists(targetDir)) {
-                AsiContainerProperties.save(targetDir, version, getHostApplicationId(), Instant.now());
+                AsiContainerProperties.save(targetDir, version, getAsiContainerId(), Instant.now());
             }
         }
 
@@ -450,7 +447,7 @@ public abstract class AbstractSwingAsiContainer extends AbstractAsiContainer {
         if (chooser.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION) {
             File selectedFile = chooser.getSelectedFile();
             log.info("User selected file for import: {}", selectedFile);
-            new SwingTask<Agi>(parent, this, "Importing Session", () -> {
+            new SwingTask<>(parent, this, "Importing Session", () -> {
                 return importSession(selectedFile.toPath());
             }, imported -> {
                 open(imported);
