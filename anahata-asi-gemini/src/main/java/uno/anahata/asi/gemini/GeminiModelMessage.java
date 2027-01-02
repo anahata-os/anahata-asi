@@ -34,7 +34,6 @@ import uno.anahata.asi.agi.message.AbstractModelMessage;
 import uno.anahata.asi.agi.message.AbstractPart;
 import uno.anahata.asi.agi.message.code.HostedCodeExecutionCallPart;
 import uno.anahata.asi.agi.message.code.HostedCodeExecutionResultPart;
-import uno.anahata.asi.agi.message.tool.AbstractHostedToolPart;
 import uno.anahata.asi.agi.message.tool.HostedToolCallPart;
 import uno.anahata.asi.agi.message.tool.HostedToolResultPart;
 import uno.anahata.asi.agi.provider.FinishReason;
@@ -44,6 +43,7 @@ import uno.anahata.asi.agi.message.web.GroundingMapsSource;
 import uno.anahata.asi.agi.message.web.GroundingMetadata;
 import uno.anahata.asi.agi.message.web.GroundingSource;
 import uno.anahata.asi.agi.message.web.UrlContextEntry;
+import uno.anahata.asi.internal.TextUtils;
 
 /**
  * An object-oriented representation of a ModelMessage derived from the Gemini provider.
@@ -119,9 +119,13 @@ public class GeminiModelMessage extends AbstractModelMessage<GeminiResponse> {
     }
 
     /**
-     * Converts a Google GenAI Part to an Anahata AbstractPart within the context of this message.
-     * <p>Implementation details: This method encapsulates the logic previously in PartAdapter 
-     * and FunctionCallAdapter, handling text, thoughts, tool calls, and multimodal data.</p>
+     * Converts a Google GenAI Part to an Anahata AbstractPart within the
+     * context of this message.
+     * <p>
+     * Implementation details: This method encapsulates the logic previously in
+     * PartAdapter and FunctionCallAdapter, handling text, thoughts, tool calls,
+     * and multimodal data.</p>
+     *
      * @param googlePart The Google part to convert.
      * @return The corresponding Anahata AbstractPart, or null if unsupported.
      */
@@ -130,11 +134,11 @@ public class GeminiModelMessage extends AbstractModelMessage<GeminiResponse> {
 
         if (googlePart.text().isPresent()) {
             String text = googlePart.text().get();
-            
+
             // As requested, all model text parts should be ModelTextPart.
             // Extract optional thought metadata.
             boolean thought = googlePart.thought().orElse(false);
-            
+
             return addTextPart(text, thoughtSignature, thought);
         }
         if (googlePart.functionCall().isPresent()) {
@@ -142,7 +146,7 @@ public class GeminiModelMessage extends AbstractModelMessage<GeminiResponse> {
             toolCall.setThoughtSignature(thoughtSignature); // Directly set, no cast needed
             return toolCall;
         }
-        
+
         if (googlePart.executableCode().isPresent()) {
             ExecutableCode code = googlePart.executableCode().get();
             String source = code.code().orElse("");
@@ -151,14 +155,14 @@ public class GeminiModelMessage extends AbstractModelMessage<GeminiResponse> {
             ret.setProviderId(code.id().orElse(null));
             return ret;
         }
-        
+
         if (googlePart.codeExecutionResult().isPresent()) {
             CodeExecutionResult result = googlePart.codeExecutionResult().get();
             String output = result.output().orElse("");
             var ret = new HostedCodeExecutionResultPart(this, output, thoughtSignature);
             ret.setProviderId(result.id().orElse(null));
             //try to set up the parent child relationship based on matching ids
-            for (AbstractPart p: getParts(true)) {
+            for (AbstractPart p : getParts(true)) {
                 if (p instanceof HostedCodeExecutionCallPart c) {
                     if (Objects.equals(c.getProviderId(), ret.getProviderId())) {
                         ret.setParentCall(c);
@@ -195,7 +199,7 @@ public class GeminiModelMessage extends AbstractModelMessage<GeminiResponse> {
             return addBlobPart(googleBlob.mimeType().orElse("application/octet-stream"), googleBlob.data().orElse(new byte[0]), thoughtSignature);
         }
         Part sanitized = thoughtSignature != null ? googlePart.toBuilder().clearThoughtSignature().build() : googlePart;
-        String sigSummary = thoughtSignature != null ? AbstractHostedToolPart.formatByteSize(thoughtSignature.length) : "none";
+        String sigSummary = thoughtSignature != null ? TextUtils.formatSize(thoughtSignature.length) : "none";
         log.warn("Unsupported Gemini Part type for Anahata conversion (sig: {}), skipping: {}", sigSummary, sanitized);
         return null;
     }

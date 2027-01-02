@@ -29,6 +29,7 @@ import uno.anahata.asi.agi.message.TextPart;
 import uno.anahata.asi.persistence.Rebindable;
 import java.util.Locale;
 import uno.anahata.asi.agi.message.ModelTextPart;
+import uno.anahata.asi.agi.message.ThoughtSignatureStore;
 import uno.anahata.asi.agi.provider.AbstractModel;
 import uno.anahata.asi.agi.resource.Resource;
 import uno.anahata.asi.agi.resource.ResourceRole;
@@ -124,6 +125,7 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
         messageIdCounter.set(0);
         partIdCounter.set(0);
         garbageCollector.clearLog();
+        ThoughtSignatureStore.deleteAll(agi);
         log.info("ContextManager cleared for session {}", agi.getConfig().getSessionId());
         propertyChangeSupport.firePropertyChange("history", null, history);
     }
@@ -593,13 +595,15 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
      * Removes a message from the history.
      * <p>
      * If the message being removed is currently the active turn message, this
-     * clears the active turn message reference and re-checks tool prompt completion.
+     * clears the active turn message reference and re-checks tool prompt
+     * completion.
      * </p>
      *
      * @param message The message to remove.
      */
     public void removeMessage(AbstractMessage message) {
         if (history.remove(message)) {
+            message.deleteThoughtSignatures();
             log.info("Removed message {} from history.", message.getSequentialId());
             if (agi.getActiveTurnMessage() == message) {
                 log.info("Removed message {} was the activeTurnMessage. Clearing activeTurnMessage.", message.getSequentialId());
@@ -624,6 +628,7 @@ public class ContextManager extends BasicPropertyChangeSource implements Rebinda
             log.info("Garbage collecting message turn {} ({} tokens recycled)", msg.getSequentialId(), msg.getTokenCount(true));
             garbageCollector.recordCollection(msg);
             history.remove(msg);
+            msg.deleteThoughtSignatures();
         }
 
         if (!toRemove.isEmpty()) {

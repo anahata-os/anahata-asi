@@ -141,11 +141,25 @@ public abstract class AbstractMessage extends BasicPropertyChangeSource {
      */
     public void removePart(AbstractPart part) {
         Validate.isTrue(parts.contains(part), "Part " + part + " is not a part of this message.");
+        if (part instanceof ThoughtSignature ts) {
+            ts.deleteThoughtSignature();
+        }
         parts.remove(part);
         part.setMessage(null);
         propertyChangeSupport.firePropertyChange("parts", null, parts);
     }
 
+    /**
+     * Deletes any off-heap thought signature binary files belonging to parts of
+     * this message.
+     */
+    public void deleteThoughtSignatures() {
+        for (AbstractPart part : parts) {
+            if (part instanceof ThoughtSignature ts) {
+                ts.deleteThoughtSignature();
+            }
+        }
+    }
     /**
      * Lifecycle callback invoked whenever a child part's pruning state changes.
      * Subclasses can override to propagate reactive updates.

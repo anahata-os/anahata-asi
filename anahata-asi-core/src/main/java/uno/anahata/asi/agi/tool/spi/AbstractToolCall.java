@@ -16,6 +16,7 @@ import uno.anahata.asi.internal.TextUtils;
 import uno.anahata.asi.agi.message.AbstractPart;
 import uno.anahata.asi.agi.message.AbstractModelMessage;
 import uno.anahata.asi.agi.message.ThoughtSignature;
+import uno.anahata.asi.agi.message.ThoughtSignatureRef;
 import uno.anahata.asi.agi.provider.AbstractModel;
 import uno.anahata.asi.agi.tool.ToolResponseAttachment;
 
@@ -80,10 +81,16 @@ public abstract class AbstractToolCall<T extends AbstractTool<?, ?>, R extends A
     private final R response;
 
     /**
-     * The signature of the thought process as a byte array.
+     * Lightweight off-heap reference to the persisted thought signature binary
+     * stored under {@code <agiDir>/thoughtsignatures/}.
      */
-    private byte[] thoughtSignature;
+    private ThoughtSignatureRef thoughtSignatureRef;
 
+    /**
+     * Transient pre-identification signature buffer flushed immediately to disk
+     * once this tool call receives a sequential ID.
+     */
+    private transient byte[] pendingThoughtSignature;
     /**
      * The exact raw JSON string of this tool call invocation as received over the wire
      * from the AI model (e.g. the raw function_call / tool_use block).

@@ -18,30 +18,40 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ModelTextPart extends TextPart implements ThoughtSignature {
-    /** The signature byte array of the thought process, used for verification. */
-    private byte[] thoughtSignature;
+    /**
+     * Lightweight off-heap reference to the persisted thought signature binary
+     * stored under {@code <agiDir>/thoughtsignatures/}.
+     */
+    private ThoughtSignatureRef thoughtSignatureRef;
+    /**
+     * Transient pre-identification signature buffer flushed immediately to disk
+     * once this part receives a sequential ID.
+     */
+    private transient byte[] pendingThoughtSignature;
     /** Indicates if this part represents internal model reasoning (thoughts). */
     private boolean thought;
 
     /**
      * Constructs a new ModelTextPart.
      *
-     * @param message The model message this part belongs to. Must be a {@link AbstractModelMessage}.
+     * @param message The model message this part belongs to. Must be a
+     * {@link AbstractModelMessage}.
      * @param text The text content.
-     * @param thoughtSignature The signature of the thought process as a byte array.
+     * @param thoughtSignature The signature of the thought process as a byte
+     * array.
      * @param thought Whether this part represents a thought process.
      */
     public ModelTextPart(AbstractModelMessage message, String text, byte[] thoughtSignature, boolean thought) {
         super(message, text);
-        this.thoughtSignature = thoughtSignature;
+        setThoughtSignature(thoughtSignature);
         this.thought = thought;
-        
-        // Initialize expanded state for thoughts based on config. 
+
+        // Initialize expanded state for thoughts based on config.
         if (thought) {
             setExpanded(getAgiConfig().isExpandThoughts());
         }
-        
-        // Leaf class publication
+
+        // Leaf class publication (identifies part and flushes pending signature to disk)
         message.addPart(this);
     }
 

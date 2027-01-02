@@ -1,6 +1,7 @@
 /* Licensed under the Anahata Software License (ASL) v 108. See the LICENSE file for details. Força Barça! */
 package uno.anahata.asi.gemini.adapter;
 
+import com.google.genai.types.Blob;
 import com.google.genai.types.CodeExecutionResult;
 import com.google.genai.types.ExecutableCode;
 import com.google.genai.types.FunctionCall;
@@ -66,17 +67,17 @@ public class GeminiPartAdapter {
 
     /**
      * Performs the conversion for simple, one-to-one Anahata parts.
+     *
      * @return The corresponding Google GenAI Part, or null if unsupported.
      */
     public Part toGoogle() {
         Part.Builder partBuilder = Part.builder();
-        byte[] thoughtSignature = null;
 
-        if (anahataPart instanceof ThoughtSignature) {
-            thoughtSignature = ((ThoughtSignature) anahataPart).getThoughtSignature();
-        }
-        if (includeThoughtSignature && thoughtSignature != null) {
-            partBuilder.thoughtSignature(thoughtSignature);
+        if (includeThoughtSignature && anahataPart instanceof ThoughtSignature ts && ts.hasThoughtSignature()) {
+            byte[] thoughtSignature = ts.getThoughtSignature();
+            if (thoughtSignature != null) {
+                partBuilder.thoughtSignature(thoughtSignature);
+            }
         }
 
         if (anahataPart instanceof ModelTextPart) {
@@ -91,24 +92,29 @@ public class GeminiPartAdapter {
         if (anahataPart instanceof HostedCodeExecutionCallPart mccp) {
             Language.Known l = mccp.getLanguage().toLowerCase().equals("python") ? Language.Known.PYTHON : Language.Known.LANGUAGE_UNSPECIFIED;
             ExecutableCode.Builder ecb = ExecutableCode.builder()
-                .code(mccp.getText())
-                .language(l); 
+                    .code(mccp.getText())
+                    .language(l);
             return partBuilder.executableCode(ecb.build()).build();
         }
         if (anahataPart instanceof HostedCodeExecutionResultPart mcop) {
             //map anahata outcomes to genai outcomes
             Outcome.Known o = Outcome.Known.OUTCOME_UNSPECIFIED;
-            
-            if (null != mcop.getOutcome()) switch (mcop.getOutcome()) {
-                case FAILED -> o = Outcome.Known.OUTCOME_FAILED;
-                case TIMEOUT -> o = Outcome.Known.OUTCOME_DEADLINE_EXCEEDED;
-                case OK -> o = Outcome.Known.OUTCOME_OK;
-                default -> {
+
+            if (null != mcop.getOutcome()) {
+                switch (mcop.getOutcome()) {
+                    case FAILED ->
+                        o = Outcome.Known.OUTCOME_FAILED;
+                    case TIMEOUT ->
+                        o = Outcome.Known.OUTCOME_DEADLINE_EXCEEDED;
+                    case OK ->
+                        o = Outcome.Known.OUTCOME_OK;
+                    default -> {
+                    }
                 }
             }
             CodeExecutionResult.Builder cerb = CodeExecutionResult.builder()
-                .outcome(o)
-                .output(mcop.getText());
+                    .outcome(o)
+                    .output(mcop.getText());
             return partBuilder.codeExecutionResult(cerb.build()).build();
         }
         if (anahataPart instanceof HostedToolCallPart htc) {
@@ -135,41 +141,40 @@ public class GeminiPartAdapter {
         }
         if (anahataPart instanceof ModelBlobPart) {
             ModelBlobPart modelBlob = (ModelBlobPart) anahataPart;
-            partBuilder.inlineData(com.google.genai.types.Blob.builder()
-                .data(modelBlob.getData())
-                .mimeType(modelBlob.getMimeType())
-                .build());
+            partBuilder.inlineData(Blob.builder()
+                    .data(modelBlob.getData())
+                    .mimeType(modelBlob.getMimeType())
+                    .build());
             applyMediaResolution(partBuilder, modelBlob);
             applyMediaProcessing(partBuilder, modelBlob);
             return partBuilder.build();
         }
         if (anahataPart instanceof BlobPart) {
             BlobPart blob = (BlobPart) anahataPart;
-            partBuilder.inlineData(com.google.genai.types.Blob.builder()
-                .data(blob.getData())
-                .mimeType(blob.getMimeType())
-                .build());
+            partBuilder.inlineData(Blob.builder()
+                    .data(blob.getData())
+                    .mimeType(blob.getMimeType())
+                    .build());
             applyMediaResolution(partBuilder, blob);
             applyMediaProcessing(partBuilder, blob);
             return partBuilder.build();
         }
         if (anahataPart instanceof AbstractToolCall) {
             AbstractToolCall toolCall = (AbstractToolCall) anahataPart;
-            
+
             Map<String, Object> safeArgs = (Map<String, Object>) JacksonUtils.toJsonPrimitives(toolCall.getEffectiveArgs());
-            
+
             FunctionCall.Builder fcBuilder = FunctionCall.builder()
-                .name(toolCall.getToolName())
-                .args(safeArgs)/*
-                .id(toolCall.getId())*/;
-            
+                    .name(toolCall.getToolName())
+                    .args(safeArgs);
+
             if (toolCall.getId() != null) {
                 fcBuilder.id(toolCall.getId());
             }
-            
+
             return partBuilder.functionCall(fcBuilder.build()).build();
         }
-        
+
         log.warn("Unsupported Anahata Part type for Google conversion, skipping: {}", anahataPart.getClass().getSimpleName());
         return null;
     }

@@ -17,10 +17,16 @@ import lombok.Setter;
 public class ModelBlobPart extends BlobPart implements ThoughtSignature {
 
     /**
-     * The thought signature / encrypeted reasoning
+     * Lightweight off-heap reference to the persisted thought signature binary
+     * stored under {@code <agiDir>/thoughtsignatures/}.
      */
-    private byte[] thoughtSignature;
+    private ThoughtSignatureRef thoughtSignatureRef;
     
+    /**
+     * Transient pre-identification signature buffer flushed immediately to disk
+     * once this part receives a sequential ID.
+     */
+    private transient byte[] pendingThoughtSignature;
     /**
      * If this blob was part of the output a hosted tool call (code_interpreter_call), then 
      */
@@ -29,16 +35,18 @@ public class ModelBlobPart extends BlobPart implements ThoughtSignature {
     /**
      * Constructs a ModelBlobPart from raw byte data and a specified MIME type.
      *
-     * @param message The model message this part belongs to. Must be a {@link AbstractModelMessage}.
+     * @param message The model message this part belongs to. Must be a
+     * {@link AbstractModelMessage}.
      * @param mimeType The MIME type.
      * @param data The binary data.
-     * @param thoughtSignature The signature of the thought process as a byte array.
+     * @param thoughtSignature The signature of the thought process as a byte
+     * array.
      */
     ModelBlobPart(@NonNull AbstractModelMessage message, @NonNull String mimeType, @NonNull byte[] data, byte[] thoughtSignature) {
         super(message, mimeType, data);
-        this.thoughtSignature = thoughtSignature;
-        
-        // Leaf class publication
+        setThoughtSignature(thoughtSignature);
+
+        // Leaf class publication (identifies part and flushes pending signature to disk)
         message.addPart(this);
     }
 }

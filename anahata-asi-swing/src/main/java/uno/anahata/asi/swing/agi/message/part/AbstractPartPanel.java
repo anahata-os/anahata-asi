@@ -33,6 +33,7 @@ import uno.anahata.asi.agi.message.ThoughtSignature;
 import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.agi.SwingAgiConfig;
 import uno.anahata.asi.swing.agi.SwingAgiConfig.UITheme;
+import uno.anahata.asi.swing.components.CodeHyperlink;
 import uno.anahata.asi.swing.icons.ActionIconKey;
 import uno.anahata.asi.swing.icons.LeafIcon;
 import uno.anahata.asi.swing.icons.LeafIcon.LeafState;
@@ -77,9 +78,13 @@ public abstract class AbstractPartPanel<T extends AbstractPart> extends Collapsi
     protected final JPanel footerContainer;
     /** Container for header actions on the right. */
     protected final JPanel rightButtonPanel;
-    
-    /** Label for the thought signature, if present. */
-    private JLabel thoughtSignatureLabel;
+
+    /**
+     * Clickable hyperlink displaying the off-heap thought signature size and
+     * SHA-256 fingerprint, streaming a bounded preview from disk strictly on
+     * demand.
+     */
+    private CodeHyperlink thoughtSignatureLink;
 
     /** Flag to force the panel and its content to be visible and expanded regardless of state. */
     private boolean forceExpanded = false;
@@ -372,19 +377,31 @@ public abstract class AbstractPartPanel<T extends AbstractPart> extends Collapsi
     }
 
     /**
-     * Internal method to set up and render the footer container, including the thought signature if present.
+     * Internal method to set up and render the footer container, including the
+     * thought signature if present.
      */
     private void renderFooterInternal() {
-        if (part instanceof ThoughtSignature ts && ts.getThoughtSignature() != null) {
-            String sig = TextUtils.formatValue(ts.getThoughtSignature());
-            if (thoughtSignatureLabel == null) {
-                thoughtSignatureLabel = new JLabel();
-                thoughtSignatureLabel.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
-                footerContainer.add(thoughtSignatureLabel);
+        if (part instanceof ThoughtSignature ts && ts.hasThoughtSignature()) {
+            String summary = ts.getThoughtSignatureSummary();
+            if (thoughtSignatureLink == null) {
+                thoughtSignatureLink = new CodeHyperlink(
+                        agiPanel,
+                        "Thought Signature: " + summary,
+                        () -> "Thought Signature (Part #" + part.getSequentialId() + ")",
+                        ts::readThoughtSignaturePreview,
+                        "text"
+                );
+                thoughtSignatureLink.setFont(new Font("SansSerif", Font.PLAIN, 10));
+                thoughtSignatureLink.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+                footerContainer.add(thoughtSignatureLink);
+            } else {
+                thoughtSignatureLink.setText("<html><u>Thought Signature: " + summary + "</u></html>");
             }
-            thoughtSignatureLabel.setText(String.format("<html><font color='#888888' size='2'>Thought Signature: %s</font></html>", sig));
+            thoughtSignatureLink.setVisible(true);
+        } else if (thoughtSignatureLink != null) {
+            thoughtSignatureLink.setVisible(false);
         }
-        
+
         renderFooter();
     }
 

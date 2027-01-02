@@ -14,7 +14,6 @@ import uno.anahata.asi.agi.message.AbstractPart;
 import uno.anahata.asi.agi.message.BlobPart;
 import uno.anahata.asi.agi.message.ModelTextPart;
 import uno.anahata.asi.agi.message.Role;
-import uno.anahata.asi.agi.message.ThoughtSignature;
 import uno.anahata.asi.agi.tool.ToolExecutionStatus;
 import uno.anahata.asi.agi.tool.spi.AbstractToolCall;
 import uno.anahata.asi.agi.tool.spi.AbstractToolResponse;
@@ -211,10 +210,11 @@ public class GeminiContentAdapter {
     }
 
     /**
-     * Adds a single Anahata part to the Google parts list, handling 
-     * metadata injection and pruned content replacement.
+     * Adds a single Anahata part to the Google parts list, handling metadata
+     * injection and pruned content replacement.
+     *
      * @param googleParts The target list for native parts.
-     * @param part        The Anahata part to process.
+     * @param part The Anahata part to process.
      */
     private void addPartWithMetadata(List<Part> googleParts, AbstractPart part) {
         if (part instanceof AbstractToolCall<?, ?> tc && (!includeToolCalls || !isToolCallEligible(tc))) {
@@ -231,20 +231,7 @@ public class GeminiContentAdapter {
         boolean shouldIncludeContent = !isEffectivelyPruned || includePruned;
 
         if (shouldInjectInbandMetadata()) {
-            // METADATA INTERLEAVING: The metadata header is always created if the
-            // message allows it. The AbstractPart itself now handles the
-            // rich "Ghost" hint when effectively pruned.
             Part.Builder headerBuilder = createMetadataPartBuilder(part.createMetadataHeader());
-
-            // If we are NOT going to include the actual part (because it's pruned),
-            // the metadata header must take responsibility for carrying the
-            // thought signature if one exists.
-            if (!shouldIncludeContent && part instanceof ThoughtSignature ts && ts.getThoughtSignature() != null) {
-                //if it has been prunned already, its probably many turns old?
-                //does it really make sense?
-                //headerBuilder.thoughtSignature(ts.getThoughtSignature());
-            }
-
             googleParts.add(headerBuilder.build());
         }
 
@@ -260,7 +247,6 @@ public class GeminiContentAdapter {
 
             Part googlePart = new GeminiPartAdapter(part, includeThoughtSignature).toGoogle();
             if (googlePart != null) {
-                //part.setTokenCount(TokenizerUtils.countTokens(googlePart.toJson(), anahataMessage.getActiveTokenizer()));
                 googleParts.add(googlePart);
             }
         }

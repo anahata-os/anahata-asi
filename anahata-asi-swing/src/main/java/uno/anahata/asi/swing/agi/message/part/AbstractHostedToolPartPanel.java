@@ -73,8 +73,8 @@ public abstract class AbstractHostedToolPartPanel<T extends AbstractHostedToolPa
     /**
      * {@inheritDoc}
      * <p>
-     * Mounts the compact header once and then delegates any non-empty structured
-     * payload map to {@link #renderPayload(Map)}.
+     * Mounts the compact header once and then delegates any non-empty
+     * structured payload map to {@link #renderPayload(Map)}.
      * </p>
      */
     @Override
@@ -98,9 +98,8 @@ public abstract class AbstractHostedToolPartPanel<T extends AbstractHostedToolPa
             if (part.getProviderId() != null && !part.getProviderId().isEmpty()) {
                 badgesPanel.add(createBadge(part.getProviderId(), colors.idBadgeBg(), colors.idBadgeFg()));
             }
-            byte[] sig = part.getThoughtSignature();
-            if (sig != null && sig.length > 0) {
-                badgesPanel.add(createBadge("sig: " + AbstractHostedToolPart.formatByteSize(sig.length),
+            if (part.hasThoughtSignature()) {
+                badgesPanel.add(createBadge("sig: " + part.getThoughtSignatureSummary(),
                         colors.sigBadgeBg(), colors.sigBadgeFg()));
             }
             header.add(badgesPanel, BorderLayout.EAST);

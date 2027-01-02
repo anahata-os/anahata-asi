@@ -2,13 +2,13 @@
 package uno.anahata.asi.agi.message;
 
 import java.util.Objects;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.Setter;
 import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.agi.AgiConfig;
 import uno.anahata.asi.internal.TextUtils;
-import uno.anahata.asi.internal.TokenizerUtils;
 import uno.anahata.asi.agi.event.BasicPropertyChangeSource;
 import uno.anahata.asi.agi.provider.AbstractModel;
 
@@ -29,10 +29,12 @@ import uno.anahata.asi.agi.provider.AbstractModel;
 public abstract class AbstractPart extends BasicPropertyChangeSource {
     
     /**
-     * A unique, sequential identifier assigned to this part when it is added to a agi.
+     * A unique, sequential identifier assigned to this part when it is added to
+     * a agi.
      */
+    @Setter(AccessLevel.NONE)
     private long sequentialId;
-    
+
     /**
      * If an AI provider produced this part and assigned an Id to it (e.g. an openai item id).
      * 
@@ -86,6 +88,19 @@ public abstract class AbstractPart extends BasicPropertyChangeSource {
         this.message = message;
     }
     
+    /**
+     * Assigns the unique sequential ID for this part and immediately flushes
+     * any constructor-buffered off-heap thought signature to disk.
+     *
+     * @param sequentialId The monotonically increasing part ID.
+     */
+    public void setSequentialId(long sequentialId) {
+        this.sequentialId = sequentialId;
+        if (sequentialId > 0 && this instanceof ThoughtSignature ts) {
+            ts.flushPendingThoughtSignature();
+        }
+    }
+
     /**
      * Sets the pruning state of this part and fires a property change event.
      * 

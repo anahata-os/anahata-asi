@@ -9,6 +9,7 @@ import uno.anahata.asi.agi.Agi;
 import uno.anahata.asi.agi.message.AbstractModelMessage;
 import uno.anahata.asi.agi.message.AbstractPart;
 import uno.anahata.asi.agi.message.ThoughtSignature;
+import uno.anahata.asi.agi.message.ThoughtSignatureRef;
 import uno.anahata.asi.agi.provider.AbstractModel;
 import uno.anahata.asi.internal.JacksonUtils;
 
@@ -37,20 +38,30 @@ public abstract class AbstractHostedToolPart extends AbstractPart implements Tho
     private String toolType;
 
     /**
-     * Opaque provider thought signature bytes associated with this hosted tool part.
-     * Never serialized into {@link #asText()} to avoid dumping megabytes of base64 text.
+     * Lightweight off-heap reference to the opaque provider thought signature
+     * stored under {@code <agiDir>/thoughtsignatures/}. Never serialized into
+     * {@link #asText()} or held as a raw byte array in RAM.
      */
-    private byte[] thoughtSignature;
+    private ThoughtSignatureRef thoughtSignatureRef;
 
     /**
-     * Initializes shared hosted tool metadata without yet registering the part on the
-     * parent message; concrete subclasses must invoke {@code message.addPart(this)} as
-     * their final constructor step so UI listeners observe a fully initialized instance.
+     * Transient pre-identification signature buffer flushed immediately to disk
+     * once the concrete subclass registers this part on its parent message.
+     */
+    private transient byte[] pendingThoughtSignature;
+
+    /**
+     * Initializes shared hosted tool metadata without yet registering the part
+     * on the parent message; concrete subclasses must invoke
+     * {@code message.addPart(this)} as their final constructor step so UI
+     * listeners observe a fully initialized instance.
      *
      * @param message The owning model message.
      * @param toolType The hosted tool type identifier.
-     * @param providerId Optional provider-assigned identifier linking call and result.
-     * @param thoughtSignature Optional opaque thought signature bytes, or {@code null}.
+     * @param providerId Optional provider-assigned identifier linking call and
+     * result.
+     * @param thoughtSignature Optional opaque thought signature bytes, or
+     * {@code null}.
      */
     protected AbstractHostedToolPart(
             @NonNull AbstractModelMessage message,
@@ -60,7 +71,7 @@ public abstract class AbstractHostedToolPart extends AbstractPart implements Tho
     ) {
         super(message);
         this.toolType = toolType;
-        this.thoughtSignature = thoughtSignature;
+        setThoughtSignature(thoughtSignature);
         setProviderId(providerId);
     }
 
@@ -91,9 +102,9 @@ public abstract class AbstractHostedToolPart extends AbstractPart implements Tho
     /**
      * {@inheritDoc}
      * <p>
-     * Produces a concise single-line summary containing the part label, tool type,
-     * optional provider ID, optional serialized payload, and byte size of any attached
-     * thought signature (never raw base64 bytes).
+     * Produces a concise single-line summary containing the part label, tool
+     * type, optional provider ID, optional serialized payload, and byte size of
+     * any attached thought signature (never raw base64 bytes).
      * </p>
      */
     @Override
@@ -107,8 +118,8 @@ public abstract class AbstractHostedToolPart extends AbstractPart implements Tho
         if (payload != null && !payload.isEmpty()) {
             sb.append(" | ").append(getPayloadLabel()).append(": ").append(JacksonUtils.serialize(payload));
         }
-        if (thoughtSignature != null && thoughtSignature.length > 0) {
-            sb.append(" | sig: ").append(formatByteSize(thoughtSignature.length));
+        if (hasThoughtSignature()) {
+            sb.append(" | sig: ").append(getThoughtSignatureSummary());
         }
         sb.append("]");
         return sb.toString();
@@ -146,31 +157,16 @@ public abstract class AbstractHostedToolPart extends AbstractPart implements Tho
     /**
      * {@inheritDoc}
      * <p>
-     * Appends hosted tool type and signature byte size metadata to the part header.
+     * Appends hosted tool type and signature byte size metadata to the part
+     * header.
      * </p>
      */
     @Override
     protected void appendMetadata(StringBuilder sb) {
         sb.append(" | ToolType: ").append(toolType);
-        if (thoughtSignature != null && thoughtSignature.length > 0) {
-            sb.append(" | Sig: ").append(formatByteSize(thoughtSignature.length));
+        if (hasThoughtSignature()) {
+            sb.append(" | Sig: ").append(getThoughtSignatureSummary());
         }
     }
 
-    /**
-     * Formats a raw byte length into a concise human-readable unit string (B, KB, or MB)
-     * suitable for UI pills and compact metadata headers.
-     *
-     * @param bytes The byte count to format.
-     * @return A formatted byte-size label such as {@code "728 B"}, {@code "48.2 KB"}, or {@code "1.12 MB"}.
-     */
-    public static String formatByteSize(int bytes) {
-        if (bytes < 1024) {
-            return bytes + " B";
-        }
-        if (bytes < 1024 * 1024) {
-            return String.format("%.1f KB", bytes / 1024.0);
-        }
-        return String.format("%.2f MB", bytes / (1024.0 * 1024.0));
-    }
 }
