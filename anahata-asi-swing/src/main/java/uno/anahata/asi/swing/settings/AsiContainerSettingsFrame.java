@@ -39,7 +39,7 @@ public class AsiContainerSettingsFrame extends JFrame {
      * @param initialTabIndex The index of the tab to open.
      */
     public AsiContainerSettingsFrame(@NonNull AbstractSwingAsiContainer container, int initialTabIndex) {
-        super("ASI Container Settings - " + container.getHostApplicationId());
+        super("ASI Container Settings - " + container.getAsiContainerId());
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 
         try {

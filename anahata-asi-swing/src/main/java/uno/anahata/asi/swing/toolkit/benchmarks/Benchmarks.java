@@ -446,13 +446,16 @@ public class Benchmarks extends AnahataToolkit {
     }
 
     /**
-     * Internal execution harness that provisions the child AGI, executes the test autonomously,
-     * harvests fine-grained telemetry, and conditionally persists the result to the matching catalog.
+     * Internal execution harness that provisions the child AGI, executes the
+     * test autonomously, harvests fine-grained telemetry, and conditionally
+     * persists the result to the matching catalog.
      *
-     * @param catalog The catalog owning the test, or {@code null} for ad-hoc custom runs.
+     * @param catalog The catalog owning the test, or {@code null} for ad-hoc
+     * custom runs.
      * @param testDef The test definition.
      * @param participant The candidate participant.
-     * @param persistResults Whether to record results into the catalog results file and results.json.
+     * @param persistResults Whether to record results into the catalog results
+     * file and results.json.
      * @return The complete benchmark run result.
      * @throws Exception If an unrecoverable execution error occurs.
      */
@@ -461,8 +464,7 @@ public class Benchmarks extends AnahataToolkit {
         AbstractAsiContainer container = getAsiContainer();
 
         AgiConfig config = container.createNewAgiConfig();
-        config.setSelectedProviderUuid(participant.providerUuid());
-        config.setSelectedModelId(participant.modelId());
+        config.setSelectedModel(participant.providerUuid(), participant.modelId());
         config.setAutoReplyTools(true);
         config.setParentUuid(getAgi().getConfig().getSessionId());
 

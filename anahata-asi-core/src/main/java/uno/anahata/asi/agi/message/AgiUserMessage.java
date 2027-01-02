@@ -29,10 +29,11 @@ public class AgiUserMessage extends UserMessage {
 
     /**
      * {@inheritDoc}
-     * <p>Returns the origin formatted as 'spawningUuid@containerId'.</p>
+     * <p>
+     * Returns the origin formatted as 'spawningUuid@containerId'.</p>
      */
     @Override
     public String getFrom() {
-        return spawningAgiUuid + "@" + getAgi().getConfig().getHostApplicationId();
+        return spawningAgiUuid + "@" + getAgi().getConfig().getAsiContainerId();
     }
 }

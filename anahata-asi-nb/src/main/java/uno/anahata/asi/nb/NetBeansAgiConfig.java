@@ -8,7 +8,6 @@ import uno.anahata.asi.nb.mine.NetBeansIconProvider;
 import uno.anahata.asi.nb.tools.ide.Refactor;
 import uno.anahata.asi.nb.tools.ide.Editor;
 import uno.anahata.asi.nb.tools.ide.IDE;
-import uno.anahata.asi.swing.toolkit.Screens;
 import uno.anahata.asi.nb.tools.java.CodeModel;
 import uno.anahata.asi.nb.tools.hints.NbHints;
 import uno.anahata.asi.nb.tools.java.NbJava;
@@ -21,7 +20,6 @@ import uno.anahata.asi.nb.tools.java.CodeRefiner;
 import uno.anahata.asi.nb.tools.terminal.NbTerminal;
 import uno.anahata.asi.nb.tools.vcs.NbVCS;
 import uno.anahata.asi.ide.IdeAgiConfig;
-import uno.anahata.asi.toolkit.Host;
 import uno.anahata.asi.swing.toolkit.DesktopJava;
 
 /**
@@ -41,28 +39,28 @@ public class NetBeansAgiConfig extends IdeAgiConfig {
         // Replace DesktopJava with NbJava
         getToolClasses().remove(DesktopJava.class);
         getToolClasses().add(NbJava.class);
-                
+
         getToolClasses().add(Maven.class);
         getToolClasses().add(NbProjects.class);
         getToolClasses().add(CodeModel.class);
         getToolClasses().add(CodeRefiner.class);
         getToolClasses().add(BatchCodeRefiner.class);
-        
+
         getToolClasses().add(IDE.class);
         getToolClasses().add(Editor.class);
         getToolClasses().add(NbHints.class);
         getToolClasses().add(Refactor.class);
         getToolClasses().add(NbTerminal.class);
         getToolClasses().add(NbVCS.class);
-        
+
         setIconProvider(new NetBeansIconProvider());
-        
-        setSelectedProviderUuid("Gemini");
-        setSelectedModelId("models/gemini-flash-latest");
+
+        setSelectedModel("Gemini", "models/gemini-flash-latest");
     }
-    
+
     /**
      * Constructs a new NetBeansAgiConfig.
+     *
      * @param asiConfig The global AI configuration.
      */
     public NetBeansAgiConfig(AbstractAsiContainer asiConfig) {

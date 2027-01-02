@@ -32,10 +32,12 @@ public abstract class AbstractIdeAsiContainer extends AbstractSwingAsiContainer 
     /**
      * Constructs a new AbstractIdeAsiContainer.
      *
-     * @param hostApplicationId The unique identifier of the host IDE (e.g. {@code "netbeans"}, {@code "intellij"}).
-     * @throws IOException if the container directory cannot be created or accessed.
+     * @param asiContainerId The unique identifier of the host IDE container
+     * (e.g. {@code "netbeans"}, {@code "intellij"}).
+     * @throws java.io.IOException if the container directory cannot be created
+     * or accessed.
      */
-    public AbstractIdeAsiContainer(String hostApplicationId) throws IOException {
-        super(hostApplicationId);
+    public AbstractIdeAsiContainer(String asiContainerId) throws IOException {
+        super(asiContainerId);
     }
 }

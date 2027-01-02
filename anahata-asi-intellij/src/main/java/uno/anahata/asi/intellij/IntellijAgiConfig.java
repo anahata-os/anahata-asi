@@ -71,8 +71,7 @@ public class IntellijAgiConfig extends SwingAgiConfig {
      * Default initialization block to set IntelliJ-specific settings.
      */
     {
-        setSelectedProviderUuid("Gemini");
-        setSelectedModelId("models/gemini-flash-latest");
+        setSelectedModel("Gemini", "models/gemini-flash-latest");
     }
 
     /**

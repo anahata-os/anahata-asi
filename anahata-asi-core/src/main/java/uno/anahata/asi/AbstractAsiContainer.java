@@ -46,6 +46,7 @@ import uno.anahata.asi.agi.provider.AbstractAiProvider;
 import uno.anahata.asi.agi.status.AgiStatus;
 import uno.anahata.asi.persistence.kryo.KryoUtils;
 import uno.anahata.asi.agi.event.BasicPropertyChangeSource;
+import uno.anahata.asi.agi.message.ThoughtSignatureStore;
 import uno.anahata.asi.agi.provider.AbstractModel;
 import uno.anahata.asi.agi.provider.ResponseModality;
 
@@ -86,14 +87,19 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     private final Map<String, PropertyChangeListener> sessionListeners = new ConcurrentHashMap<>();
 
     /**
-     * The unique identifier for the host application (e.g., "netbeans",
-     * "standalone").
-     * <p>
-     * Used to resolve application-specific subdirectories within the root
-     * Anahata working directory.</p>
+     * The unique identifier for this ASI container instance (e.g.,
+     * {@code "netbeans"}, {@code "AsiDesktop"}, {@code "customer-acme"}). Used
+     * to resolve container-specific subdirectories within the root Anahata
+     * working directory unless {@link #customRootDirectory} is explicitly supplied.
      */
-    private final String hostApplicationId;
+    private final String asiContainerId;
 
+    /**
+     * Optional explicit base directory overriding
+     * {@code ~/.anahata/asi/<asiContainerId>} so multiple independent ASI
+     * containers can run isolated anywhere on disk within the same JVM.
+     */
+    private final Path customRootDirectory;
     /**
      * The persistent preferences for this container instance.
      */
@@ -121,6 +127,10 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
      */
     private final ExecutorService executor;
 
+    /**
+     * JVM-wide registry of active {@link AbstractAsiContainer} instances keyed by {@link #asiContainerId}, enabling multi-container coexistence and cross-container discovery inside a single JVM.
+     */
+    private static final Map<String, AbstractAsiContainer> ACTIVE_CONTAINERS = new ConcurrentHashMap<>();
     /**
      * A JVM-scoped map for tools to store and share objects across all
      * containers, sessions, and turns. This map is thread-safe.
@@ -155,30 +165,65 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     private Thread keyWatcherThread;
 
     /**
-     * Creates a configuration instance for a specific host application. Upon
-     * instantiation, it loads the preferences and persisted providers for that
-     * application.
+     * Creates a container instance with the specified identifier rooted under
+     * {@code ~/.anahata/asi/<asiContainerId>}.
      *
-     * @param hostApplicationId A unique identifier for the host application
-     * (e.g., "netbeans").
+     * @param asiContainerId A unique identifier for this ASI container instance
+     * (e.g., {@code "netbeans"}, {@code "AsiDesktop"}).
+     */
+    public AbstractAsiContainer(String asiContainerId) {
+        this(asiContainerId, null);
+    }
+
+    /**
+     * Creates a container instance with an explicit container identifier and
+     * optional custom root directory on disk, loading persisted providers and
+     * templates and registering this container in the JVM-wide active registry.
+     *
+     * @param customRootDirectory Optional explicit base directory on disk, or
+     * {@code null} to use {@code ~/.anahata/asi/<asiContainerId>}.
+     * @param asiContainerId Unique identifier for this ASI container instance.
      */
     @SneakyThrows
-    public AbstractAsiContainer(String hostApplicationId) {
-        this.hostApplicationId = hostApplicationId;
-        //this.preferences = AsiContainerPreferences.load(this);
-        //this.preferences.ensureTemplatesInitialized(this);
-        this.executor = AsiExecutors.newCachedThreadPoolExecutor(hostApplicationId);
+    public AbstractAsiContainer(@NonNull String asiContainerId, Path customRootDirectory) {
+        this.asiContainerId = asiContainerId;
+        this.customRootDirectory = customRootDirectory;
+        this.executor = AsiExecutors.newCachedThreadPoolExecutor(asiContainerId);
+        ACTIVE_CONTAINERS.put(asiContainerId, this);
 
         // Populate the registry from persisted providers on disk
         int diskProviders = loadProvidersFromDisk();
-        log.info("Loaded {} AI Providers from disk for host application '{}'", diskProviders, hostApplicationId);
+        log.info("Loaded {} AI Providers from disk for ASI container '{}'", diskProviders, asiContainerId);
 
         int diskTemplates = loadTemplatesFromDisk();
-        log.info("Loaded {} AGI Templates from disk for host application '{}'", diskTemplates, hostApplicationId);
+        log.info("Loaded {} AGI Templates from disk for ASI container '{}'", diskTemplates, asiContainerId);
 
         startKeyFileWatcherThread();
     }
 
+    /**
+     * Returns an immutable snapshot of all active {@link AbstractAsiContainer}
+     * instances registered in this JVM.
+     *
+     * @return List of active containers in this JVM.
+     */
+    public static List<AbstractAsiContainer> getActiveContainers() {
+        return List.copyOf(ACTIVE_CONTAINERS.values());
+    }
+
+    /**
+     * Looks up an active {@link AbstractAsiContainer} in this JVM by its
+     * {@link #asiContainerId}.
+     *
+     * @param asiContainerId The container identifier.
+     * @return The matching container, or {@code null} if not registered.
+     */
+    public static AbstractAsiContainer getActiveContainer(String asiContainerId) {
+        if (asiContainerId == null || asiContainerId.isBlank()) {
+            return null;
+        }
+        return ACTIVE_CONTAINERS.get(asiContainerId);
+    }
     /**
      * Scans the container's providers directory and loads all serialized AI
      * provider entities.
@@ -525,6 +570,21 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     }
 
     /**
+     * Resolves the unversioned base directory for this container (either
+     * {@link #customRootDirectory} when explicitly configured or
+     * {@code ~/.anahata/asi/<asiContainerId>}).
+     *
+     * @return The verified base directory path.
+     * @throws java.io.IOException If creating the directory fails.
+     */
+    protected Path resolveContainerBaseDirectory() throws IOException {
+        if (customRootDirectory != null) {
+            return ensureDir(customRootDirectory);
+        }
+        return getWorkDirSubDir(asiContainerId);
+    }
+
+    /**
      * Gets the root working directory for this specific host application
      * instance. e.g., ~/.anahata/asi/netbeans or ~/.anahata/asi/netbeans/1.2.0
      *
@@ -532,12 +592,12 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
      * @throws IOException If creating the directory fails.
      */
     public Path getContainerRootDirectory() throws IOException {
-        Path base = getWorkDirSubDir(hostApplicationId);
+        Path base = resolveContainerBaseDirectory();
         String version = getContainerVersion();
         if (version != null && !version.isBlank()) {
             Path dir = getSubdirectory(base, version);
             if (!AsiContainerProperties.exists(dir)) {
-                AsiContainerProperties.save(dir, version, hostApplicationId, Instant.now());
+                AsiContainerProperties.save(dir, version, asiContainerId, Instant.now());
             }
             return dir;
         }
@@ -797,6 +857,7 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     public Agi cloneAgi(@NonNull Agi agi, String newSessionId) {
         log.info("Cloning {}: {}", isTemplate(agi) ? "template" : "session", agi.getConfig().getSessionId());
         try {
+            Path sourceDir = getAgiDir(agi);
             Agi clonedAgi = KryoUtils.clone(agi);
 
             String targetId = (newSessionId != null && !newSessionId.isBlank())
@@ -815,9 +876,11 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
 
             if (isTemplate(agi)) {
                 registerTemplate(clonedAgi);
+                ThoughtSignatureStore.copyAll(sourceDir, getAgiDir(clonedAgi));
                 saveAgi(clonedAgi);
             } else {
                 registerActiveAgi(clonedAgi);
+                ThoughtSignatureStore.copyAll(sourceDir, getAgiDir(clonedAgi));
                 saveAgi(clonedAgi);
                 open(clonedAgi);
             }
@@ -1017,15 +1080,9 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
      * @param agi The new session.
      */
     protected void configureNewAgi(Agi agi) {
-        // Apply selected model state to the orchestrator if IDs are present
-        if (agi.getConfig().getSelectedModelId() != null) {
-            log.info("Applying DNA-defined default model ({}) to new session", agi.getConfig().getSelectedModelId());
-            AbstractAiProvider prov = getProvider(agi.getConfig().getSelectedProviderUuid());
-            Optional<? extends AbstractModel> am = prov.getModel(agi.getConfig().getSelectedModelId());
-            if (am.isPresent()) {
-                agi.setSelectedModel(am.get());
-            }
-
+        if (agi.getConfig().getSelectedModelRef() != null) {
+            log.info("Applying DNA-defined default model ({}) to new session", agi.getConfig().getSelectedModelRef());
+            agi.getConfig().getSelectedModelRef().resolve().ifPresent(agi::setSelectedModel);
         }
     }
 
@@ -1298,6 +1355,10 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
 
         agi.bindToContainer(this);
         registerActiveAgi(agi);
+        Path sourceDir = path.getParent();
+        if (sourceDir != null) {
+            ThoughtSignatureStore.copyAll(sourceDir, getAgiDir(agi));
+        }
         return agi;
     }
 
@@ -1631,13 +1692,15 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
     public Agi createNewAgiFromTemplate(String templateId) {
         log.info("Creating new AGI session from template: {}", templateId);
         try {
-            Path file = getActiveTemplatesDir().resolve(templateId).resolve(templateId + ".kryo");
+            Path templateDir = getActiveTemplatesDir().resolve(templateId);
+            Path file = templateDir.resolve(templateId + ".kryo");
             Agi newAgi = KryoUtils.loadFromFile(file, Agi.class);
             String newSessionId = UUID.randomUUID().toString();
             newAgi.getConfig().setSessionId(newSessionId);
             newAgi.getConfig().setParentUuid(null);
             newAgi.bindToContainer(this);
             registerActiveAgi(newAgi);
+            ThoughtSignatureStore.copyAll(templateDir, getAgiDir(newAgi));
             saveAgi(newAgi);
             open(newAgi);
             return newAgi;
@@ -1669,6 +1732,7 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
      * @throws IOException If saving fails.
      */
     public Agi createTemplateFromSession(@NonNull Agi sessionAgi, @NonNull String templateId) throws IOException {
+        Path sourceDir = getAgiDir(sessionAgi);
         Agi templateAgi = KryoUtils.clone(sessionAgi);
         templateAgi.getConfig().setSessionId(templateId);
         templateAgi.getConfig().setParentUuid(null);
@@ -1676,6 +1740,7 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
         templateAgi.setStagedUserMessage(null);
         templateAgi.bindToContainer(this);
         registerTemplate(templateAgi);
+        ThoughtSignatureStore.copyAll(sourceDir, getAgiDir(templateAgi));
         saveAgi(templateAgi);
         return templateAgi;
     }
@@ -1733,7 +1798,8 @@ public abstract class AbstractAsiContainer extends BasicPropertyChangeSource {
      * terminates the shared executor.
      */
     public void shutdown() {
-        log.info("Shutting down AsiContainer: {}", hostApplicationId);
+        log.info("Shutting down AsiContainer: {}", asiContainerId);
+        ACTIVE_CONTAINERS.remove(asiContainerId, this);
         keyWatcherRunning = false;
         if (keyWatcherThread != null) {
             keyWatcherThread.interrupt();

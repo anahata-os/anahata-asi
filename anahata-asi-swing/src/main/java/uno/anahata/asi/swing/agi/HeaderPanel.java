@@ -3,26 +3,22 @@
  */
 package uno.anahata.asi.swing.agi;
 
-import java.awt.Dimension;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.util.Objects;
 import uno.anahata.asi.AbstractAsiContainer;
-import java.util.List;
 import javax.swing.*;
 import lombok.extern.slf4j.Slf4j;
 import net.miginfocom.swing.MigLayout;
 import org.jdesktop.swingx.JXTextField;
-import org.jdesktop.swingx.autocomplete.AutoCompleteDecorator;
 import uno.anahata.asi.agi.Agi;
-import uno.anahata.asi.agi.provider.AbstractAiProvider;
 import uno.anahata.asi.agi.provider.AbstractModel;
+import uno.anahata.asi.agi.provider.ModelRef;
 import uno.anahata.asi.swing.components.ExceptionDialog;
 import uno.anahata.asi.swing.icons.ActionIconKey;
 import uno.anahata.asi.swing.internal.EdtPropertyChangeListener;
 import uno.anahata.asi.swing.internal.SwingTask;
-import uno.anahata.asi.swing.provider.AiModelsPanel;
-import uno.anahata.asi.swing.provider.AiProviderRenderer;
-import uno.anahata.asi.swing.provider.ModelRenderer;
+import uno.anahata.asi.swing.provider.ModelRefSelectorPanel;
 
 /**
  * The header panel for the agi UI, containing the agi nickname, session
@@ -66,23 +62,10 @@ public class HeaderPanel extends JPanel {
      */
     private JButton disposeSessionButton;
     /**
-     * The selector for the AI provider, populates the model selector on change.
+     * Reusable container-scoped provider/model selector with fuzzy substring autocomplete and global model registry search.
      */
-    private JComboBox<AbstractAiProvider> providerComboBox;
-    /**
-     * The selector for the specific AI model, supports autocompletion via
-     * {@link AutoCompleteDecorator}.
-     */
-    private JComboBox<AbstractModel> modelComboBox;
-    /**
-     * The button to open the global model registry viewer for deep exploration.
-     */
-    private JButton searchModelsButton;
+    private ModelRefSelectorPanel modelSelectorPanel;
 
-    /**
-     * Active listener for changes in the selected provider's models list.
-     */
-    private EdtPropertyChangeListener providerModelsListener;
 
     /**
      * Constructs the header panel and initializes references.
@@ -101,8 +84,8 @@ public class HeaderPanel extends JPanel {
      */
     public void initComponents() {
         setLayout(new MigLayout("insets 5, fillx, gap 10",
-                "[][][][]push[][][]", // Nickname, Save, Clone, Dispose, PUSH, Provider, Model, Search
-                "[]")); // Row constraints
+                "[][][][]push[]", // Nickname, Save, (Template), Clone, Dispose, PUSH, ModelRefSelectorPanel
+                "[]"));
 
         // Nickname Field
         nicknameField = new JXTextField("Nickname");
@@ -136,44 +119,29 @@ public class HeaderPanel extends JPanel {
         disposeSessionButton.addActionListener(e -> disposeSession());
         add(disposeSessionButton);
 
-        // Provider ComboBox (Right-aligned, skipping the push column)
-        providerComboBox = new JComboBox<>();
-        providerComboBox.setToolTipText("Select AI Provider");
-        providerComboBox.setRenderer(new AiProviderRenderer());
-        add(providerComboBox, "skip 1, w 150!");
-
-        // Model ComboBox
-        modelComboBox = new JComboBox<>();
-        modelComboBox.setToolTipText("Select Model (autocomplete enabled)");
-        modelComboBox.setRenderer(new ModelRenderer());
-        AutoCompleteDecorator.decorate(modelComboBox);
-        add(modelComboBox, "w 200!");
-
-        // Search Button
-        searchModelsButton = config.createSquareButton(ActionIconKey.SEARCH, ICON_SIZE, "Search and view all available models");
-        add(searchModelsButton);
-
-        // Populate providers and models first
-        populateProviders();
-
-        // --- Pre-selection Logic ---
+        // Provider & Fuzzy-Autocomplete Model Selector (Right-aligned)
+        modelSelectorPanel = new ModelRefSelectorPanel(
+                agi.getConfig().getAsiContainer(),
+                agi::getProviders,
+                null,
+                null,
+                config,
+                "w 150!",
+                "w 210!",
+                ICON_SIZE
+        );
         AbstractModel selectedAgiModel = agi.getSelectedModel();
-        if (selectedAgiModel != null) {
-            for (int i = 0; i < providerComboBox.getItemCount(); i++) {
-                AbstractAiProvider p = providerComboBox.getItemAt(i);
-                if (p.getProviderId().equals(selectedAgiModel.getProviderId())) {
-                    providerComboBox.setSelectedItem(p);
-                    break;
-                }
-            }
-        } else if (providerComboBox.getItemCount() > 0) {
-            providerComboBox.setSelectedIndex(0);
+        ModelRef initialRef = selectedAgiModel != null
+                ? new ModelRef(selectedAgiModel)
+                : agi.getConfig().getSelectedModelRef();
+        modelSelectorPanel.setSelectedModelRef(initialRef);
+        // Sync initial fallback model back to domain if session had none resolved yet
+        AbstractModel resolvedInitial = modelSelectorPanel.getSelectedModel();
+        if (selectedAgiModel == null && resolvedInitial != null) {
+            agi.setSelectedModel(resolvedInitial);
         }
+        add(modelSelectorPanel, "skip 1");
 
-        // Initial model load and synchronization
-        updateModelsForSelectedProvider();
-
-        // Add listeners AFTER initial population and selection
         addListeners();
     }
 
@@ -188,140 +156,30 @@ public class HeaderPanel extends JPanel {
         repaint();
     }
 
-    /**
-     * Fetches all registered providers from the agi session and adds them to
-     * the combo box.
-     */
-    private void populateProviders() {
-        List<AbstractAiProvider> providers = agi.getProviders();
-        for (AbstractAiProvider provider : providers) {
-            providerComboBox.addItem(provider);
-        }
-    }
 
     /**
      * Installs action listeners for provider and model selection.
      */
     private void addListeners() {
         new EdtPropertyChangeListener(this, agi, "nickname", evt -> {
-            if (!java.util.Objects.equals(nicknameField.getText(), evt.getNewValue())) {
+            if (!Objects.equals(nicknameField.getText(), evt.getNewValue())) {
                 nicknameField.setText((String) evt.getNewValue());
             }
         });
-        providerComboBox.addActionListener(e -> updateModelsForSelectedProvider());
 
-        modelComboBox.addActionListener(e -> {
-            AbstractModel selectedModel = (AbstractModel) modelComboBox.getSelectedItem();
-            if (selectedModel != null) {
-                agi.setSelectedModel(selectedModel);
+        new EdtPropertyChangeListener(this, agi, "selectedModel", evt -> {
+            AbstractModel newModel = (AbstractModel) evt.getNewValue();
+            ModelRef targetRef = newModel != null ? new ModelRef(newModel) : null;
+            if (!Objects.equals(modelSelectorPanel.getSelectedModelRef(), targetRef)) {
+                modelSelectorPanel.setSelectedModelRef(targetRef);
             }
         });
 
-        searchModelsButton.addActionListener(e -> showProviderRegistry());
-    }
-
-    /**
-     * Opens the provider registry viewer dialog to search and select models
-     * from all providers.
-     * <p>This operation performs model discovery across all enabled providers 
-     * in a background task to keep the UI responsive.</p>
-     */
-    private void showProviderRegistry() {
-        new SwingTask<List<AbstractModel>>(agiPanel, "Collecting Models from Providers", () -> {
-            return agi.getConfig().getAsiContainer().getAllDisplayModels();
-        }, allModels -> {
-            JFrame frame = new JFrame("AI Provider & Model Registry");
-            frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-
-            AiModelsPanel viewer = new AiModelsPanel(allModels, agi.getConfig().getAsiContainer(), selectedModel -> {
-                frame.dispose();
-                // 1. Update domain model first so updateModelsForSelectedProvider picks it up
-                agi.setSelectedModel(selectedModel);
-
-                // 2. Find and select the corresponding provider in the UI
-                for (int i = 0; i < providerComboBox.getItemCount(); i++) {
-                    AbstractAiProvider p = providerComboBox.getItemAt(i);
-                    if (p.getProviderId().equals(selectedModel.getProviderId())) {
-                        providerComboBox.setSelectedItem(p);
-                        // 3. Force a refresh of the models list and selection
-                        updateModelsForSelectedProvider();
-                        break;
-                    }
-                }
-            });
-
-            frame.getContentPane().add(viewer);
-            frame.setPreferredSize(new Dimension(1200, 800));
-            frame.pack();
-            frame.setLocationRelativeTo(this);
-            frame.setVisible(true);
-        }).start();
-    }
-
-    /**
-     * Updates the model combo box items based on the currently selected
-     * provider.
-     */
-    private void updateModelsForSelectedProvider() {
-        AbstractAiProvider selectedProvider = (AbstractAiProvider) providerComboBox.getSelectedItem();
-        
-        if (providerModelsListener != null) {
-            providerModelsListener.unbind();
-            providerModelsListener = null;
-        }
-
-        if (selectedProvider != null) {
-            providerModelsListener = new EdtPropertyChangeListener(this, selectedProvider, "models", evt -> {
-                refreshModelsComboFromProvider(selectedProvider);
-            });
-            refreshModelsComboFromProvider(selectedProvider);
-        } else {
-            modelComboBox.setModel(new DefaultComboBoxModel<>());
-        }
-    }
-
-    /**
-     * Refreshes the models combo box from the provider's local models list, preserving the current selection.
-     *
-     * @param selectedProvider The active AI provider.
-     */
-    private void refreshModelsComboFromProvider(AbstractAiProvider selectedProvider) {
-        List<AbstractModel> models = selectedProvider.getEnabledModels();
-        if (models.isEmpty()) {
-            models = selectedProvider.getModels();
-        }
-
-        DefaultComboBoxModel<AbstractModel> comboModel = new DefaultComboBoxModel<>();
-        for (AbstractModel model : models) {
-            comboModel.addElement(model);
-        }
-        modelComboBox.setModel(comboModel);
-        modelComboBox.setEnabled(true);
-
-        // 1. Check if the newly selected provider has a model with the exact same model ID
-        AbstractModel currentAgiModel = agi.getSelectedModel();
-        if (currentAgiModel != null) {
-            String targetModelId = currentAgiModel.getModelId();
-            for (int i = 0; i < modelComboBox.getItemCount(); i++) {
-                if (modelComboBox.getItemAt(i).getModelId().equals(targetModelId)) {
-                    modelComboBox.setSelectedIndex(i);
-                    AbstractModel matched = modelComboBox.getItemAt(i);
-                    agi.setSelectedModel(matched);
-                    return;
-                }
+        modelSelectorPanel.setOnModelSelected(ref -> {
+            if (ref != null) {
+                ref.resolve().ifPresent(agi::setSelectedModel);
             }
-        }
-
-        // 2. Fallback to first model if no matching modelId found
-        if (modelComboBox.getItemCount() > 0) {
-            modelComboBox.setSelectedIndex(0);
-        }
-
-        // Explicitly sync back to domain
-        AbstractModel selected = (AbstractModel) modelComboBox.getSelectedItem();
-        if (selected != null) {
-            agi.setSelectedModel(selected);
-        }
+        });
     }
 
     /**

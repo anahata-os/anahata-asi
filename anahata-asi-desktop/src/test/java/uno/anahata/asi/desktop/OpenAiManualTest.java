@@ -25,15 +25,17 @@ public class OpenAiManualTest {
 
     /**
      * The main entry point to execute the manual OpenAI integration test suite.
+     *
      * @param args The command line arguments.
-     * @throws java.lang.Exception if any connection, execution, or streaming error occurs.
+     * @throws java.lang.Exception if any connection, execution, or streaming
+     * error occurs.
      */
     public static void main(String[] args) throws Exception {
         System.out.println("--- Starting OpenAI Manual Test ---");
 
         // 1. Initialize the Desktop Container
         AsiDesktopAsiContainer container = new AsiDesktopAsiContainer();
-        
+
         // 2. Get the OpenAI Provider
         OpenAiResponsesProvider provider = (OpenAiResponsesProvider) container.getProvider("OpenAI");
         if (provider == null) {
@@ -57,18 +59,17 @@ public class OpenAiManualTest {
 
         // 4. Setup AGI Session
         AgiConfig config = container.createNewAgiConfig();
-        config.setSelectedProviderUuid(provider.getUuid());
-        config.setSelectedModelId(model.getModelId());
+        config.setSelectedModel(provider.getUuid(), model.getModelId());
         Agi agi = container.createNewAgi(config);
 
         // --- TEST 1: Blocking generateContent ---
         System.out.println("\n[Test 1] Blocking generateContent...");
         UserMessage blockingMsg = new UserMessage(agi);
         blockingMsg.addTextPart("hi, this is a blocking test. keep it short.");
-        
+
         GenerationRequest blockingRequest = new GenerationRequest(agi.getRequestConfig(), List.of(blockingMsg));
         Response<? extends AbstractModelMessage> blockingResponse = model.generateContent(blockingRequest);
-        
+
         System.out.println("Response Status: " + blockingResponse.getTotalTokenCount() + " tokens used.");
         blockingResponse.getCandidates().forEach(c -> {
             System.out.println("Model Response: " + c.asText(false));
@@ -86,12 +87,12 @@ public class OpenAiManualTest {
         System.out.println("\n[Test 2] Streaming generateContentStream...");
         UserMessage streamMsg = new UserMessage(agi);
         streamMsg.addTextPart("hi, this is a streaming test. tell me a very short joke.");
-        
+
         GenerationRequest streamRequest = new GenerationRequest(agi.getRequestConfig(), List.of(streamMsg));
         CountDownLatch latch = new CountDownLatch(1);
 
         try {
-            model.generateContentStream(streamRequest, new StreamObserver<Response<? extends AbstractModelMessage>>() {
+            model.generateContentStream(streamRequest, new StreamObserver<>() {
                 private List<? extends AbstractModelMessage> targets;
 
                 @Override
@@ -119,7 +120,7 @@ public class OpenAiManualTest {
                 @Override
                 public void onComplete() {
                     System.out.println("\nStream completed successfully.");
-                    
+
                     if (targets != null && !targets.isEmpty()) {
                         Response<?> finalRes = targets.get(0).getResponse();
                         if (finalRes != null) {
@@ -132,7 +133,7 @@ public class OpenAiManualTest {
                             System.out.println(agi.getLastRawApiJson().map(RawApiJson::historyJson).orElse(""));
                         }
                     }
-                    
+
                     latch.countDown();
                 }
             });

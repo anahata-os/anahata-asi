@@ -18,8 +18,7 @@ import uno.anahata.asi.swing.agi.SwingAgiConfig;
 public class AsiDesktopAgiConfig extends SwingAgiConfig {
     
     {
-        setSelectedProviderUuid("Gemini");
-        setSelectedModelId("models/gemini-flash-latest");
+        setSelectedModel("Gemini", "models/gemini-flash-latest");
     }
     
     /**

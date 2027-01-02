@@ -18,6 +18,7 @@ import uno.anahata.asi.agi.context.RagExecutionMode;
 import uno.anahata.asi.agi.event.BasicPropertyChangeSource;
 import uno.anahata.asi.agi.provider.AbstractAiProvider;
 import uno.anahata.asi.agi.provider.AbstractModel;
+import uno.anahata.asi.agi.provider.ModelRef;
 import uno.anahata.asi.agi.resource.handle.PathHandle;
 import uno.anahata.asi.agi.resource.handle.ResourceHandle;
 import uno.anahata.asi.toolkit.resources.Resources;
@@ -49,6 +50,7 @@ public class AgiConfig extends BasicPropertyChangeSource {
      * A reference to the global, application-wide configuration.
      */
     @NonNull
+    @Setter(AccessLevel.NONE)
     private transient AbstractAsiContainer asiContainer;
 
     /**
@@ -69,14 +71,11 @@ public class AgiConfig extends BasicPropertyChangeSource {
     private Agi agi;
 
     /**
-     * The UUID of the AI provider currently selected for this session.
+     * Container-scoped soft reference to the currently selected AI model for
+     * this session.
      */
-    private String selectedProviderUuid;
+    private ModelRef selectedModelRef;
 
-    /**
-     * The ID of the AI model currently selected for this session.
-     */
-    private String selectedModelId;
 
     /**
      * The list of AI provider UUIDs available for this agi session.
@@ -244,31 +243,48 @@ public class AgiConfig extends BasicPropertyChangeSource {
             }
         }
     }
-    
+
     /**
-     * Sets the selected provider UUID and fires a property change event.
-     * @param selectedProviderUuid The UUID of the selected provider.
+     * Binds this configuration to its owning {@link AbstractAsiContainer} and
+     * propagates the binding to {@link #selectedModelRef}.
+     *
+     * @param asiContainer The owning ASI container.
      */
-    public void setSelectedProviderUuid(String selectedProviderUuid) {
-        String old = this.selectedProviderUuid;
-        if (!Objects.equals(old, selectedProviderUuid)) {
-            this.selectedProviderUuid = selectedProviderUuid;
-            propertyChangeSupport.firePropertyChange("selectedProviderUuid", old, selectedProviderUuid);
+    public void setAsiContainer(@NonNull AbstractAsiContainer asiContainer) {
+        this.asiContainer = asiContainer;
+        if (this.selectedModelRef != null) {
+            this.selectedModelRef.bind(asiContainer);
         }
     }
 
     /**
-     * Sets the selected model ID and fires a property change event.
-     * @param selectedModelId The ID of the selected model.
+     * Sets the selected {@link ModelRef}, binds it to this configuration's
+     * container, and fires a property change event.
+     *
+     * @param selectedModelRef The container-scoped model reference, or
+     * {@code null}.
      */
-    public void setSelectedModelId(String selectedModelId) {
-        String old = this.selectedModelId;
-        if (!Objects.equals(old, selectedModelId)) {
-            this.selectedModelId = selectedModelId;
-            propertyChangeSupport.firePropertyChange("selectedModelId", old, selectedModelId);
+    public void setSelectedModelRef(ModelRef selectedModelRef) {
+        if (selectedModelRef != null && this.asiContainer != null) {
+            selectedModelRef.bind(this.asiContainer);
+        }
+        ModelRef old = this.selectedModelRef;
+        if (!Objects.equals(old, selectedModelRef)) {
+            this.selectedModelRef = selectedModelRef;
+            propertyChangeSupport.firePropertyChange("selectedModelRef", old, selectedModelRef);
         }
     }
 
+    /**
+     * Convenience helper setting {@link #selectedModelRef} from provider UUID
+     * and model ID strings bound to this configuration's container.
+     *
+     * @param modelId The model identifier.
+     * @param providerUuid The provider UUID.
+     */
+    public void setSelectedModel(String providerUuid, String modelId) {
+        setSelectedModelRef(new ModelRef(this.asiContainer, providerUuid, modelId));
+    }
     /**
      * Sets whether tool calls should be auto-replied and fires a property change event.
      * @param autoReplyTools true to enable auto-reply.
@@ -565,12 +581,12 @@ public class AgiConfig extends BasicPropertyChangeSource {
     }
 
     /**
-     * Convenience method to get the host application ID from the parent
-     * AsiContainer.
+     * Convenience method to get the ASI container ID from the parent
+     * {@link AbstractAsiContainer}.
      *
-     * @return The host application ID.
+     * @return The ASI container ID.
      */
-    public String getHostApplicationId() {
-        return asiContainer.getHostApplicationId();
+    public String getAsiContainerId() {
+        return asiContainer.getAsiContainerId();
     }
 }

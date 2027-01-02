@@ -41,6 +41,12 @@ public class AsiContainerProperties {
     public static final String KEY_VERSION = "version";
 
     /**
+     * The canonical property key storing the ASI container identifier (e.g.
+     * {@code "netbeans"}, {@code "intellij"}, {@code "AsiDesktop"}, or a tenant
+     * container ID).
+     */
+    public static final String KEY_ASI_CONTAINER_ID = "asiContainerId";
+    /**
      * The property key storing the host application identifier (e.g. {@code "netbeans"}, {@code "intellij"}, {@code "AsiDesktop"}).
      */
     public static final String KEY_HOST_APPLICATION = "hostApplication";
@@ -69,16 +75,16 @@ public class AsiContainerProperties {
      * Constructs a new instance with explicit initial metadata values.
      *
      * @param version The clean container version.
-     * @param hostApplication The host application ID.
      * @param created The creation timestamp.
+     * @param asiContainerId The ASI container identifier.
      */
-    public AsiContainerProperties(String version, String hostApplication, Instant created) {
+    public AsiContainerProperties(String version, String asiContainerId, Instant created) {
         this.properties = new Properties();
         if (version != null && !version.isBlank()) {
             this.properties.setProperty(KEY_VERSION, version);
         }
-        if (hostApplication != null && !hostApplication.isBlank()) {
-            this.properties.setProperty(KEY_HOST_APPLICATION, hostApplication);
+        if (asiContainerId != null && !asiContainerId.isBlank()) {
+            this.properties.setProperty(KEY_ASI_CONTAINER_ID, asiContainerId);
         }
         if (created != null) {
             this.properties.setProperty(KEY_CREATED, created.toString());
@@ -117,12 +123,16 @@ public class AsiContainerProperties {
     }
 
     /**
-     * Resolves the host application identifier (e.g. {@code "netbeans"}, {@code "intellij"}, {@code "AsiDesktop"}).
+     * Resolves the ASI container identifier (e.g.
+     * {@code "netbeans"}, {@code "intellij"}, {@code "AsiDesktop"}), falling
+     * back to the legacy {@code hostApplication} key on pre-1.6.4 metadata
+     * files.
      *
-     * @return The host application ID, or {@code null} if missing.
+     * @return The ASI container ID, or {@code null} if missing.
      */
-    public String getHostApplication() {
-        return properties.getProperty(KEY_HOST_APPLICATION);
+    public String getAsiContainerId() {
+        String id = properties.getProperty(KEY_ASI_CONTAINER_ID);
+        return (id != null && !id.isBlank()) ? id : properties.getProperty(KEY_HOST_APPLICATION);
     }
 
     /**
@@ -161,16 +171,17 @@ public class AsiContainerProperties {
     }
 
     /**
-     * Creates and saves an {@code anahata.asi.properties} metadata file in the target directory.
+     * Creates and saves an {@code anahata.asi.properties} metadata file in the
+     * target directory.
      *
      * @param containerDir The container directory path.
      * @param version The container version string.
-     * @param hostApplicationId The host application identifier.
+     * @param asiContainerId The ASI container identifier.
      * @param created The creation timestamp.
      * @return The newly saved {@link AsiContainerProperties} entity.
-     * @throws IOException If saving fails.
+     * @throws java.io.IOException If saving fails.
      */
-    public static AsiContainerProperties save(Path containerDir, String version, String hostApplicationId, Instant created) throws IOException {
+    public static AsiContainerProperties save(Path containerDir, String version, String asiContainerId, Instant created) throws IOException {
         if (!Files.exists(containerDir)) {
             Files.createDirectories(containerDir);
         }
@@ -179,8 +190,8 @@ public class AsiContainerProperties {
         if (version != null && !version.isBlank()) {
             props.setProperty(KEY_VERSION, version);
         }
-        if (hostApplicationId != null && !hostApplicationId.isBlank()) {
-            props.setProperty(KEY_HOST_APPLICATION, hostApplicationId);
+        if (asiContainerId != null && !asiContainerId.isBlank()) {
+            props.setProperty(KEY_ASI_CONTAINER_ID, asiContainerId);
         }
         if (created != null) {
             props.setProperty(KEY_CREATED, created.toString());

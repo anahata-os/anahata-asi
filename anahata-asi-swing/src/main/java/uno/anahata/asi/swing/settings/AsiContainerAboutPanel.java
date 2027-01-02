@@ -3,9 +3,7 @@ package uno.anahata.asi.swing.settings;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Desktop;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.io.IOException;
@@ -103,7 +101,7 @@ public class AsiContainerAboutPanel extends ScrollablePanel {
         JPanel identitySection = createTitledSection("Container Identity & Specifications");
         identitySection.setLayout(new MigLayout("fillx, insets 12", "[right]15[grow,fill]5[]", "[]6[]6[]6[]6[]"));
 
-        addMetadataRow(identitySection, "Host Application:", container.getHostApplicationId());
+        addMetadataRow(identitySection, "ASI Container ID:", container.getAsiContainerId());
         addMetadataRow(identitySection, "Container Class:", container.getClass().getName());
         addMetadataRow(identitySection, "Container Version:", container.getContainerImplementationVersion() != null ? container.getContainerImplementationVersion() : "Development Snapshot");
         addMetadataRow(identitySection, "Core Framework Version:", AbstractAsiContainer.getAsiCoreImplementationVersion() != null ? AbstractAsiContainer.getAsiCoreImplementationVersion() : "Development Snapshot");

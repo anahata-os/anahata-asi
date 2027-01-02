@@ -52,43 +52,12 @@ public class AsiDesktopAsiContainer extends AbstractSwingAsiContainer {
     
     /**
      * Constructs a new AsiDesktopAsiContainer.
-     * @param hostApplicationId the unique identifier of the host application
+     *
+     * @param asiContainerId the unique identifier of the ASI container instance
+     * @throws java.io.IOException If container directory initialization fails.
      */
-    public AsiDesktopAsiContainer(String hostApplicationId) throws IOException {
-        super(hostApplicationId);
-        
-        /*
-        
-        if (getProvider("Anahata") == null) {
-            log.info("Registering Anahata");
-            registerProvider(new OpenAiChatCompletionsProvider(
-                    "Anahata", "Anahata (no SSL)", "http://a.anahata.uno:1234/v1", "Anahata", "https://discord.com/invite/gwGWWxPUXE"));
-        }*/
-        
-                /*
-        /*
-        if (getProvider("Z_1") == null) {
-            registerProvider(new OpenAiCompatibleProvider(                    
-                    "Z_1", "Z ", " https://api.z.ai/api/paas/v4", "Z"));
-        }
-        
-        if (getProvider("Z_2") == null) {
-            registerProvider(new OpenAiCompatibleProvider(                    
-                    "Z_2", "Z Coding (OpenAI)", "https://api.z.ai/api/coding/paas/v4", "Z"));
-        }
-         
-         
-        if (getProvider("MinimaxOpenAI") == null) {
-            log.info("Registering MiniMaxOpenAI");
-            String folder = AbstractAsiContainer.getWorkDirSubDir("Minimax").toString();
-            OpenAiCompatibleProvider provider = new OpenAiCompatibleProvider(
-                    "MinimaxOpenAI", "Minimax (OpenAI)", "https://api.minimax.io/v1", folder, "https://platform.minimax.io/user-center/basic-information/interface-key");
-            registerProvider(provider);
-        }*/
-        
-        
-
-
+    public AsiDesktopAsiContainer(String asiContainerId) throws IOException {
+        super(asiContainerId);
     }
 
     /**

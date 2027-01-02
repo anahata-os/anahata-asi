@@ -47,6 +47,7 @@ import uno.anahata.asi.agi.tool.ToolManager;
 import uno.anahata.asi.agi.live.LiveSession;
 import uno.anahata.asi.agi.live.LiveSessionConfig;
 import uno.anahata.asi.agi.live.LiveSessionListener;
+import uno.anahata.asi.agi.provider.ModelRef;
 
 /**
  * The central, provider-agnostic artificial super intelligence (ASI)
@@ -260,7 +261,7 @@ public class Agi extends BasicPropertyChangeSource {
      * @param container The AsiContainer to bind to.
      */
     public void bindToContainer(@NonNull AbstractAsiContainer container) {
-        log.info("Rebinding agi session {} to container {}", config.getSessionId(), container.getHostApplicationId());
+        log.info("Rebinding agi session {} to container {}", config.getSessionId(), container.getAsiContainerId());
         // Re-initialize transient fields that require external context (like the container)
         this.config.setAsiContainer(container);
         this.executor = AsiExecutors.newCachedThreadPoolExecutor(config.getSessionId());
@@ -268,26 +269,19 @@ public class Agi extends BasicPropertyChangeSource {
         this.running = false;
         this.currentExecutionThread = null;
 
-        // Late-Binding restoration of the selected model from the master registry
-        String providerId = config.getSelectedProviderUuid();
-        String modelId = config.getSelectedModelId();
-        if (providerId != null) {
-            if (modelId != null) {
-                AbstractAiProvider prov = container.getProvider(providerId);
-                Optional<? extends AbstractModel> model = prov.getModel(modelId);
-                if (model.isPresent()) {
-                    log.info("Restoring transient selected model: {}", modelId);
-                    setSelectedModel(model.get());
-                }
-
-            }
+        // Late-Binding restoration of the selected model from the master registry via ModelRef
+        if (config.getSelectedModelRef() != null) {
+            config.getSelectedModelRef().resolve().ifPresent(model -> {
+                log.info("Restoring transient selected model: {}", model.getModelId());
+                setSelectedModel(model);
+            });
         }
 
         log.info("Triggering environmental bootstrapping for agi session {}", config.getSessionId());
 
         // Warm up managers and toolkits before we start any processing loops
         this.postActivate();
-        // Zombie Message Recovery: If we reloaded a session with a staged message, 
+        // Zombie Message Recovery: If we reloaded a session with a staged message,
         // kickstart the processing loop to consume it.
         if (stagedUserMessage != null) {
             log.info("Recovered staged user message during rebind. Triggering send loop.");
@@ -367,20 +361,9 @@ public class Agi extends BasicPropertyChangeSource {
         stopLiveSession();
         this.selectedModel = selectedModel;
 
-        boolean modelIdChanged;
-        // Mirror state to the DNA (AgiConfig)
-        if (selectedModel != null) {
-            String newProviderUuid = selectedModel.getProvider().getUuid();
-            String newModelId = selectedModel.getModelId();
-            modelIdChanged = !Objects.equals(this.config.getSelectedProviderUuid(), newProviderUuid)
-                    || !Objects.equals(this.config.getSelectedModelId(), newModelId);
-            this.config.setSelectedProviderUuid(newProviderUuid);
-            this.config.setSelectedModelId(newModelId);
-        } else {
-            modelIdChanged = this.config.getSelectedProviderUuid() != null || this.config.getSelectedModelId() != null;
-            this.config.setSelectedProviderUuid(null);
-            this.config.setSelectedModelId(null);
-        }
+        ModelRef newRef = selectedModel != null ? new ModelRef(selectedModel) : null;
+        boolean modelIdChanged = !Objects.equals(this.config.getSelectedModelRef(), newRef);
+        this.config.setSelectedModelRef(newRef);
 
         if (selectedModel != null) {
             // 1. Sync existing selected server tools with the new model's capabilities

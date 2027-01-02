@@ -26,6 +26,7 @@ import uno.anahata.asi.agi.message.RagMessage;
 import uno.anahata.asi.agi.message.TextPart;
 import uno.anahata.asi.agi.provider.AbstractAiProvider;
 import uno.anahata.asi.agi.provider.AbstractModel;
+import uno.anahata.asi.agi.provider.ModelRef;
 import uno.anahata.asi.agi.provider.ResponseModality;
 import uno.anahata.asi.agi.provider.ThinkingLevel;
 import uno.anahata.asi.agi.resource.Resource;
@@ -219,7 +220,7 @@ public class AsiContainer extends AnahataToolkit {
         sb.append("- **Container Version**: ").append(container.getContainerVersion()).append("\n");
         sb.append("- **Container Implementation Version**: ").append(container.getContainerImplementationVersion()).append("\n");
         sb.append("- **Container Directory**: ").append(container.getContainerRootDirectory()).append("\n");
-        sb.append("- **Host Application**: ").append(container.getHostApplicationId()).append("\n");
+        sb.append("- **ASI Container ID**: ").append(container.getAsiContainerId()).append("\n");
         Instant creationTime = container.getContainerCreationTime();
         if (creationTime != null) {
             sb.append("- **Container Creation Time**: ").append(creationTime).append("\n");
@@ -503,11 +504,11 @@ public class AsiContainer extends AnahataToolkit {
         config.setAutoReplyTools(autoReplyTools);
 
         // 2. Model & Provider Overrides
-        if (aiProviderUUID != null) {
-            config.setSelectedProviderUuid(aiProviderUUID);
-        }
-        if (modelID != null) {
-            config.setSelectedModelId(modelID);
+        if (aiProviderUUID != null || modelID != null) {
+            ModelRef existing = config.getSelectedModelRef();
+            String effectiveProvider = aiProviderUUID != null ? aiProviderUUID : (existing != null ? existing.getProviderUuid() : null);
+            String effectiveModel = modelID != null ? modelID : (existing != null ? existing.getModelId() : null);
+            config.setSelectedModel(effectiveProvider, effectiveModel);
         }
 
         // 3. Toolkit Customization

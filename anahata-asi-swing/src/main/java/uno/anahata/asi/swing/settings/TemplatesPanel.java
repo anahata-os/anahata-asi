@@ -4,7 +4,6 @@
 package uno.anahata.asi.swing.settings;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -33,6 +32,7 @@ import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import net.miginfocom.swing.MigLayout;
 import uno.anahata.asi.agi.Agi;
+import uno.anahata.asi.agi.provider.ModelRef;
 import uno.anahata.asi.swing.AbstractSwingAsiContainer;
 import uno.anahata.asi.swing.agi.AgiPanel;
 import uno.anahata.asi.swing.icons.AddIcon;
@@ -469,7 +469,8 @@ public class TemplatesPanel extends JPanel {
                 }
 
                 String nick = value.getNickname();
-                String model = value.getConfig().getSelectedModelId();
+                ModelRef modelRef = value.getConfig().getSelectedModelRef();
+                String model = modelRef != null ? modelRef.getModelId() : null;
                 String details = "";
                 if (nick != null && !nick.isBlank() && !nick.equalsIgnoreCase(id)) {
                     details += nick + " • ";
