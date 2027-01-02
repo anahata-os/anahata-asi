@@ -81,8 +81,9 @@ public class Main {
     }
 
     /**
-     * Initializes the {@link AsiDesktopAsiContainer} and pre-warms UI icons off the EDT,
-     * then transitions cleanly from the splash window to the main application frame.
+     * Initializes the {@link AsiDesktopAsiContainer} and pre-warms UI icons off
+     * the EDT, then transitions cleanly from the splash window to the main
+     * application frame.
      *
      * @param splash The active startup splash window.
      */
@@ -90,7 +91,7 @@ public class Main {
         try {
             final AsiDesktopAsiContainer container = new AsiDesktopAsiContainer();
 
-            splash.updateStatus("Pre-warming UI icons...", 75);
+            splash.updateStatus("Pre-warming UI icons...", -1);
             List<Image> logoImages = IconUtils.getLogoImages();
             for (AbstractAiProvider p : container.getAllProviders()) {
                 var icon = IconUtils.getIcon("aiproviders/" + p.getClass().getName() + ".png", 16, 16);
@@ -99,14 +100,14 @@ public class Main {
                 }
             }
 
-            splash.updateStatus("Restoring saved sessions...", 80);
+            splash.updateStatus("Restoring saved sessions...", -1);
             container.loadSessions();
             if (container.getActiveAgis().isEmpty()) {
                 log.info("No active sessions found after loading. Creating a new empty agi.");
                 container.createNewAgi();
             }
 
-            splash.updateStatus("Opening Anahata ASI workspace...", 95);
+            splash.updateStatus("Opening Anahata ASI workspace...", -1);
             SwingUtilities.invokeLater(() -> {
                 JFrame frame = new JFrame("Anahata ASI");
                 frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);

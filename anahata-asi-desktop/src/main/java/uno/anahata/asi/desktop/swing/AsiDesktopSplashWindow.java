@@ -23,6 +23,7 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import uno.anahata.asi.AbstractAsiContainer;
 import uno.anahata.asi.swing.icons.IconUtils;
 
 /**
@@ -171,7 +172,8 @@ public class AsiDesktopSplashWindow extends JWindow {
     }
 
     /**
-     * Resolves the desktop application version from {@code version.properties} if present on classpath.
+     * Resolves the desktop application version from {@code version.properties}
+     * if present on classpath.
      *
      * @return The version string, or {@code null} if unavailable.
      */
@@ -180,10 +182,17 @@ public class AsiDesktopSplashWindow extends JWindow {
             if (is != null) {
                 Properties props = new Properties();
                 props.load(is);
-                return StringUtils.trimToNull(props.getProperty("version"));
+                String ver = StringUtils.trimToNull(props.getProperty("version"));
+                if (ver != null && !ver.contains("${")) {
+                    return ver;
+                }
             }
         } catch (Exception e) {
             log.warn("Could not read desktop version.properties: {}", e.getMessage());
+        }
+        String coreVer = StringUtils.trimToNull(AbstractAsiContainer.getAsiCoreImplementationVersion());
+        if (coreVer != null && !coreVer.contains("${")) {
+            return coreVer;
         }
         return null;
     }

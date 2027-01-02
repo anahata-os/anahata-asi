@@ -11,7 +11,7 @@ This file tracks the actionable tasks and tactical goals for the Anahata ASI (V2
 
 - [ ] Speech toolkit improvements so it can speak using a tts model. discuss
 
-- [x] Splash screen on asi desktop (implemented `AsiDesktopSplashWindow` + async boot in `Main.java` holding splash until `container.loadSessions()` restores all tabs — verify on Linux/Windows/macOS)
+- [x] Splash screen on asi desktop (implemented `AsiDesktopSplashWindow` + async boot in `Main.java` holding splash until `container.loadSessions()` restores all tabs; fixed unfiltered `${project.version}` in `anahata-asi-desktop/pom.xml` + fallback in `AsiDesktopSplashWindow.resolveVersion()` and kept progress bar indeterminate during session deserialization so it doesn't appear frozen at 80% — verify on Linux/Windows/macOS)
 
 - [ ] **Executable Headless Singularity Server (`java -jar anahata-asi-core.jar --port <N> --no-consent`) & `ConsentPolicy`**:
   - Make `anahata-asi-core` runnable directly as a lightweight TCP/HTTP Singularity Server container.
