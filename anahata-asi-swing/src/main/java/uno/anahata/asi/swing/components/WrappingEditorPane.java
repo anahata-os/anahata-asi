@@ -9,6 +9,8 @@ import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.net.URI;
+import java.util.function.Consumer;
 import javax.swing.JEditorPane;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -45,9 +47,17 @@ public class WrappingEditorPane extends JEditorPane implements Scrollable {
     private boolean trackViewportWidth = true;
 
     /**
+     * Optional custom handler invoked when an HTML hyperlink is activated. When
+     * {@code null}, falls back to opening the link in the host operating system
+     * browser via {@link Desktop#browse(URI)}.
+     */
+    @Setter
+    private Consumer<URI> hyperlinkHandler;
+
+    /**
      * Constructs a new WrappingEditorPane.
      * <p>
-     * Initializes the component with mouse wheel redispatching, hyperlink 
+     * Initializes the component with mouse wheel redispatching, hyperlink
      * activation, and a context menu for copying text.
      * </p>
      */
@@ -61,12 +71,17 @@ public class WrappingEditorPane extends JEditorPane implements Scrollable {
         // Redispatch mouse wheel events to the parent scroll pane to ensure
         // vertical scrolling works even when the mouse is over this component.
         addMouseWheelListener(e -> SwingUtils.redispatchMouseWheelEvent(this, e));
-        
+
         // Enable hyperlink activation
         addHyperlinkListener(e -> {
-            if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
+            if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED && e.getURL() != null) {
                 try {
-                    Desktop.getDesktop().browse(e.getURL().toURI());
+                    URI uri = e.getURL().toURI();
+                    if (hyperlinkHandler != null) {
+                        hyperlinkHandler.accept(uri);
+                    } else {
+                        Desktop.getDesktop().browse(uri);
+                    }
                 } catch (Exception ex) {
                     log.error("Failed to open link: {}", e.getURL(), ex);
                 }
@@ -77,12 +92,16 @@ public class WrappingEditorPane extends JEditorPane implements Scrollable {
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
-                if (e.isPopupTrigger()) showPopup(e);
+                if (e.isPopupTrigger()) {
+                    showPopup(e);
+                }
             }
 
             @Override
             public void mouseReleased(MouseEvent e) {
-                if (e.isPopupTrigger()) showPopup(e);
+                if (e.isPopupTrigger()) {
+                    showPopup(e);
+                }
             }
 
             private void showPopup(MouseEvent e) {

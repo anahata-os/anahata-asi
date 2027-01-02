@@ -76,13 +76,15 @@ public class GroundingMetadata {
     String rawJson;
 
     /**
-     * Merges an incoming {@link GroundingMetadata} snapshot with an existing one,
-     * preserving insertion order and deduplicating queries, supporting texts,
-     * sources, Maps entries, and URL context entries across streaming chunks.
+     * Merges an incoming {@link GroundingMetadata} snapshot with an existing
+     * one, preserving insertion order and deduplicating queries, supporting
+     * texts, sources, Maps entries, and URL context entries across streaming
+     * chunks.
      *
      * @param existing The previously recorded metadata, or {@code null}.
      * @param incoming The newly arrived metadata snapshot, or {@code null}.
-     * @return The merged and deduplicated metadata instance, or {@code existing} when {@code incoming} is {@code null}.
+     * @return The merged and deduplicated metadata instance, or
+     * {@code existing} when {@code incoming} is {@code null}.
      */
     public static GroundingMetadata merge(GroundingMetadata existing, GroundingMetadata incoming) {
         if (incoming == null) {
@@ -93,7 +95,7 @@ public class GroundingMetadata {
                         existing != null ? existing.webSearchQueries : null, incoming.webSearchQueries))
                 .imageSearchQueries(mergeStrings(
                         existing != null ? existing.imageSearchQueries : null, incoming.imageSearchQueries))
-                .supportingTexts(mergeStrings(
+                .supportingTexts(mergeSupportingTexts(
                         existing != null ? existing.supportingTexts : null, incoming.supportingTexts))
                 .sources(mergeByKey(
                         existing != null ? existing.sources : null, incoming.sources,
@@ -132,6 +134,41 @@ public class GroundingMetadata {
                 .toList();
     }
 
+    /**
+     * Merges supporting text segments across streaming chunks, collapsing
+     * progressive prefix extensions in place so a longer streamed sentence
+     * replaces its earlier truncated prefix instead of appearing twice.
+     *
+     * @param first The previously accumulated supporting text segments (may be
+     * {@code null}).
+     * @param second The newly arrived supporting text segments (may be
+     * {@code null}).
+     * @return An order-preserving list of deduplicated, prefix-collapsed
+     * supporting text segments.
+     */
+    private static List<String> mergeSupportingTexts(List<String> first, List<String> second) {
+        List<String> merged = new ArrayList<>();
+        Stream.of(first, second)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .map(String::trim)
+                .filter(StringUtils::isNotBlank)
+                .forEach(candidate -> {
+                    for (int i = 0; i < merged.size(); i++) {
+                        String existing = merged.get(i);
+                        if (existing.equals(candidate) || existing.startsWith(candidate)) {
+                            return;
+                        }
+                        if (candidate.startsWith(existing)) {
+                            merged.set(i, candidate);
+                            merged.subList(i + 1, merged.size()).removeIf(candidate::startsWith);
+                            return;
+                        }
+                    }
+                    merged.add(candidate);
+                });
+        return List.copyOf(merged);
+    }
     /**
      * Merges and deduplicates typed entries across two nullable lists by a derived key, preserving first-seen order.
      *

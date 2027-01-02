@@ -5,7 +5,10 @@ package uno.anahata.asi.swing.agi.message;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Desktop;
+import java.awt.FlowLayout;
 import java.awt.Font;
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -13,6 +16,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
@@ -65,6 +69,13 @@ public class GroundingMetadataPanel extends JPanel {
     private final GroundingMetadata metadata;
 
     /**
+     * Header toggle controlling whether clicked grounding hyperlinks open
+     * inside the embedded WebViewer (JavaFX WebView / JCEF) or the host
+     * operating system browser.
+     */
+    private JCheckBox inAppBrowserCheckBox;
+
+    /**
      * Constructs a new GroundingMetadataPanel.
      *
      * @param agiPanel The parent agi panel.
@@ -95,8 +106,8 @@ public class GroundingMetadataPanel extends JPanel {
         addSection(contentPanel, renderMapsSources(this.metadata.getMapsSources()));
         addSection(contentPanel, renderMapsWidgetToken(this.metadata.getGoogleMapsWidgetContextToken()));
         addSection(contentPanel, renderUrlContextEntries(this.metadata.getUrlContextEntries()));
-        addSection(contentPanel, renderSearchSuggestions("Search Suggestions", this.metadata.getWebSearchQueries()));
-        addSection(contentPanel, renderSearchSuggestions("Image Search Queries", this.metadata.getImageSearchQueries()));
+        addSection(contentPanel, renderSearchSuggestions("Search Suggestions", this.metadata.getWebSearchQueries(), this.metadata.getSearchEntryPointHtml()));
+        addSection(contentPanel, renderSearchSuggestions("Image Search Queries", this.metadata.getImageSearchQueries(), null));
 
         contentPanel.add(Box.createVerticalGlue());
         add(contentPanel, BorderLayout.CENTER);
@@ -140,11 +151,22 @@ public class GroundingMetadataPanel extends JPanel {
 
         headerPanel.add(titleLabel, BorderLayout.WEST);
 
+        JPanel rightControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        rightControls.setOpaque(false);
+
+        inAppBrowserCheckBox = new JCheckBox("In-App WebView", true);
+        inAppBrowserCheckBox.setOpaque(false);
+        inAppBrowserCheckBox.setFocusable(false);
+        inAppBrowserCheckBox.setToolTipText("Open clicked grounding links inside Anahata's embedded WebViewer (JavaFX WebView / JCEF) instead of the external browser");
+        rightControls.add(inAppBrowserCheckBox);
+
         CodeHyperlink jsonLink = new CodeHyperlink("Json",
                 () -> "Grounding Metadata",
                 metadata::getRawJson,
                 "json");
-        headerPanel.add(jsonLink, BorderLayout.EAST);
+        rightControls.add(jsonLink);
+
+        headerPanel.add(rightControls, BorderLayout.EAST);
 
         return headerPanel;
     }
@@ -152,7 +174,7 @@ public class GroundingMetadataPanel extends JPanel {
     /**
      * Creates a titled detail section holding a single selectable HTML pane.
      *
-     * @param title    The section header title.
+     * @param title The section header title.
      * @param bodyHtml The sanitized inner HTML body.
      * @return The constructed section panel.
      */
@@ -180,6 +202,7 @@ public class GroundingMetadataPanel extends JPanel {
         editorPane.setEditable(false);
         editorPane.setOpaque(false);
         editorPane.setBorder(null);
+        editorPane.setHyperlinkHandler(uri -> openGroundingUri(uri, title));
         editorPane.setText("<html><body style='margin:0;padding:0;'>" + bodyHtml + "</body></html>");
         editorPane.setCaretPosition(0);
 
@@ -190,6 +213,28 @@ public class GroundingMetadataPanel extends JPanel {
         return mainPanel;
     }
 
+    /**
+     * Opens an activated grounding link either inside the embedded WebViewer
+     * popup (when {@link #inAppBrowserCheckBox} is selected) or in the host
+     * operating system browser.
+     *
+     * @param uri The target URI to navigate to.
+     * @param sectionTitle The originating section title used as the popup
+     * window prefix.
+     */
+    private void openGroundingUri(URI uri, String sectionTitle) {
+        if (inAppBrowserCheckBox != null && inAppBrowserCheckBox.isSelected()) {
+            String host = uri.getHost();
+            String popupTitle = StringUtils.isNotBlank(host) ? sectionTitle + " — " + host : sectionTitle;
+            MediaRenderer.showHtmlPopup(null, popupTitle, uri, this);
+        } else {
+            try {
+                Desktop.getDesktop().browse(uri);
+            } catch (Exception ex) {
+                log.error("Failed to open grounding URI externally: {}", uri, ex);
+            }
+        }
+    }
     /**
      * Renders deduplicated supporting text segments as selectable HTML.
      *
@@ -399,14 +444,20 @@ public class GroundingMetadataPanel extends JPanel {
     }
 
     /**
-     * Renders deduplicated search query suggestions as selectable HTML links.
+     * Renders deduplicated search query suggestions as selectable HTML links,
+     * and attaches a {@code Web Preview} button when Google's official
+     * {@code searchEntryPoint} rendered HTML is present.
      *
-     * @param title   The section title.
      * @param queries The deduplicated search query strings.
-     * @return The section panel, or {@code null} if empty.
+     * @param title The section title.
+     * @param entryPointHtml Optional official HTML snippet returned by Gemini's
+     * Search Entry Point, or {@code null}.
+     * @return The section panel, or {@code null} if both queries and entry
+     * point HTML are empty.
      */
-    private JPanel renderSearchSuggestions(String title, List<String> queries) {
-        if (queries.isEmpty()) {
+    private JPanel renderSearchSuggestions(String title, List<String> queries, String entryPointHtml) {
+        boolean hasEntryPoint = StringUtils.isNotBlank(entryPointHtml);
+        if (queries.isEmpty() && !hasEntryPoint) {
             return null;
         }
         StringBuilder html = new StringBuilder();
@@ -418,7 +469,20 @@ public class GroundingMetadataPanel extends JPanel {
             String searchUri = "https://www.google.com/search?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
             html.append(linkHtml(searchUri, query));
         }
-        return createHtmlSection(title, html.toString());
+        if (queries.isEmpty()) {
+            html.append("Google Search Entry Point HTML available (click Web Preview to view interactive search chips).");
+        }
+        JPanel section = createHtmlSection(title, html.toString());
+        if (hasEntryPoint) {
+            JPanel headerPanel = (JPanel) section.getComponent(0);
+            JButton previewBtn = new JButton("Web Preview");
+            previewBtn.setFocusable(false);
+            previewBtn.setToolTipText("Render Google's official Search Entry Point HTML chips in the embedded WebViewer");
+            previewBtn.addActionListener(e -> MediaRenderer.showHtmlPopup(
+                    entryPointHtml, "Google Search Entry Point", null, this));
+            headerPanel.add(previewBtn, BorderLayout.EAST);
+        }
+        return section;
     }
 
     /**
